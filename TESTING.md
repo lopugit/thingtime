@@ -18743,7 +18743,8 @@ separate from deterministic discovery/lease tests.
   pixels wide: every name shows. Where the map has room no name covers a marker,
   a grid, a zoom button or another name, and a thin line ties each moved name to
   its marker. Where it has no room names overlap each other before they cover a
-  marker, and none is missing. Pan a little: no name jumps. Zoom in and out: no
+  marker, and none is missing. No name is pushed out of the map, and no line is
+  longer than about a quarter of the map's shorter side. Pan a little: no name jumps. Zoom in and out: no
   name is left behind, and with room each is back where the page drew it. Put a
   name in the `part: "overlap"` child: it shows at the fixed marker and is placed
   too. Make it tall with `overflow: auto` and turn the wheel over it: it scrolls

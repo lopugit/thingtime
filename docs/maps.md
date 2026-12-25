@@ -806,9 +806,13 @@ syntax is in the Builder guide (`/docs/builder/map-marker-overlap`).
   on the marker, and CSS does the rest, so pointing at a marker runs no layout.
 - `markerOverlapLabels: "place"` (1.50.0) shows every label and moves the ones
   that would cover something (`placeOverlapLabels`). The tries, in order: the
-  place it had (after a pan only), where the page drew it, then three rings of
-  eight around its marker (below, right, left, above, the corners), each ring
-  further out by the label's shorter side. The first try that covers no marker,
+  place it had (after a pan only), where the page drew it, then up to ten rings
+  of eight around its marker (below, right, left, above, the corners), each ring
+  further out by the label's shorter side. A try counts only when it moves the
+  label no more than a quarter of the area's shorter side (the first ring always
+  counts) and leaves no part of it outside the map. So a phone-sized map has
+  about two rings and a desktop map five or six, and a tie stays short. The
+  first try that covers no marker,
   fixed marker, grid, map control or earlier label and lies in the area of
   `overlayPadding` wins. Without one, the try with the least cost wins: a square
   pixel on a marker costs a million, outside the area four, on a label one. The
@@ -817,8 +821,10 @@ syntax is in the Builder guide (`/docs/builder/map-marker-overlap`).
   and a `.tt-map-overlap-label-tie` span in the marker's own element. A selected
   marker has `data-selected-label` and keeps the pointer. Labels are placed when
   a move ends and when a size changes, not while the map zooms. A marker outside
-  the area keeps its label as drawn. One pass compares numbers only; 200 labels
-  take about 1 ms.
+  the area keeps its label as drawn, and the others keep clear of that label
+  where it reaches into the area. One pass compares numbers only; 200 labels
+  take a few milliseconds. Where there are more labels than room they lie on
+  each other: the mode shows every label, it cannot make them all fit.
 - A label inside the `part: "overlap"` child belongs to the fixed marker
   (1.50.0), with "hide" and with "place". It is measured from the button's
   centre and stays inside the button, because React draws it there; a press on

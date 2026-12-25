@@ -209,8 +209,13 @@ export function hiddenOverlapLabels(labels: readonly {
 const covered = (left: number, top: number, right: number, bottom: number, other: OverlapBox, gap: number) => Math.max(0, Math.min(right, other.right + gap) - Math.max(left, other.left - gap)) * Math.max(0, Math.min(bottom, other.bottom + gap) - Math.max(top, other.top - gap));
 
 /** The tries go around the marker in rings of eight, each ring further out by
- * the label's shorter side. */
-const LABEL_RINGS = 3;
+ * the label's shorter side. A further ring is looked at only when no nearer
+ * place is free; with fewer rings more labels end on another label. */
+const LABEL_RINGS = 10;
+/** How far a label may move from where the page drew it, as a part of the
+ * area's shorter side, so that its tie stays short. The first ring is always
+ * tried. */
+const LABEL_REACH = 0.25;
 /** What a square pixel costs where no try is free. A marker is never covered
  * when a try avoids it; a part cut off by the area counts more than a part on
  * another label. */
@@ -227,8 +232,9 @@ export type PlacedOverlapLabel = {
  * "place"). A label takes the first try where it covers no box and no label
  * placed before it and lies in the area: the place it had, where the page drew
  * it, then below, right, left and above its marker, the four corners, and the
- * same eight further out. Labels marked `first` choose first, then the order
- * given. Null: it has no place of its own. */
+ * same eight further out, as far as LABEL_REACH lets it move. A try that puts
+ * any part of it outside the map is not a place. Labels marked `first` choose
+ * first, then the order given. Null: it has no place of its own. */
 export function placeOverlapLabels(labels: readonly {
 	/** Where the page drew it. Null while it has no place of its own, as in a grid. */
 	box: OverlapBox | null;
@@ -238,27 +244,40 @@ export function placeOverlapLabels(labels: readonly {
 	first?: boolean;
 	/** The move it had; it stays there while that is free, so a pan never makes it jump. */
 	last?: { x: number; y: number };
-}[], boxes: readonly OverlapBox[], { area, gap }: {
+}[], boxes: readonly OverlapBox[], { area, gap, map }: {
 	/** The part of the map a label may use. */
 	area: OverlapBox;
+	/** The whole map: no label is moved out of it, also where no try is free. */
+	map: OverlapBox;
 	/** The clear space around a label. */
 	gap: number;
 }): (PlacedOverlapLabel | null)[] {
 	const placed: (PlacedOverlapLabel | null)[] = labels.map(() => null), kept: OverlapBox[] = [];
+	const limit = LABEL_REACH * Math.min(area.right - area.left, area.bottom - area.top);
 	const order = labels.map((_, index) => index).sort((a, b) => Number(!!labels[b].first) - Number(!!labels[a].first) || a - b);
+	// A marker outside the part that shows keeps its label as drawn. The others
+	// keep clear of that label where it reaches into the area; else it takes no room.
+	labels.forEach(({ box, own }, index) => {
+		if (!box || touches(boxes[own], area, 0)) return;
+		placed[index] = { x: 0, y: 0, crowded: false };
+		if (touches(box, area, 0)) kept.push(box);
+	});
 	for (const index of order) {
 		const { box, own, last } = labels[index], marker = boxes[own];
-		if (!box) continue;
-		// Its marker is outside the part that shows: it stays as drawn and takes no room.
-		if (!touches(marker, area, 0)) { placed[index] = { x: 0, y: 0, crowded: false }; continue; }
+		if (!box || placed[index]) continue;
 		const width = box.right - box.left, height = box.bottom - box.top, step = Math.min(width, height);
 		const x = (marker.left + marker.right - width) / 2 - box.left, y = (marker.top + marker.bottom - height) / 2 - box.top;
-		const tries = [...(last ? [last] : []), { x: 0, y: 0 }];
+		const around = [...(last ? [last] : [])];
+		let far = limit;
 		for (let ring = 0; ring < LABEL_RINGS; ring++) {
 			const out = gap + ring * step;
 			const right = marker.right + out - box.left, left = marker.left - out - width - box.left, below = marker.bottom + out - box.top, above = marker.top - out - height - box.top;
-			tries.push({ x, y: below }, { x: right, y }, { x: left, y }, { x, y: above }, { x: right, y: below }, { x: left, y: below }, { x: right, y: above }, { x: left, y: above });
+			around.push({ x, y: below }, { x: right, y }, { x: left, y }, { x, y: above }, { x: right, y: below }, { x: left, y: below }, { x: right, y: above }, { x: left, y: above });
+			if (!ring) far = Math.max(far, Math.hypot(right, below), Math.hypot(left, below), Math.hypot(right, above), Math.hypot(left, above));
 		}
+		// Where the page drew it is always a place, also when that is partly outside the map.
+		const tries = [...around.slice(0, last ? 1 : 0), { x: 0, y: 0 }, ...around.slice(last ? 1 : 0)].filter(({ x: across, y: down }) => (!across && !down) || (Math.hypot(across, down) <= far
+			&& box.left + across >= map.left && box.right + across <= map.right && box.top + down >= map.top && box.bottom + down <= map.bottom));
 		// Only what a try can reach is compared with each try.
 		const reach = { ...box };
 		for (const move of tries) { reach.left = Math.min(reach.left, box.left + move.x); reach.right = Math.max(reach.right, box.right + move.x); reach.top = Math.min(reach.top, box.top + move.y); reach.bottom = Math.max(reach.bottom, box.bottom + move.y); }

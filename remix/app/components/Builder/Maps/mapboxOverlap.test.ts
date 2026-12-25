@@ -203,7 +203,7 @@ const pinAt = (x: number, y: number, size = 30): OverlapBox => ({ left: x - size
 const under = (pin: OverlapBox, width = 60, height = 16): OverlapBox => ({ left: (pin.left + pin.right - width) / 2, top: pin.bottom + 4, right: (pin.left + pin.right + width) / 2, bottom: pin.bottom + 4 + height });
 const moved = (box: OverlapBox, { x, y }: { x: number; y: number }): OverlapBox => ({ left: box.left + x, top: box.top + y, right: box.right + x, bottom: box.bottom + y });
 const labelsOf = (pins: OverlapBox[], more: (index: number) => object = () => ({})) => pins.map((pin, own) => ({ box: under(pin), own, ...more(own) }));
-const placeLabels = (labels: Parameters<typeof placeOverlapLabels>[0], pins: OverlapBox[], area = map(1200, 800)) => placeOverlapLabels(labels, pins, { area, gap: 4 });
+const placeLabels = (labels: Parameters<typeof placeOverlapLabels>[0], pins: OverlapBox[], area = map(1200, 800)) => placeOverlapLabels(labels, pins, { area, gap: 4, map: area });
 
 test('a label that covers nothing stays where the page drew it', () => {
 	const pins = [pinAt(100, 100), pinAt(300, 100)];
@@ -265,6 +265,41 @@ test('a label stays in the area, and one whose marker is outside it is left alon
 	assert.ok(moved(under(near), on!).bottom <= 300, 'and it takes no room');
 });
 
+test('a label moves at most a quarter of the area\'s shorter side, and always as far as the first ring', () => {
+	// Walls leave one free place: straight below, 80 pixels from where the label is drawn.
+	const pin = pinAt(180, 60), walls = [{ left: 0, top: 0, right: 164, bottom: 150 }, { left: 196, top: 0, right: 360, bottom: 150 }];
+	const [roomy] = placeLabels(labelsOf([pin]), [pin, ...walls]);
+	assert.deepEqual(roomy, { x: 0, y: 80, crowded: false });
+	const [tight] = placeLabels(labelsOf([pin]), [pin, ...walls], { left: 0, top: 0, right: 360, bottom: 300 });
+	assert.ok(tight!.crowded && Math.hypot(tight!.x, tight!.y) <= 75, JSON.stringify(tight));
+	// A quarter of this area is 50 pixels; the first ring's place on the right is 56 away and still tried.
+	const low = pinAt(60, 100), [beside] = placeLabels(labelsOf([low]), [low, { left: 0, top: 118, right: 95, bottom: 140 }], map(200, 200));
+	assert.deepEqual(beside, { x: 49, y: -27, crowded: false });
+});
+
+test('no label is moved out of the map, also where nothing inside is free', () => {
+	const pin = pinAt(40, 100), area = map(360, 300);
+	// Only left of the pin is clear, and there the label would leave the map.
+	const walls = [{ left: 0, top: 116, right: 360, bottom: 300 }, { left: 0, top: 0, right: 360, bottom: 84 }, { left: 56, top: 84, right: 360, bottom: 116 }];
+	const [at] = placeLabels(labelsOf([pin]), [pin, ...walls], area), box = moved(under(pin), at!);
+	assert.ok(at!.crowded && box.left >= 0 && box.right <= 360 && box.top >= 0 && box.bottom <= 300, JSON.stringify(box));
+	// Drawn partly outside the map, it comes in where there is room.
+	const edge = pinAt(20, 100), [alone] = placeLabels(labelsOf([edge]), [edge], area);
+	assert.ok(!alone!.crowded && moved(under(edge), alone!).left >= 0);
+});
+
+test('a label that reaches into the area from a marker outside it stays, and the others keep clear of it', () => {
+	const area = { left: 0, top: 0, right: 360, bottom: 300 }, outside = pinAt(100, -20), inside = pinAt(120, 40);
+	// Drawn above its marker, on the label that hangs in from above the map.
+	const above = { box: { left: 90, top: 0, right: 150, bottom: 16 }, own: 1 }, hanging = { box: under(outside), own: 0 };
+	assert.ok(meet(above.box, hanging.box) && hanging.box.bottom > 0);
+	for (const labels of [[hanging, above], [above, hanging]]) {
+		const places = placeLabels(labels, [outside, inside], area), stays = places[labels.indexOf(hanging)], moves = places[labels.indexOf(above)]!;
+		assert.deepEqual(stays, { x: 0, y: 0, crowded: false });
+		assert.ok(!moves.crowded && !meet(moved(above.box, moves), hanging.box), JSON.stringify(moves));
+	}
+});
+
 test('without a free place a label still shows, where it covers least, and never on a marker when a try avoids it', () => {
 	// A block of pins with one lane below the middle pin, and that lane holds the label of the pin at its end.
 	const middle = pinAt(400, 400), end = pinAt(400, 600), block: OverlapBox[] = [];
@@ -274,12 +309,13 @@ test('without a free place a label still shows, where it covers least, and never
 	assert.deepEqual(long, { x: 0, y: 0, crowded: false });
 	assert.equal(at!.crowded, true, 'it is marked');
 	for (const pin of [end, ...block]) assert.ok(!meet(moved(name, at!), pin), 'it covers the label, not a pin');
-	// Every place inside the area would cover a pin: it leaves the area before it covers one.
-	const ringed = [middle, ...[-1, 0, 1].flatMap((column) => [-1, 0, 1].flatMap((row) => (column || row ? [pinAt(400 + column * 34, 400 + row * 34)] : [])))];
-	const tight = { left: 300, top: 300, right: 500, bottom: 500 }, big = under(middle, 200, 90), [stuck] = placeLabels([{ box: big, own: 0 }], ringed, tight);
-	assert.equal(stuck!.crowded, true);
-	for (const pin of ringed.slice(1)) assert.ok(!meet(moved(big, stuck!), pin));
-	assert.deepEqual(placeLabels([{ box: big, own: 0 }], ringed, tight), [stuck], 'the same each time');
+	// Every place inside the area would cover a pin: it leaves the area, not the map, before it covers one.
+	const ringed = [middle, ...[-1, 0, 1].flatMap((column) => [-1, 0].flatMap((row) => (column || row ? [pinAt(400 + column * 34, 400 + row * 34)] : [])))];
+	const tight = { left: 300, top: 215, right: 500, bottom: 415 }, on = { left: 370, top: 392, right: 430, bottom: 408 }, whole = { area: tight, gap: 4, map: map(1200, 800) };
+	const [stuck] = placeOverlapLabels([{ box: on, own: 0 }], ringed, whole);
+	assert.deepEqual(stuck, { x: 0, y: 27, crowded: true });
+	for (const pin of ringed.slice(1)) assert.ok(!meet(moved(on, stuck!), pin));
+	assert.deepEqual(placeOverlapLabels([{ box: on, own: 0 }], ringed, whole), [stuck], 'the same each time');
 });
 
 test('200 labels on a phone-sized map all get a place, apart wherever one is free', () => {
@@ -287,10 +323,10 @@ test('200 labels on a phone-sized map all get a place, apart wherever one is fre
 	const pins = markers.map(boxOf), labels = pins.map((pin, own) => ({ box: under(pin, 52, 14), own }));
 	// The median of many passes: the first ones run before the engine has compiled the loop.
 	const times: number[] = [];
-	let placed = placeOverlapLabels(labels, pins, { area, gap: 2 });
-	for (let run = 0; run < 41; run++) { const started = performance.now(); placed = placeOverlapLabels(labels, pins, { area, gap: 2 }); times.push(performance.now() - started); }
+	let placed = placeOverlapLabels(labels, pins, { area, gap: 2, map: area });
+	for (let run = 0; run < 41; run++) { const started = performance.now(); placed = placeOverlapLabels(labels, pins, { area, gap: 2, map: area }); times.push(performance.now() - started); }
 	const each = times.sort((a, b) => a - b)[20];
-	console.log(`placeOverlapLabels: 200 labels, 26 tries each, median ${each.toFixed(2)} ms a pass, ${placed.filter((at) => at?.crowded).length} crowded`);
+	console.log(`placeOverlapLabels: 200 labels, up to 82 tries each, median ${each.toFixed(2)} ms a pass, ${placed.filter((at) => at?.crowded).length} crowded`);
 	assert.ok(each < 16, 'one pass fits in a frame');
 	assert.ok(placed.every(Boolean), 'none is left out');
 	const boxes = placed.map((at, index) => ({ ...moved(labels[index].box, at!), crowded: at!.crowded, index }));
@@ -301,7 +337,7 @@ test('200 labels on a phone-sized map all get a place, apart wherever one is fre
 		for (const other of boxes) assert.ok(other.index >= label.index || !meet(label, other), 'a placed label covers an earlier label');
 		assert.ok(label.left >= 0 && label.right <= 360 && label.top >= 0 && label.bottom <= 640, 'a placed label leaves the map');
 	}
-	assert.deepEqual(placeOverlapLabels(labels, pins, { area, gap: 2 }), placed);
+	assert.deepEqual(placeOverlapLabels(labels, pins, { area, gap: 2, map: area }), placed);
 });
 
 test('points that markerGroupPath joined are one marker with one label to place', () => {

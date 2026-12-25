@@ -268,7 +268,7 @@ export function createMapboxOverlap({ map, gl, scale, padding, area, slotted, la
 			if (owner) findLabel(owner);
 		}
 	});
-	const placeLabels = (sets: PlacedOverlapSet[], present: Marker[], boxes: OverlapMarker[], factor: number, area: OverlapBox, occupied: OverlapBox[], mode: 'hide' | 'place') => {
+	const placeLabels = (sets: PlacedOverlapSet[], present: Marker[], boxes: OverlapMarker[], factor: number, area: OverlapBox, viewport: OverlapSize, occupied: OverlapBox[], mode: 'hide' | 'place') => {
 		const cells = new Map<number, { x: number; y: number } | null>();
 		for (const { members, place, columns, cell } of sets) members.forEach((member, index) => cells.set(member, place && { x: place.left + GAP / 2 + (index % columns + 0.5) * cell.width, y: place.top + GAP / 2 + (Math.floor(index / columns) + 0.5) * cell.height }));
 		const around = ({ x, y }: { x: number; y: number }, { width, height }: OverlapSize): OverlapBox => ({ left: x - width / 2, top: y - height / 2, right: x + width / 2, bottom: y + height / 2 });
@@ -297,7 +297,7 @@ export function createMapboxOverlap({ map, gl, scale, padding, area, slotted, la
 			const places = placeOverlapLabels(shown.map((entry) => {
 				const { owner: { shift }, scale } = entry;
 				return { box: entry.held ? null : boxOf(entry), own: entry.own ?? -1, first: entry.selected, ...(calm && shift ? { last: { x: shift.x * scale, y: shift.y * scale } } : {}) };
-			}), [...taken, ...occupied, ...fixed], { area, gap: LABEL_GAP });
+			}), [...taken, ...occupied, ...fixed], { area, gap: LABEL_GAP, map: { left: 0, top: 0, right: viewport.width, bottom: viewport.height } });
 			shown.forEach(({ owner, selected, scale }, index) => {
 				const at = places[index], { anchor } = partsOf(owner);
 				// In a grid it shows on demand, as with "hide".
@@ -498,7 +498,7 @@ export function createMapboxOverlap({ map, gl, scale, padding, area, slotted, la
 			// What a set shows is drawn by now: its label is found and measured before the frame is painted.
 			for (const set of drawn.values()) { findLabel(set); if (set.labelNode && !set.label) measureLabel(set); }
 			// While the map zooms, moved labels follow their markers; they get their places when it ends.
-			if (mode === 'hide' || !zooming) placeLabels(placed, present, boxes, factor, free, occupied, mode);
+			if (mode === 'hide' || !zooming) placeLabels(placed, present, boxes, factor, free, viewport, occupied, mode);
 		}
 		// Focus never stays on something that is gone or not shown.
 		const { activeElement } = document;
