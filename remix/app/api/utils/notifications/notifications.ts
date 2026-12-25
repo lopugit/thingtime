@@ -61,7 +61,7 @@ export type EmitNotificationInput = {
   // post for click-through when targetId is a comment/reaction subject
   postId?: string | null;
   preview?: string | null;
-  // system notes only — see emitSystemNotification
+  // A system note's headline (emitSystemNotification), or what another sender's notification is about.
   title?: string | null;
   href?: string | null;
   outcome?: 'ok' | 'error' | null;
@@ -100,6 +100,19 @@ export const clampPreview = (value: unknown): string | null => {
   const text = value.replace(/\s+/g, ' ').trim();
   if (!text) return null;
   return text.length > MAX_PREVIEW_CHARS ? `${text.slice(0, MAX_PREVIEW_CHARS - 1)}…` : text;
+};
+
+// Many callers know the sender's id and username only. The row, the push and the
+// email are written once, so they need the name that the bell reads live.
+const withActorName = async <T extends { actor: NotificationActor }>(input: T): Promise<T> => {
+  const { id, displayName } = input.actor;
+  if (!id || displayName || id === SYSTEM_NOTIFICATION_ACTOR_ID) return input;
+  try {
+    const live = (await loadActors([id])).get(id)?.displayName;
+    return live ? { ...input, actor: { ...input.actor, displayName: live } } : input;
+  } catch {
+    return input; // the username still names the sender
+  }
 };
 
 const isSystemActor = (input: EmitNotificationInput) => input.actor.id === SYSTEM_NOTIFICATION_ACTOR_ID;
@@ -151,9 +164,10 @@ export const emitNotification = (input: EmitNotificationInput): Promise<void> =>
   waitUntil(task);
   return task;
 };
-const emitNotificationNow = async (input: EmitNotificationInput): Promise<void> => {
+const emitNotificationNow = async (given: EmitNotificationInput): Promise<void> => {
   try {
-    if (!input.recipientId || input.recipientId === input.actor.id) return;
+    if (!given.recipientId || given.recipientId === given.actor.id) return;
+    const input = await withActorName(given);
     const things = await getThingsCollection();
     const doc = notificationDoc(input, new Date());
     await things.insertOne(doc as any);
@@ -177,8 +191,9 @@ const emitNotificationNow = async (input: EmitNotificationInput): Promise<void> 
 export const emitNotificationOnce = (eventKey: string, resolve: () => Promise<EmitNotificationInput | null>, coalesceKey?: (input: EmitNotificationInput) => string | undefined): Promise<void> => {
   const task = withGatewayWork(async () => {
     try {
-      const input = await resolve();
-      if (!input || !input.recipientId || input.recipientId === input.actor.id) return;
+      const resolved = await resolve();
+      if (!resolved || !resolved.recipientId || resolved.recipientId === resolved.actor.id) return;
+      const input = await withActorName(resolved);
       const doc = notificationDoc(input, new Date());
       const keys = [thingUniqueKey('notificationEvent', createHash('sha256').update(eventKey).digest('hex'))];
       const coalescing = coalesceKey?.(input);
@@ -186,8 +201,9 @@ export const emitNotificationOnce = (eventKey: string, resolve: () => Promise<Em
       const things = await getThingsCollection();
       try { await things.insertOne({ ...doc, uniqueKeys: keys } as any); }
       catch (error: any) { if (error?.code === 11000) return; throw error; }
-      const fresh = await resolve();
-      if (!fresh || fresh.recipientId !== input.recipientId || fresh.actor.id !== input.actor.id || fresh.type !== input.type || input.historyOnly || fresh.historyOnly) return;
+      const current = await resolve();
+      if (!current || current.recipientId !== input.recipientId || current.actor.id !== input.actor.id || current.type !== input.type || input.historyOnly || current.historyOnly) return;
+      const fresh = current.actor.displayName ? current : { ...current, actor: { ...current.actor, displayName: input.actor.displayName } };
       if (await pushWanted(fresh))
         await sendNotificationPush({ ...fresh, notificationId: doc.shareId }).catch(() => {});
       await maybeEmailNotification(fresh).catch(() => {});
@@ -197,6 +213,26 @@ export const emitNotificationOnce = (eventKey: string, resolve: () => Promise<Em
   });
   waitUntil(task);
   return task;
+};
+
+/**
+ * Save one notification under an id that the caller derives from its request, then deliver it like any
+ * other. Returns false when that id was saved before. A storage failure throws: the caller reports it.
+ */
+export const emitNotificationWithId = async (shareId: string, input: EmitNotificationInput): Promise<boolean> => {
+  try { await (await getThingsCollection()).insertOne({ ...notificationDoc(input, new Date()), shareId } as any); }
+  catch (error: any) { if (error?.code === 11000) return false; throw error; }
+  const task = withGatewayWork(async () => {
+    try {
+      if (await pushWanted(input)) await sendNotificationPush({ ...input, notificationId: shareId });
+    } catch (error: any) {
+      console.error('[notifications] delivery failed:', error?.message || 'Unavailable');
+    }
+    await maybeEmailNotification(input).catch(() => {});
+  });
+  waitUntil(task);
+  await task;
+  return true;
 };
 
 type BulkRecipient = { recipientId: string; type: NotificationType };
@@ -322,22 +358,23 @@ export const emitNotificationsBulk = (
   return task;
 };
 const emitNotificationsBulkNow = async (
-  recipients: BulkRecipient[], base: Omit<EmitNotificationInput, 'recipientId' | 'type'>,
+  recipients: BulkRecipient[], given: Omit<EmitNotificationInput, 'recipientId' | 'type'>,
   options: EmitNotificationsBulkOptions
 ): Promise<void> => {
   try {
-    const seen = new Set<string>([base.actor.id]);
+    const seen = new Set<string>([given.actor.id]);
     const now = new Date();
-    let wanted = recipients.filter(({ recipientId }) => {
+    const wanted = recipients.filter(({ recipientId }) => {
       if (!recipientId || seen.has(recipientId)) return false;
       seen.add(recipientId);
       return true;
     });
-    const deliverable = options.dedupeUnread && wanted.length ? await withoutUnreadDuplicates(wanted, base) : wanted;
+    if (!wanted.length) return;
+    const base = await withActorName(given);
+    const deliverable = options.dedupeUnread ? await withoutUnreadDuplicates(wanted, base) : wanted;
     const deliveryIds = new Set(deliverable.map(row => row.recipientId));
     const docs = wanted.map(({ recipientId, type }) => notificationDoc({ ...base, recipientId, type,
       historyOnly: base.historyOnly || !deliveryIds.has(recipientId) }, now));
-    if (!docs.length) return;
     const things = await getThingsCollection();
     await things.insertMany(docs as any, { ordered: false });
     const deduped = docs.filter(doc => !doc.historyOnly).map((doc) => ({

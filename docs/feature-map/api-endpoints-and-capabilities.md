@@ -469,17 +469,19 @@ Run `test:mongodb-connections`,
 `test:api-capabilities` and `scripts/mongodb-connections-acceptance.mjs`; see
 [connection inventory](../mongodb-connections.md).
 
-Private task reporting publishes `api.agent-reporting` 1.3.0 on
+Private task reporting publishes `api.agent-reporting` 1.4.0 on
 `POST /api/v1/agents/reporting`; both manifests derive it from `apiDocs.ts` and
 the Nitro route map. Version 1.1.0 can reconcile an already saved coordination
 post with the same receipt and payload after moderation release, without
 writing the post again. Version 1.3.0 adds the `upload` and `publish`
 operations and `postIds` on `get`, for further Character posts with files. Those
-two operations need the exact `agents.publish` row as well as `agents.report`. The
-ChatGPT MCP surface publishes `api.chatgpt-mcp` 2.3.0 and its separate
+two operations need the exact `agents.publish` row as well as `agents.report`.
+Version 1.4.0 notifies the workspace owner of a saved question. The
+ChatGPT MCP surface publishes `api.chatgpt-mcp` 2.4.0 and its separate
 `chatgpt.agent-reporting` 1.2.0 contract. OAuth authorization
-publishes `api.chatgpt-oauth-authorize` 1.6.0 and `chatgpt.oauth` 1.15.0, which
-advertise `agents.publish` beside `agents.report`. The row is new in
+publishes `api.chatgpt-oauth-authorize` 1.7.0 and `chatgpt.oauth` 1.16.0, which
+advertise `agents.publish` and `notifications.send` beside `agents.report`. The
+`agents.publish` row is new in
 `api.tokens` 1.4.0, `api.user-request-token` 1.2.0, `api.tokens-requests` 1.2.0,
 `api.oauth-scopes` 1.2.0, `api.oauth-authorize` 1.2.0 and
 `api.oauth-desktop-authorize` 1.4.0.
@@ -1575,6 +1577,23 @@ sorts by itself. The id of a Thing that gives way answers after the name. With
 `api.things-update` 1.46.5, `limitedNameFail` also keeps the key or name of an
 unmarked Action, Component, schema or page. Tests:
 `webpages/nameRanking.integration.test.ts`, `auth/tokenNames.integration.test.ts`.
+
+`api.notifications-send` 1.0.0 (`POST /api/v1/notifications/send`, service
+`notifications/connectionMessage.ts`): a personal access token notifies its own
+account. Guard: `resolveThingsActor(request, 'notifications.send')`, an exact row
+in `auth/permissions.ts` with a token column only. Sessions, app tokens, tokens
+limited to what they created and custom databases are refused. The recipient and
+the sender come from the token, never from the body. A `requestId` makes a retry
+idempotent per account and token. The rate limit `notifications.send` counts per
+account and fails closed. The MCP tool is `send_thingtime_notification`
+(`api.chatgpt-mcp` 2.4.0, `chatgpt.notifications` 1.0.0). The new row reaches
+`api.tokens` 1.5.0, `api.user-request-token` 1.3.0, `api.tokens-requests` 1.3.0
+and `api.chatgpt-oauth-authorize` 1.7.0. The types `question` and
+`connection-message` are in `api.notifications-list` 1.12.0,
+`api.notifications-settings` 1.12.0 and `api.notifications-mutes` 1.1.0. Tests:
+`routes/api/v1/notifications/send/send.test.mts`,
+`notifications/senderVisible.test.ts` and `notifications/questions.test.mts`, in
+`test:notifications`.
 
 `api.notifications-mutes` 1.0.0 (`GET`, `POST` and `DELETE /api/v1/notifications/mutes`,
 service `notifications/mutes.ts`): what an account turned off with "Don't show again".

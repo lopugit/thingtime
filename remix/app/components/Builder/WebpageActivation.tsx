@@ -11,9 +11,9 @@ import {
 } from '~/schemas/webpageActivation';
 import { useDrawn } from '../Actions/drawn';
 import { reviewRefusal } from '~/utils/contentReview';
-import { activationMayHaveWritten } from './activationWait';
+import { activationMayHaveWritten, ensuredThings } from './activationWait';
 import { loadWebpageClient } from './useWebpage';
-import { useWebpageRuntime } from './webpageRuntime';
+import { useWebpageRuntime, writeEnsuredThings } from './webpageRuntime';
 
 type State = { identity: object; binding: string; key: string; phase: 'running' | 'error' | 'done'; attempts: number; scheduleChanged?: boolean; waits?: boolean; revision?: string; rereading?: boolean };
 
@@ -149,6 +149,7 @@ export function WebpageActivation({ binding, revision, scheduleRevision, refresh
 						finish('error', result?.reason === 'activation-schedule-changed');
 						return;
 					}
+					writeEnsuredThings(runtime.viewer.id, pageId, ensuredThings(result));
 					if (webpageActivationKey(binding) === key) {
 						// This captured setter cannot affect a different navigation
 						// generation; it also ignores manually selected query keys.
@@ -159,7 +160,7 @@ export function WebpageActivation({ binding, revision, scheduleRevision, refresh
 						// Refresh reads once after the activation; they cannot re-arm it.
 						// A first run that changed no data leaves the rest as they are:
 						// a source whose inputs changed, or that waited, reads anyway.
-						if (!opening || (!binding.readAfter && activationMayHaveWritten(result))) current.current.runtime.refresh();
+						if (!opening || (!binding.readAfter && activationMayHaveWritten(result, runtime.activation?.ensured))) current.current.runtime.refresh();
 					}
 					finish('done');
 				} catch (error) {

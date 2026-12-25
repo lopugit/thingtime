@@ -45,6 +45,12 @@ try {
 	});
 	const bundle = await readFile(join(scratch, 'fixture.js'));
 	server = createServer((request, response) => {
+		// A page asks which features its server has before it runs a source.
+		if (request.url === '/.well-known/thingtime-capabilities.json') {
+			response.writeHead(200, { 'Content-Type': 'application/json' });
+			response.end(JSON.stringify({ schemaVersion: 1, origin: `http://${request.headers.host}`, features: { 'api.actions-run': { version: '1.99.0' }, 'api.webpages-resolve': { version: '1.99.0' } } }));
+			return;
+		}
 		const script = request.url === '/fixture.js';
 		response.writeHead(200, { 'Content-Type': script ? 'application/javascript' : 'text/html', 'Cache-Control': 'no-store' });
 		response.end(script ? bundle : html);
@@ -94,6 +100,8 @@ try {
 					await page.waitForTimeout(wait);
 				}
 			},
+			// The browser hands over a move with its next frame. Not before a flick: the wait would end it.
+			frame: () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))),
 			text: (selector) => page.locator(selector).innerText(),
 			shot: async (name) => {
 				if (!shots) return;
@@ -112,6 +120,8 @@ try {
 	// 780 high: peek 56 (top 724), half 45% = 351 (top 429), full 90% = 702 (top 78).
 	const sheet = await open('/');
 	const { page, touch, move, box, settled, text } = sheet;
+	// Sent in one go: a busy machine would otherwise make the finger too slow for a flick.
+	const flick = (x, from, to) => Promise.all([touch('touchStart', x, from), ...[1, 2, 3].map((step) => touch('touchMove', x, from + ((to - from) * step) / 3)), touch('touchEnd')]);
 	const at = (top) => ({ top, right: 360, moving: false });
 	await settled(box, at(429), 'the page starts at half');
 	assert.equal(await page.locator('.sheet-grab').evaluate((node) => getComputedStyle(node).touchAction), 'pan-x', 'ttSnap sets touch-action on the handle');
@@ -128,6 +138,7 @@ try {
 	await touch('touchMove', 250, 443);
 	assert.deepEqual([await box(), await page.evaluate(() => window.changed)], [at(429), []], '7 px is not a drag');
 	await move([250, 443], [250, 350]);
+	await sheet.frame();
 	near(await box(), { top: 329, right: 360, moving: true }, 'the sheet follows the finger 1:1');
 	const during = [...new Set(await page.evaluate(() => window.changed))].sort();
 	// The empty copies used to measure the stops come and go once, beside the sheet.
@@ -143,6 +154,7 @@ try {
 	// Past the last stop: a third. 429 - 451 = -22, which is 100 past 78.
 	await touch('touchStart', 250, 455);
 	await move([250, 455], [250, 4], 10);
+	await sheet.frame();
 	near(await box(), { top: 78 - 33, right: 360, moving: true }, 'a third of the way past the end');
 	await page.waitForTimeout(PAUSE);
 	await touch('touchEnd');
@@ -155,17 +167,13 @@ try {
 	assert.equal(await page.locator('[data-tt-snap]').evaluate((node) => `${node.style.transform}|${node.style.transition}|${node.style.willChange}|${node.style.height}`), '|||90%', 'the page has its own styles back');
 
 	// A flick goes one stop, not to the nearest.
-	await touch('touchStart', 250, 100);
-	await move([250, 100], [250, 190], 3);
-	await touch('touchEnd');
+	await flick(250, 100, 190);
 	await settled(() => text('.stop'), 'Size: half', 'a flick of 90 px goes one stop');
 	await settled(box, at(429));
 
 	// Caught while it settles: it stays under the finger, and the drag goes on.
 	await page.evaluate(() => { window.holdNext = true; });
-	await touch('touchStart', 250, 450);
-	await move([250, 450], [250, 540], 3);
-	await touch('touchEnd');
+	await flick(250, 450, 540);
 	await settled(() => page.evaluate(() => window.holdNext), false, 'it settles');
 	const now = (await box()).top;
 	assert.ok(now > 530 && now < 720, `it is on its way to peek, now ${now}`);
@@ -177,6 +185,7 @@ try {
 	const finger = Math.min(770, now + 20);
 	await move([250, finger], [250, finger - 60]);
 	await page.waitForTimeout(PAUSE);
+	await sheet.frame();
 	near(await box(), { top: held - 60, right: 360, moving: true }, 'the drag goes on from there');
 	assert.equal(await text('.stop'), 'Size: half', 'nothing ran on the way');
 	await move([250, finger - 60], [250, finger - 300], 8);
@@ -240,6 +249,7 @@ try {
 	await drawer.page.mouse.move(40, 600);
 	await drawer.page.mouse.down();
 	await drawer.page.mouse.move(140, 600, { steps: 6 });
+	await drawer.frame();
 	near(await drawer.box(), { top: 0, right: 164, moving: true }, 'the drawer follows the mouse');
 	await drawer.page.mouse.move(210, 600, { steps: 6 });
 	await drawer.page.waitForTimeout(PAUSE);
@@ -268,6 +278,7 @@ try {
 		if (width === 360) {
 			await view.touch('touchStart', 250, 450);
 			await view.move([250, 450], [250, 300]);
+			await view.frame();
 			near(await view.box(), { top: 279, right: 360, moving: true }, 'mid-drag picture');
 			await view.shot(name('sheet-mid-drag'));
 			await view.touch('touchCancel');

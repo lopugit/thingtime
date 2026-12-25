@@ -999,7 +999,7 @@ Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
 
 - [ ] Open an owned private page with an activation binding on desktop and mobile. Ensure today's record once across refresh, reload and simultaneous tabs; an existing record keeps its edits. Verify the configured timezone's civil midnight and a manual selection made while startup is in flight. Deep links keep their selection.
 - [ ] Turn automatic setup off and reopen; no new record or selection. In Builder edit and preview, a historical branch, a shared account and signed out, no activation starts. Confirm a transient error leaves the page usable and one explicit retry uses the same civil key. Scroll to the bottom at both widths and check the inline state for overflow.
-- [ ] Count the source reads of a first load in the network panel. Each source is read once when the activation only reads; a source that names a `queryResult` key, or is listed in `readAfter`, reads after the run and shows its last content until then. With an activation that writes and no `readAfter`, every other source is read again. Repeat with a failing activation, a timeout and a deep link that sets the key: the page draws each time.
+- [ ] Count the source reads of a first load in the network panel. Each source is read once when the activation only reads; a source that names a `queryResult` key, or is listed in `readAfter`, reads after the run and shows its last content until then. This also holds for a browser Action whose requests are all `GET /api/v1/things` or `GET /api/v1/things/search`. With an activation that writes and no `readAfter`, every other source is read again on the first opening of the day in a browser. The next opening finds the same record and reads each source once; after the record is deleted, or in another browser, it reads again. Two sources with the same Action and inputs, written in another order, send one read. Repeat with a failing activation, a timeout and a deep link that sets the key: the page draws each time.
 - [ ] Open a private page with an activation, save that page somewhere else, then make the open tab run it again (the next civil day, or a tab that was hidden). The page reads itself once and runs with the new revision; "Couldn’t run the page setup." never shows. With unsaved Builder edits the draft stays and the error shows.
 - [ ] Run `test:webpages`, `test:schemas`, `test:api-capabilities` and the isolated `scripts/webpage-activation.browser.mjs` fixture (activation flow and source reads); also verify the Action and ensure behavior through the real disposable HTTP API.
 
@@ -9129,6 +9129,24 @@ default` unsets it, and runtime usage reports the effective cap. A custom
       At 390px, the temporary drawer leaves notifications readable and dismissible
       without horizontal overflow. Check both page top and bottom.
 
+## Questions and connection messages (`notifications/questions.ts`, `/api/v1/notifications/send`)
+
+- [ ] Report `askQuestion` for a prepared task, then send the same request again.
+      The workspace owner gets one notification: the task Character's display
+      name, "has a question about “<task>”" and the question. No other account
+      gets one. A click opens the task page at 1280 and 360 px.
+- [ ] Report `answerQuestion` for it. The notification is read, and no second one
+      appears.
+- [ ] Mention somebody from a Character with a generated username. The stored
+      `actorName`, the push title and the email show the display name.
+- [ ] Mint a token with only **Send notifications to your own account** and POST
+      to `/api/v1/notifications/send`. The bell shows Connection “<token name>”.
+      The same `requestId` answers `duplicate: true` and adds nothing.
+- [ ] A token without the permission, a browser session, a token limited to what
+      it created, an outside link and a `recipientId` field are each refused.
+- [ ] "Don't show again" on that notification offers this connection only, or all
+      messages from connections.
+
 ## Don't show again (`schemas/notificationMutes.ts`, `components/Notifications/NoticeMuteHost.tsx`, `/api/v1/notifications/mutes`)
 
 - [ ] `npm --prefix remix run test:notifications` and, on a running local stack,
@@ -9138,6 +9156,9 @@ default` unsets it, and runtime usage reports the effective cap. A custom
 - [ ] A press on a message from the app closes it and shows "Turned off" with
       Undo and no "Don't show again". The same message fired again does not show,
       but is in `/notifications`. Undo brings it back.
+- [ ] Turning off one error leaves every other error on: two failures with the
+      title "That didn’t work" and different reasons, or from two Actions, are
+      two messages.
 - [ ] A press on a comment, message, follow or other notification from a person
       opens a dialog with tick boxes and nothing ticked. Ticking "All …" with
       another box says that it covers the rest. Turn off stays disabled until a

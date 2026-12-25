@@ -27,9 +27,11 @@ const blocks = [
 	{ id: 'example', type: 'component', component: 'example', source: { action: 'list-places' } }
 ] as any;
 const componentsByRef = { example: { id: 'example', crystal: { name: 'Example', render } }, other: { id: 'other', crystal: { name: 'Other', render: other } } } as any;
+// A page runs its sources only with the statements of what it drew.
+const drawn = { documents: { 'snap-page': 'made-up statement' } };
 const router = createMemoryRouter([{ id: 'root', path: '/p/:id', element: (
 	<ChakraProvider>
-		<WebpageRuntimeProvider pageId="snap-page" pageKey={null} suiteKey={null} source="user">
+		<WebpageRuntimeProvider pageId="snap-page" pageKey={null} suiteKey={null} source="user" drawn={drawn}>
 			<PageActionSurface actionEnabled><WebpageBlocksRenderer blocks={blocks} componentsByRef={componentsByRef} interactive /></PageActionSurface>
 		</WebpageRuntimeProvider>
 	</ChakraProvider>
