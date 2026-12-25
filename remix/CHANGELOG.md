@@ -13,6 +13,9 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-26: **A new cloud file follows the same rule for a chosen id as every
+  new Thing** (`api.files` 1.13.3). — Claude (AI)
+
 - 2026-12-26: **Things reads a pinned item once.** When a pinned item was not on
   the first page of the folder, the page cancelled its read as soon as the folder
   list arrived and asked for it again. — Claude (AI)

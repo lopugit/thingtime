@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createCloudFileService } from './files';
 import { isPublishedTimelineEvent } from '../timeline/publishedHead';
+import { timelineBranchHeadThingId } from '../timeline/branches';
 import { attachmentContentVersion } from '../attachments/contentFingerprint';
 import { thingStorageSizeBytes, USER_STORAGE_ACCOUNTING_VERSION } from '../storage/storageCore';
 import { COLLECTION_SCHEMA_VERSIONS, isProtectedThingtime } from '../../../schemas/registry';
@@ -18,6 +19,7 @@ function fixture() {
   return Array.isArray(doc[k]) && typeof v === 'string' ? doc[k].includes(v) : doc[k] instanceof Date && v instanceof Date ? +doc[k] === +v : doc[k] === v;
  });
  const collection = { async findOne(filter: any) { return structuredClone([...docs.values()].find(d => matches(d, filter)) ?? null); },
+  find: ({ 'crystal.name': name, ...filter }: any) => ({ toArray: async () => structuredClone([...docs.values()].filter(d => matches(d, filter) && (!name || d.crystal?.name === name))) }),
   async insertOne(doc: any) { if (docs.has(doc.shareId)) throw Error('duplicate'); doc._id = doc.shareId; docs.set(doc.shareId, structuredClone(doc)); },
   async updateOne(filter: any, update: any) { const doc = [...docs.values()].find(d => matches(d, filter)); if (!doc) return { matchedCount: 0 }; Object.assign(doc, structuredClone(update.$set)); return { matchedCount: 1 }; }
  };
@@ -53,6 +55,15 @@ test('stable identity, exact retries, retained versions, trash and restore share
  const restored: any = await f.service.commit('owner', { ...create, operationId: randomUUID(), expectedRevision: trash.file.revision }); assert.ok(restored.ok);
  assert.equal(cloudFileSyncEntry(restored.file, 'fixture.bin').fingerprint?.sha256, 'a'.repeat(64)); assert.equal(f.events().size, 4); assert.equal(f.docs().get('att2').targetId, create.id);
  assert.equal((await f.service.read('other', create.id)).ok, false);
+});
+test('a new file follows the rule for chosen ids; an account can use its own id again', async () => {
+ const f = fixture(), create = input(f.upload('att1')), head = timelineBranchHeadThingId('other', 'main', create.id);
+ f.docs().set(head, { _id: head, shareId: head, ownerId: 'other', targetId: create.id, thingtime: ['timeline-branch-head'], crystal: { name: 'Published version' } });
+ assert.deepEqual(await f.service.commit('owner', create), { ok: false, status: 404, error: 'File not found' });
+ assert.equal(f.docs().has(create.id), false); assert.equal(f.docs().get('att1').targetId, undefined); assert.equal(f.charged(), 0);
+ const own = timelineBranchHeadThingId('owner', 'main', create.id);
+ f.docs().set(own, { ...f.docs().get(head), _id: own, shareId: own, ownerId: 'owner' });
+ assert.equal((await f.service.commit('owner', create)).ok, true);
 });
 test('a failed history transaction cannot bind uploads, charge metadata or publish a file', async () => {
  const f = fixture(); const create = input(f.upload('att1')); f.failAppend(); assert.equal((await f.service.commit('owner', create)).ok, false);

@@ -17,6 +17,7 @@ import { currentContentStorageSizeBytes, thingStorageSizeBytes, USER_STORAGE_ACC
 import { applyUserStorageDelta } from '../storage/userStorage';
 import { lockFolderDestination } from '../things/folderPlacement';
 import { appendTimelineEvent, readTimelineEntries } from '../timeline/repository';
+import { chosenIdWasUsed } from '../timeline/publishedHead';
 import { parseTimelineEvent, type TimelineEvent } from '../../../timeline/contract';
 import { COLLECTION_SCHEMA_VERSIONS } from '../../../schemas/registry';
 import { CLOUD_FILE_KIND, CLOUD_FILE_ADAPTER, parseCloudFile, parseCloudFileCommit, parseCloudFileRetention, parseCloudFileNoEffectFence, type CloudFile, type CloudFileCommit } from '../../../fileSync/cloudFile';
@@ -185,6 +186,8 @@ export function createCloudFileService(overrides: Partial<{
 						if (input.syncDestination) throw new ExactCloudSyncDestinationChanged();
 						conflict('File changed; preserve both versions and reconcile');
 					}
+					// As in createThing; the answer is that of `owned`.
+					if (!before && (await chosenIdWasUsed(things, ownerId, input.id, null, session))) throw new StorageMutationError(404, 'storage_conflict', 'File not found');
 					if (retained && (!before || before.crystal?.trashed || before.crystal?.name !== input.name || (before.folderId ?? null) !== input.folderId))
 						conflict('The reviewed file changed before retention');
 					if (before && currentContentStorageSizeBytes(before) === null) conflict('File storage requires reconciliation');
