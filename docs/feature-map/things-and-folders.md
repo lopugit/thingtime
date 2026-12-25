@@ -1060,7 +1060,7 @@ latency or large-account query plans.
 
 ### Several reads in one request
 
-`api.things` 1.92.0 accepts `GET /things?queries=`: one URL-encoded JSON array
+`api.things` 1.93.0 accepts `GET /things?queries=`: one URL-encoded JSON array
 whose entries are the parameters of ordinary reads, as text. `ids` below joins
 exact Things only; `queries` also carries filtered lists, counts, link keys and
 summaries. `routes/api/v1/things/thingQueries.ts` runs each entry through the

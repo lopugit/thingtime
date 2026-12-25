@@ -1,6 +1,6 @@
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
 
-export const THING_QUERIES_REQUIREMENTS = { 'api.things': '1.92.0' } as const;
+export const THING_QUERIES_REQUIREMENTS = { 'api.things': '1.93.0' } as const;
 /** Reads that start within this time share one request. */
 const GATHER_MS = 20;
 // Hosts and proxies refuse very long addresses, so a large set becomes several requests.

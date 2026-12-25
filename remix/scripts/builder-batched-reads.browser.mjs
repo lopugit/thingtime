@@ -81,7 +81,7 @@ try {
 		// The same page against a server that does not know the batched read yet.
 		if (older) await page.route('**/.well-known/thingtime-capabilities.json', async route => {
 			const manifest = await (await route.fetch({ headers: { ...route.request().headers(), 'if-none-match': '' } })).json();
-			manifest.features['api.things'].version = '1.91.0';
+			manifest.features['api.things'].version = '1.92.0';
 			await route.fulfill({ json: manifest });
 		});
 		await cdp.send('Runtime.enable');

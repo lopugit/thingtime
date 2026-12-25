@@ -15,7 +15,7 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 - 2026-12-25: **Builder pages read their Things together.** The reads that a
   page's browser Actions start at the same moment now share one request
-  (`GET /api/v1/things?queries=`, `api.things` 1.92.0). A test page of 40
+  (`GET /api/v1/things?queries=`, `api.things` 1.93.0). A test page of 40
   Components sends 73 API requests when it opens instead of 188. Every read
   keeps its own access check and its own answer, and an older server still gets
   single reads. Saved pages need no change. **Claude (AI)**
