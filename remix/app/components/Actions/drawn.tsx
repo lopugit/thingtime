@@ -5,6 +5,7 @@ import { QuietButton, QuietCopy, QuietRegion, QuietRow } from '~/components/Quie
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { reviewRefusal, stillWaiting, type DrawnDocuments } from '~/utils/contentReview';
+import type { loadWebpageClient } from '~/components/Builder/useWebpage';
 import { ReviewNotice } from './ContentReview';
 
 // Every run that starts from drawn content names what was drawn: the page, Component
@@ -20,6 +21,8 @@ export type Drawn = {
 	documents?: DrawnDocuments;
 	/** For content without `documents`: its version, so that a newer one is noticed. */
 	updatedAt?: string;
+	/** A page of Thingtime's own that its code draws, such as a demo. */
+	code?: boolean;
 	/** Reads content and statements again, together. */
 	refresh?: () => void;
 	/** `slot`: DrawnNotice shows the notice. `dialog`: no room for one, so the review opens. */
@@ -52,7 +55,7 @@ const DrawnNoticeContext = React.createContext<React.ReactNode>(null);
 export const useDrawn = (): DrawnValue => React.useContext(DrawnContext);
 export const DrawnNotice = () => <>{React.useContext(DrawnNoticeContext)}</>;
 
-export function DrawnContent({ root, documents, updatedAt, refresh, reload, notice, children }: Drawn & {
+export function DrawnContent({ root, documents, updatedAt, code, refresh, reload, notice, children }: Drawn & {
 	/** Loads the paused sources again. */
 	reload?: () => void;
 	children: React.ReactNode;
@@ -62,8 +65,8 @@ export function DrawnContent({ root, documents, updatedAt, refresh, reload, noti
 	const { search } = useLocation();
 	const [waiting, setWaiting] = React.useState<Waiting | null>(null);
 	const [cleared, setCleared] = React.useState(0);
-	const latest = React.useRef({ api, root, documents, updatedAt, refresh, reload, waiting });
-	latest.current = { api, root, documents, updatedAt, refresh, reload, waiting };
+	const latest = React.useRef({ api, root, documents, updatedAt, code, refresh, reload, waiting });
+	latest.current = { api, root, documents, updatedAt, code, refresh, reload, waiting };
 	const identity = `${viewerId}:${root}`;
 	// Belongs to one viewer and root. `read` holds the statements of content that came without them.
 	const own = React.useRef<{ identity: string; read?: Promise<DrawnDocuments>; checking?: Promise<Outcome>; rereadAt: number; stale: boolean }>({ identity, rereadAt: 0, stale: false });
@@ -72,8 +75,8 @@ export function DrawnContent({ root, documents, updatedAt, refresh, reload, noti
 
 	const show = React.useCallback((ids: string[] | null) => setWaiting((before) => ({ ids, asked: (before?.asked ?? 0) + 1 })), []);
 	const readFirst = React.useCallback((): Promise<DrawnDocuments> => {
-		const mine = own.current, { api, root, updatedAt } = latest.current;
-		return (mine.read ??= readDrawn(api, root!, {}, updatedAt).then((read) => {
+		const mine = own.current, { api, root, updatedAt, code } = latest.current;
+		return (mine.read ??= readDrawn(api, root!, {}, { updatedAt, code }).then((read) => {
 			if (!read) throw new Error(OUTCOMES.changed);
 			if (!Object.keys(read).length) throw new Error(NOT_SAVED);
 			return read;
@@ -165,17 +168,25 @@ export function DrawnContent({ root, documents, updatedAt, refresh, reload, noti
 	);
 }
 
+/** What is on screen: the version that was read, or a page that Thingtime's own code draws. */
+type OnScreen = { updatedAt?: string; code?: boolean };
+
 /** The statements of the content as it is saved now: of a page with all that it draws, else
- * of each part that is known. Null when the root is no longer the version on screen. */
-const readDrawn = async (api: ReturnType<typeof useApi>, root: string, known: DrawnDocuments, updatedAt?: string): Promise<DrawnDocuments | null> => {
-	const { loadWebpageClient } = await import('~/components/Builder/useWebpage');
-	const page = await loadWebpageClient({ kind: 'id', id: root });
+ * of each part that is known. With `shown` they are for that content: null when it is not,
+ * or may not be, what was read. */
+export const readDrawn = async (api: ReturnType<typeof useApi>, root: string, known: DrawnDocuments, shown?: OnScreen, loadPage?: typeof loadWebpageClient): Promise<DrawnDocuments | null> => {
+	const page = await (loadPage ?? (await import('~/components/Builder/useWebpage')).loadWebpageClient)({ kind: 'id', id: root });
 	if (page.status === 'error') throw new Error('Could not read this page again.');
-	const drawn: DrawnDocuments = page.status === 'ready' && page.data.page?.id === root ? { ...page.data.drawn } : {};
+	const read = page.status === 'ready' && page.data.page?.id === root ? page.data : null;
+	const drawn: DrawnDocuments = { ...read?.drawn };
+	const same = (updatedAt?: string) => !shown || (!!shown.updatedAt && shown.updatedAt === updatedAt);
+	if (shown?.code) return read?.source === 'system' ? drawn : null;
+	// The version of a page says nothing about the parts that it draws.
+	if (read && (!same(read.page!.updatedAt) || (shown && Object.keys(drawn).some((id) => id !== root)))) return null;
 	// A part that was added here and is not saved in the page yet, or a root that is no page.
 	const rest = [...new Set([...Object.keys(known), ...(Object.keys(drawn).length ? [] : [root])])].filter((id) => !(id in drawn));
 	for (const response of await Promise.all(rest.map((id) => api.v1.things.get({ id }).catch(() => null)))) {
-		if (updatedAt && response?.thing?.id === root && response.thing.updatedAt !== updatedAt) return null;
+		if (response?.thing?.id === root && !same(response.thing.updatedAt)) return null;
 		Object.assign(drawn, response?.drawn?.documents);
 	}
 	return drawn;

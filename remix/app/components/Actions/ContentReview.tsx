@@ -24,7 +24,7 @@ const Shown = ({ document, first, open }: { document: ReviewedDocument; first: b
 		<QuietDisclosure first={first} defaultOpen={open} title={`${document.name || 'Untitled'} · ${kindTitle(document.kind)}`} hint={saidBy(document.savedBy)}>
 			<Names label="Runs by itself" names={loads} />
 			<Names label="Runs when used" names={runs} />
-			{!loads.length && !runs.length && <p style={quietStyle('rowHint', { padding: '4px 0' })}>It names no Action.</p>}
+			{!loads.length && !runs.length && <p style={quietStyle('rowHint', { padding: '4px 0' })}>No Action is named directly.</p>}
 			<pre tabIndex={0} aria-label={`All content of ${document.name || 'this part'}`} style={quietStyle('rowHint', {
 				margin: '8px 0 12px', padding: '12px', 'max-height': '320px', overflow: 'auto', 'white-space': 'pre-wrap', 'overflow-wrap': 'anywhere',
 				background: 'var(--tt-surface-alt)', color: 'var(--tt-ink)', 'border-radius': 'var(--tt-radius-sm, 8px)', 'font-family': 'var(--tt-font-mono, ui-monospace, monospace)'

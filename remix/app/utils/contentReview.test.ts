@@ -21,10 +21,10 @@ test('after a new read only what it did not find approved, and what it does not 
 
 test('the review names the Actions that load by themselves and those that a control starts', () => {
 	const content = {
-		blocks: [{ props: { source: { action: 'list-rows', inputs: { action: 'x' } } }, children: [{ ttAction: 'save-row' }, { ttAction: '$ui' }] }],
+		blocks: [{ props: { source: { action: 'list-rows', inputs: { action: 'x' } } }, children: [{ ttAction: 'save-row' }, { ttAction: '$ui' }, { ttAction: '$refresh' }, { ttAction: '$install' }, { ttAction: '$other' }] }],
 		activationAction: { action: 'open-day' }
 	};
-	assert.deepEqual(namedActions(content), { loads: ['list-rows', 'open-day'], runs: ['x', 'save-row'] });
+	assert.deepEqual(namedActions(content), { loads: ['list-rows', 'open-day'], runs: ['x', 'save-row', '$other'] });
 	assert.deepEqual(namedActions(null), { loads: [], runs: [] });
 });
 

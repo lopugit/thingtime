@@ -27,6 +27,8 @@ export const reviewRefusal = (answer: unknown): string[] | null => {
 export const stillWaiting = (refused: readonly string[], fresh: DrawnDocuments): string[] =>
 	[...new Set([...Object.keys(fresh).filter((id) => fresh[id] === null), ...refused.filter((id) => !Object.prototype.hasOwnProperty.call(fresh, id))])];
 
+// The names a control may hold that no Action has (Actions/useTtActionClicks.tsx).
+const BUILT_IN = ['', '$ui', '$refresh', '$install'];
 export type NamedActions = { loads: string[]; runs: string[] };
 /** The Actions that this content names: those that a source or the page's opening starts,
  * and those that a control, a step or a list starts. A help for reading; the review shows all of it. */
@@ -36,7 +38,7 @@ export const namedActions = (content: unknown): NamedActions => {
 		if (Array.isArray(value)) { for (const entry of value) visit(entry, automatic); return; }
 		if (!value || typeof value !== 'object') return;
 		for (const [key, entry] of Object.entries(value)) {
-			if (['action', 'ttAction', 'data-tt-action'].includes(key) && typeof entry === 'string') { if (entry && !entry.startsWith('$')) (automatic && key === 'action' ? loads : runs).add(entry); }
+			if (['action', 'ttAction', 'data-tt-action'].includes(key) && typeof entry === 'string') { if (!BUILT_IN.includes(entry)) (automatic && key === 'action' ? loads : runs).add(entry); }
 			else visit(entry, key === 'source' || key === 'activationAction');
 		}
 	};
