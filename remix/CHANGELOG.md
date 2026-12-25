@@ -21,6 +21,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   too. A page that runs nothing never asks. From 5 January 2027 an older app that
   does not say which page it runs from is asked to reload (`api.things-review` 1.0.0,
   `api.actions-run` 1.55.0, `api.actions-run-scope` 2.0.0). **Claude (AI)**
+- 2026-12-25: **Builder pages read their Things together.** The reads that a
+  page's browser Actions start at the same moment now share one request
+  (`GET /api/v1/things?queries=`, `api.things` 1.93.0). A test page of 40
+  Components sends 73 API requests when it opens instead of 188. Every read
+  keeps its own access check and its own answer, and an older server still gets
+  single reads. Saved pages need no change. **Claude (AI)**
 - 2026-12-25: **Planned routes can fill the days from the first one on.** With
   `days.fill: "front"`, `optimize` puts no stop on a later day while an earlier
   day with work still has room for it, so a short day is normally the last one
