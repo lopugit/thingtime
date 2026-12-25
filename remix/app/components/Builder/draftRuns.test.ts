@@ -67,7 +67,7 @@ const open = async (work: (page: {
 		names.forEach((name, index) => before[index] ? Object.defineProperty(globalThis, name, before[index]!) : Reflect.deleteProperty(globalThis, name));
 	}
 };
-const NOT_SAVED = /Save this one, then try again/, WAITS = /changes that you have not approved/;
+const NOT_SAVED = /Save this one, then try again/, WAITS = /See the notice on this page/;
 
 test('content that Lopu put into the open page runs after it is saved and approved', () => open(async ({ draft, run, bridge, until, runs, saves, loads, stored }) => {
 	await run();

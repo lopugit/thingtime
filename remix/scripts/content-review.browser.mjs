@@ -71,6 +71,8 @@ try {
 				const request = route.request(), { pathname } = new URL(request.url());
 				if (pathname === '/api/v1/actions/run') return route.fulfill({ status: 409, json: { ok: false, error: 'It waits.', reason: 'review_needed', review: { path: '/p/fixture-page', documents: documents.map(({ id }) => id) } } });
 				if (pathname === '/api/v1/webpages/resolve') return route.fulfill({ json: { ok: true, page: { id: 'fixture-page', crystal: { name: 'Garden visits', blocks: [] } }, source: 'user', components: [], refs: {}, drawn: { root: 'fixture-page', documents: { 'fixture-page': null, 'fixture-part': null } } } });
+				if (query.includes('data') && pathname === '/api/v1/things') return route.fulfill({ json: { ok: true, thing: { id: 'fixture-page', thingtime: ['data'], crystal: {} } } });
+				if (query.includes('data') && pathname === '/api/v1/things/review') return route.fulfill({ json: { ok: true, documents: [] } });
 				if (pathname !== '/api/v1/things/review') return route.fulfill({ json: { ok: true } });
 				if (request.method() === 'GET') return route.fulfill({ json: { ok: true, documents, missing: 0 } });
 				approved.push(request.postDataJSON());
@@ -132,6 +134,20 @@ try {
 		assert.equal((await look(form.page)).onTop, true);
 		await shot(form.page, 'form-review');
 		await form.page.close();
+
+		// Data that holds its own drawing: the notice says so and offers nothing that cannot work.
+		const data = await open('&data');
+		await data.notice.getByText('The controls of this Thing cannot be approved yet, so they do not run.').waitFor();
+		assert.equal(await data.notice.getByRole('button').count(), 0);
+		await shot(data.page, 'no-review');
+		await data.page.close();
+
+		// Blocks that Lopu added and nobody saved yet: a press says to save first.
+		const unsaved = await open('&unsaved');
+		await unsaved.page.getByRole('button', { name: 'Plan the day' }).click();
+		await unsaved.page.getByText(/Save this one, then try again/).first().waitFor();
+		await shot(unsaved.page, 'unsaved');
+		await unsaved.page.close();
 
 		await review(plain);
 		await plain.page.waitForTimeout(800);

@@ -10,7 +10,7 @@ import type { UseWebpageDraft } from '~/components/Builder/useWebpage';
 import type { WebpageBlock } from '~/components/Builder/webpageBlocks';
 
 // A synthetic page whose content waits for its owner. ?look adds styles that reach
-// far, ?over a layer over everything, ?busy a dialog, a scroll and a focus by timer.
+// far, ?unsaved a draft with blocks that Lopu added, ?over a layer over everything, ?busy a dialog, a scroll and a focus by timer.
 const search = new URLSearchParams(window.location.search);
 const every = (id: string, run: unknown): WebpageBlock => ({ id, type: 'element', tag: 'tt-effect', props: { on: 'interval', intervalMs: 1000, run } }) as WebpageBlock;
 const blocks = [
@@ -37,7 +37,7 @@ function Fixture() {
 	const [drawn, setDrawn] = React.useState<Record<string, string | null>>({ 'fixture-page': null, 'fixture-part': null });
 	const draft = {
 		resolved: { page: { id: 'fixture-page', author: { id: 'fixture-owner' }, updatedAt: '2026-12-24T00:00:00.000Z', acl: ['tt:user'], crystal: { name: 'Garden visits', blocks } }, source: 'user', componentsByRef },
-		drawn, blocks, setBlocks: () => {}, componentsByRef, loading: false, error: false, dirty: false, discardDraft: () => {},
+		drawn, needsSave: search.has('unsaved'), blocks, setBlocks: () => {}, componentsByRef, loading: false, error: false, dirty: false, discardDraft: () => {},
 		refresh: () => setDrawn({ 'fixture-page': 'statement', 'fixture-part': 'statement' }), save: async () => ({ ok: true, id: 'fixture-page' })
 	} as unknown as UseWebpageDraft;
 	return <div style={search.has('look') ? { fontSize: 0, color: 'transparent' } : undefined}><LiveWebpageView draft={draft} /></div>;

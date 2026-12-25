@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { createApiFailure } from '~/hooks/apiFailure';
-import { connectionsWithoutRuns, namedActions, plainText, reviewRefusal, saidBy, reviewTitle, stillWaiting } from './contentReview';
+import { connectionsWithoutRuns, GONE, namedActions, plainText, readWaiting, reviewRefusal, saidBy, reviewTitle, stillWaiting } from './contentReview';
 
 test('a refusal names what waits, thrown or answered, and nothing else is one', () => {
 	const body = { error: 'Look at it', reason: 'review_needed', review: { path: '/thing/page', documents: ['page', 7, 'part'] } };
@@ -38,4 +38,18 @@ test('the second way out names only an own connection that may not run Actions',
 	assert.equal(saidBy({ by: 'person', name: 'k\u200bim' }), '@k\\u200bim saved last.');
 	assert.equal(plainText('Zoë 日本\n\t👩‍💻'), 'Zoë 日本\n\t👩‍💻');
 	assert.equal(reviewTitle([{ name: '', kind: 'action' }]), '“Untitled action” changed');
+});
+
+test('what the notice shows: what waits, that nothing does, or that no review can show it', async () => {
+	const document = (id: string, approved: boolean): any => ({ id, approved });
+	const read = (documents: any[], things: Record<string, string[]> = {}) => readWaiting({
+		review: async (ids) => ({ documents, missing: documents.length < ids.length }),
+		get: async ({ id }) => { if (!things[id]) throw new Error('Thing not found'); return { thing: { id, thingtime: things[id] } }; }
+	}, ['page', 'part']);
+	assert.deepEqual(await read([document('page', true), document('part', false)]), [document('part', false)]);
+	assert.equal(await read([document('page', true), document('part', true)]), 'approved');
+	assert.deepEqual(await read([document('page', false)], { part: ['data'] }), [document('page', false)], 'what can be approved comes first');
+	assert.equal(await read([document('page', true)], { part: ['data'] }), 'no-review');
+	// Gone, or the page of another person.
+	for (const things of [{}, { part: ['webpage'] }, { page: ['data'] }] as Record<string, string[]>[]) await assert.rejects(read([document('page', true)], things), { message: GONE });
 });

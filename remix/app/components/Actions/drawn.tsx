@@ -46,7 +46,7 @@ type DrawnValue = {
 
 const NOT_SAVED = 'Actions run from a saved page or Component. Save this one, then try again.';
 const OUTCOMES = {
-	waits: 'This page has changes that you have not approved.',
+	waits: 'This did not run. See the notice on this page.',
 	updated: 'This page was updated. Try again.',
 	changed: 'This page was changed after you opened it. Reload it, then try again.'
 };

@@ -4,7 +4,7 @@ import type { ReviewedDocument } from '~/api/utils/things/contentReview';
 import { QuietButton, QuietCopy, QuietDisclosure, QuietRegion, QuietRow, QuietSection } from '~/components/Quiet';
 import { useApi } from '~/hooks/useApi';
 import { quietStyle } from '~/theme/quiet';
-import { connectionsWithoutRuns, kindTitle, namedActions, plainText, reviewTitle, saidBy } from '~/utils/contentReview';
+import { connectionsWithoutRuns, kindTitle, namedActions, NO_REVIEW, plainText, readWaiting, reviewTitle, saidBy } from '~/utils/contentReview';
 import { ReviewLayer } from './ReviewLayer';
 
 // The notice that changed content waits for the person who opened it, and the review
@@ -82,6 +82,7 @@ export function ReviewNotice({ ids, asked = 0, dialog = false, onApproved, onClo
 	const latest = React.useRef({ api, onApproved });
 	latest.current = { api, onApproved };
 	const [documents, setDocuments] = React.useState<ReviewedDocument[] | null>(null);
+	const [noReview, setNoReview] = React.useState(false);
 	const [problem, setProblem] = React.useState('');
 	const [busy, setBusy] = React.useState(false);
 	const [open, setOpen] = React.useState(dialog);
@@ -89,12 +90,11 @@ export function ReviewNotice({ ids, asked = 0, dialog = false, onApproved, onClo
 	React.useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
 	const wanted = JSON.stringify(ids);
 	const load = React.useCallback(async () => {
-		const { documents: read, missing } = await latest.current.api.v1.things.review(JSON.parse(wanted));
+		const waiting = await readWaiting(latest.current.api.v1.things, JSON.parse(wanted));
 		if (!live.current) return;
-		const waiting = read.filter((document) => !document.approved);
-		if (!waiting.length && !missing) { latest.current.onApproved(); return; }
-		if (!waiting.length) throw new Error('A part of this page is no longer available to you. Reload the page.');
-		setDocuments(waiting);
+		if (waiting === 'approved') latest.current.onApproved();
+		else if (waiting === 'no-review') setNoReview(true);
+		else setDocuments(waiting);
 	}, [wanted]);
 	const attempt = React.useCallback(async (work: () => Promise<void>) => {
 		setBusy(true);
@@ -105,7 +105,7 @@ export function ReviewNotice({ ids, asked = 0, dialog = false, onApproved, onClo
 	}, []);
 	React.useEffect(() => { void attempt(load); }, [attempt, load]);
 	const notice = React.useRef<HTMLElement>(null);
-	React.useEffect(() => { if (asked && documents) { notice.current?.scrollIntoView({ block: 'nearest' }); notice.current?.focus({ preventScroll: true }); } }, [asked, documents]);
+	React.useEffect(() => { if (asked && (documents || noReview)) { notice.current?.scrollIntoView({ block: 'nearest' }); notice.current?.focus({ preventScroll: true }); } }, [asked, documents, noReview]);
 
 	const approve = () => attempt(async () => {
 		if (!documents) return;
@@ -119,14 +119,14 @@ export function ReviewNotice({ ids, asked = 0, dialog = false, onApproved, onClo
 	});
 	const close = () => { setOpen(false); if (dialog) onClose?.(); };
 	const review = open && documents ? <ReviewDialog documents={documents} busy={busy} problem={problem} onApprove={() => void approve()} onClose={close} /> : null;
-	if (dialog ? documents || !problem : !documents && !problem) return review;
+	if (dialog ? documents || (!problem && !noReview) : !documents && !problem && !noReview) return review;
 	return (
 		<QuietRegion css={{ width: '100%', 'box-sizing': 'border-box' }}>
-			<section ref={notice} tabIndex={-1} aria-label="Changes that wait for you" data-testid="review-notice" style={{ outline: 'none' }}>
+			<section ref={notice} tabIndex={-1} aria-label={noReview ? 'Controls that do not run' : 'Changes that wait for you'} data-testid="review-notice" style={{ outline: 'none' }}>
 				<QuietRow first css={WRAP}>
 					<span role="status" style={{ flex: '1 1 220px', minWidth: 0 }}>
 						<QuietCopy
-							title={documents ? reviewTitle(documents) : 'This page has changes that you have not approved'}
+							title={noReview ? NO_REVIEW : documents ? reviewTitle(documents) : 'This page has changes that you have not approved'}
 							hint={documents ? `${[...new Set(documents.map(({ savedBy }) => saidBy(savedBy)))].join(' ')} Its Actions wait until you approve it.` : undefined} />
 					</span>
 					{documents ? (
@@ -134,7 +134,7 @@ export function ReviewNotice({ ids, asked = 0, dialog = false, onApproved, onClo
 						<QuietButton weight="buttonPrimary" disabled={busy} aria-busy={busy} onClick={() => setOpen(true)}>Review</QuietButton>
 					) : <>
 						{dialog && <QuietButton weight="buttonPlain" onClick={close}>Not now</QuietButton>}
-						<QuietButton weight="buttonQuiet" disabled={busy} aria-busy={busy} onClick={() => void attempt(load)}>Retry</QuietButton>
+						{!noReview && <QuietButton weight="buttonQuiet" disabled={busy} aria-busy={busy} onClick={() => void attempt(load)}>Retry</QuietButton>}
 					</>}
 				</QuietRow>
 				{problem && !review && <p role="alert" style={quietStyle('rowHint', { color: 'var(--tt-danger)' })}>{problem}</p>}

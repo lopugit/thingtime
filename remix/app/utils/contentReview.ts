@@ -55,6 +55,21 @@ export const namedActions = (content: unknown): NamedActions => {
 export const connectionsWithoutRuns = (documents: readonly ReviewedDocument[]): string[] =>
 	[...new Set(documents.filter(({ own, savedBy }) => own && savedBy.by === 'connection' && savedBy.name && savedBy.runsActions === false).map(({ savedBy }) => savedBy.name!))];
 
+/** What the notice says when nothing that waits can be approved here. */
+export const GONE = 'A part of this page is no longer available to you. Reload the page.';
+export const NO_REVIEW = 'The controls of this Thing cannot be approved yet, so they do not run.';
+type ReviewApi = { review: (ids: string[]) => Promise<{ documents: ReviewedDocument[]; missing: boolean }>; get: (args: { id: string }) => Promise<any> };
+/** The documents of these that wait, `approved` when none does any more, or `no-review` for a
+ * Thing that this person can read and whose drawing is no document that a review can show. */
+export const readWaiting = async (api: ReviewApi, ids: string[]): Promise<ReviewedDocument[] | 'approved' | 'no-review'> => {
+	const { documents, missing } = await api.review(ids), waiting = documents.filter((document) => !document.approved);
+	if (waiting.length) return waiting;
+	if (!missing) return 'approved';
+	const rest = await Promise.all(ids.filter((id) => !documents.some((document) => document.id === id)).map((id) => api.get({ id }).catch(() => null)));
+	if (rest.some((read) => Array.isArray(read?.thing?.thingtime) && !read.thing.thingtime.some((kind: string) => kind in KINDS || kind === 'folder'))) return 'no-review';
+	throw new Error(GONE);
+};
+
 const KINDS: Record<string, string> = { webpage: 'Page', component: 'Component', action: 'Action', schema: 'Schema' };
 export const kindTitle = (kind: string): string => KINDS[kind] ?? 'Thing';
 export const reviewTitle = (documents: readonly { name: string; kind: string }[]): string =>
