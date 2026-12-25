@@ -681,7 +681,9 @@ bottom of the map's height, left and right of its width, clamped to 0–100%. It
 turned into pixels each time the padding is used, with the size the map has then.
 A resize alone places the grids of `markerOverlap` again and does not move the
 camera, so nobody loses their own view. `focusPoint` lands in the middle of the
-part that the padding leaves clear, for pixels as well, at the zoom of `focusZoom`.
+part that the padding leaves clear, at the zoom of `focusZoom`, at once and without
+leaving a padding on the SDK's map. So a page with uneven `fitPadding` in pixels now
+gets its chosen point centred in the uncovered area instead of the box's middle.
 
 `onMapClick` takes one `$ui` step or a list of steps, run when the visitor taps
 the map itself. A tap on a marker or a map control does not run it, and it never
