@@ -140,7 +140,7 @@ function SettingsDocumentSession({ defaultDocument, title = 'Settings layout', e
     let active = true;
     const load = ++loadingRevision.current;
     const edit = revision.current;
-    void adapter.load(signal).then(value => {
+    void adapter.load(signal, reload === 0).then(value => {
       if (!active || signal.aborted || load !== loadingRevision.current) return;
       setReady(true); setError('');
       if (revision.current !== edit || dirtyRef.current) return;

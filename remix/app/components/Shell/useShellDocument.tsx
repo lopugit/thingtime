@@ -14,8 +14,8 @@ const REFRESH_ON_FOCUS_AFTER_MS = 15_000;
 export const useShellDocument = (pageKey: string, cacheKeyFor: (viewerId: string, dataPlane: string) => string, fallback: ShellNavDocument, enabled = true): ShellNavDocument => {
 	const user = useCurrentUser();
 	const viewerId = enabled && user && !user.temporary ? user.id : null;
-	const dataPlane = useDataPlane() || 'home';
-	const cacheKey = viewerId ? cacheKeyFor(viewerId, dataPlane) : null;
+	const dataPlane = useDataPlane();
+	const cacheKey = viewerId ? cacheKeyFor(viewerId, dataPlane || 'home') : null;
 	const [loaded, setLoaded] = React.useState<{ key: string | null; document: ShellNavDocument | null }>(() => ({ key: cacheKey, document: cacheKey ? readNavDocumentCache(cacheKey) : null }));
 	// A new viewer or data plane paints its own cached copy at once; another
 	// viewer's page never shows.
@@ -26,12 +26,12 @@ export const useShellDocument = (pageKey: string, cacheKeyFor: (viewerId: string
 		let generation = 0;
 		let controller: AbortController | null = null;
 		let lastAt = 0;
-		const refresh = async () => {
+		const refresh = async (first = false) => {
 			controller?.abort();
 			const request = (controller = new AbortController());
 			const mine = ++generation;
 			lastAt = Date.now();
-			const result = await loadWebpageClient({ kind: 'id', id: pageKey }, request.signal);
+			const result = await loadWebpageClient({ kind: 'id', id: pageKey }, request.signal, { viewerId, dataPlane, ahead: first });
 			if (mine !== generation || request.signal.aborted) return;
 			// An outage keeps the cached copy; only a definite answer replaces it.
 			if (result.status === 'error') return;
@@ -39,7 +39,7 @@ export const useShellDocument = (pageKey: string, cacheKeyFor: (viewerId: string
 			writeNavDocumentCache(cacheKey, accepted);
 			setLoaded({ key: cacheKey, document: accepted });
 		};
-		void refresh();
+		void refresh(true);
 		const onSaved = (event: Event) => {
 			const key = (event as CustomEvent<{ pageKey?: string | null }>).detail?.pageKey;
 			if (!key || key === pageKey) void refresh();
@@ -55,7 +55,7 @@ export const useShellDocument = (pageKey: string, cacheKeyFor: (viewerId: string
 			window.removeEventListener('thingtime:webpage-saved', onSaved);
 			window.removeEventListener('focus', onFocus);
 		};
-	}, [cacheKey, viewerId, pageKey]);
+	}, [cacheKey, viewerId, dataPlane, pageKey]);
 
 	return saved || fallback;
 };

@@ -1,11 +1,12 @@
 import React from 'react';
-import { AlertDialog, AlertDialogBody, AlertDialogContent, AlertDialogFooter, AlertDialogHeader, AlertDialogOverlay, Button, Text } from '@chakra-ui/react';
 
 import type { PageAppData } from '~/api/utils/actions/appDataRun';
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
+import { ReviewLayer, useShown } from '~/components/Actions/ReviewLayer';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { QuietButton, QuietRegion, QuietRow } from '~/components/Quiet';
 import { quietStyle } from '~/theme/quiet';
+import { plainText } from '~/utils/contentReview';
 import { pressIsSettled } from './pageDelegation';
 
 // Presses on somebody else's page that use the visitor's own data folder for
@@ -126,8 +127,8 @@ export const PageAppDataNotice = () => {
 	const state = React.useContext(PageAppDataContext);
 	const [busy, setBusy] = React.useState(false);
 	const [error, setError] = React.useState('');
-	const cancelRef = React.useRef<HTMLButtonElement | null>(null);
 	const asked = !!state?.asking;
+	const shown = useShown(state?.asking?.inputs);
 	React.useEffect(() => setError(''), [asked]);
 	if (!state) return null;
 	const { info, asking, choose, dismiss } = state;
@@ -154,23 +155,19 @@ export const PageAppDataNotice = () => {
 					</section>
 				</QuietRegion>
 			)}
-			<AlertDialog isOpen={!!asking} leastDestructiveRef={cancelRef} onClose={dismiss} isCentered>
-				<AlertDialogOverlay>
-					<AlertDialogContent marginX={4} background="var(--tt-card, #ffffff)" borderRadius="var(--tt-radius-lg, 16px)" data-testid="app-data-consent">
-						<AlertDialogHeader fontSize="md">Let “{info.app}” save in your account?</AlertDialogHeader>
-						<AlertDialogBody fontSize="sm">
-							<Text>Thingtime makes one private folder in your Things for this app. “{asking?.name}” and this app’s other buttons can add, read and change Things in that folder, and nowhere else.</Text>
-							<Text marginTop={3}>{appDataAuthorNotice(info.by)}</Text>
-							<Text marginTop={3}>Only you can open the folder. What you save counts towards your storage. You can stop at any time.</Text>
-							{error && <Text role="alert" marginTop={3} color="var(--tt-danger)">{error}</Text>}
-						</AlertDialogBody>
-						<AlertDialogFooter columnGap={2}>
-							<Button ref={cancelRef} variant="ghost" onClick={dismiss}>Not now</Button>
-							<Button isLoading={busy} onClick={() => asking && void save(asking.agree)} data-testid="app-data-agree">Agree and run</Button>
-						</AlertDialogFooter>
-					</AlertDialogContent>
-				</AlertDialogOverlay>
-			</AlertDialog>
+			{asking && (
+				<ReviewLayer testId="app-data-consent" title={`Let “${plainText(info.app)}” save in your account?`} busy={busy} onClose={dismiss} actions={<>
+					<QuietButton weight="buttonPlain" disabled={busy} onClick={dismiss}>Not now</QuietButton>
+					<QuietButton weight="buttonPrimary" disabled={busy || !shown} aria-busy={busy} onClick={() => void save(asking.agree)} data-testid="app-data-agree">Agree and run</QuietButton>
+				</>}>
+					<QuietRegion>
+						<p style={quietStyle('rowHint')}>Thingtime makes one private folder in your Things for this app. “{plainText(asking.name)}” and this app’s other buttons can add, read and change Things in that folder, and nowhere else.</p>
+						<p style={quietStyle('rowHint', { 'margin-top': '12px' })}>{appDataAuthorNotice(info.by)}</p>
+						<p style={quietStyle('rowHint', { 'margin-top': '12px' })}>Only you can open the folder. What you save counts towards your storage. You can stop at any time.</p>
+						{error && <p role="alert" style={quietStyle('rowHint', { 'margin-top': '12px', color: 'var(--tt-danger)' })}>{error}</p>}
+					</QuietRegion>
+				</ReviewLayer>
+			)}
 		</>
 	);
 };
