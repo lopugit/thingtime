@@ -18,7 +18,7 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   (`GET /api/v1/things?queries=`, `api.things` 1.92.0). A test page of 40
   Components sends 73 API requests when it opens instead of 188. Every read
   keeps its own access check and its own answer, and an older server still gets
-  single reads. Saved pages need no change. — Claude (AI)
+  single reads. Saved pages need no change. **Claude (AI)**
 - 2026-12-25: **Planned routes can fill the days from the first one on.** With
   `days.fill: "front"`, `optimize` puts no stop on a later day while an earlier
   day with work still has room for it, so a short day is normally the last one
