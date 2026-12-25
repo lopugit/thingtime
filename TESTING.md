@@ -5614,11 +5614,11 @@ email whose link points at the attacker.
       Settings (name, description, icon, accent, icon/banner URLs; access +
       18+ owner-only, disabled for mods); Requests (join + posting-approval
       queues, see below); Rules (add/reorder/remove, ≤15) + **Removal
-      reasons** (second card: title ≤80 + message ≤500, ids minted from
-      titles on save, ≤20, reorder/remove; a plain member's save 403s, >20 /
-      a 501-char message / duplicate ids 400) — saving rules, reasons or
+      reasons** (second card: title + message, kept whole, any number of
+      them, ids minted from titles on save, reorder/remove; a plain member's
+      save 403s, a reason without a title or duplicate ids 400) — saving rules, reasons or
       flairs refreshes what the card menu / Remove modal offer; Flairs (emoji/
-      label/color/mods-only, ids minted on save, ≤50); Log (newest first).
+      label/color/mods-only, ids minted on save, any number); Log (newest first).
       A banned user cannot post, comment, vote, or (re)join; the ban outlives
       leaving; a temporary ban expires on its own.
 - [ ] Access: switching to **private** walls `/s/<slug>` for non-members
@@ -8434,8 +8434,8 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       OPTIONS preflight for app SDKs still serves with Authorization allowed,
       a PAT with things.read can browse `GET /things?appId=` (first-party
       read), a PAT 401s on the app-token-only app-data surface, an app token
-      401s on /api/v1/tokens, and the oversized-payload 413 fires BEFORE
-      actor resolution so it never consumes a PAT use. One command re-checks
+      401s on /api/v1/tokens, and a 900 KB body is saved whole and spends one
+      PAT use like any other create. One command re-checks
       all of this: `node scripts/verify-pat-tokens.mjs <nitro base url>`
       (companion to `scripts/verify-app-namespaces.mjs`).
 

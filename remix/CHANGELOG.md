@@ -13,6 +13,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-26: **The subspace and Action check scripts pass again.** They expected
+  exact older version numbers and limits that Thingtime no longer sets. A newer
+  compatible version no longer fails them. No product change. — Claude (AI)
+
 - 2026-12-26: **The access-token check script passes again.** Eight of its checks
   in `verify-pat-tokens.mjs` expected older answers for hidden links, large bodies
   and private Things. No product change. — Claude (AI)
