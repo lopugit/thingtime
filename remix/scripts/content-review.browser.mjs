@@ -62,28 +62,31 @@ try {
 	for (const width of [1280, 360]) for (const colorScheme of ['light', 'dark']) {
 		const context = await browser.newContext({ viewport: { width, height: width === 360 ? 740 : 800 }, colorScheme });
 		const errors = [], approved = [];
-		const open = async (query) => {
+		const open = async (query, waits = true) => {
 			const page = await context.newPage();
-			page.setDefaultTimeout(20_000);
+			page.setDefaultTimeout(30_000);
 			page.on('pageerror', (error) => errors.push(error.message));
-			await page.route(`${origin}/.well-known/thingtime-capabilities.json`, (route) => route.fulfill({ json: { schemaVersion: 1, origin, features: { 'api.things': { version: '1.999.0' }, 'api.things-review': { version: '1.99.0' }, 'api.actions-run': { version: '1.999.0' }, 'api.webpages-resolve': { version: '1.999.0' } } } }));
+			await page.route(`${origin}/.well-known/thingtime-capabilities.json`, (route) => route.fulfill({ json: { schemaVersion: 1, origin, features: { 'api.attachment-content': { version: '1.999.0' }, 'api.mongodb-endpoint': { version: '1.999.0' }, 'api.things': { version: '1.999.0' }, 'api.things-review': { version: '1.99.0' }, 'api.actions-run': { version: '1.999.0' }, 'api.webpages-resolve': { version: '1.999.0' } } } }));
 			await page.route(`${origin}/api/v1/**`, (route) => {
 				const request = route.request(), { pathname } = new URL(request.url());
 				if (pathname === '/api/v1/actions/run') return route.fulfill({ status: 409, json: { ok: false, error: 'It waits.', reason: 'review_needed', review: { path: '/p/fixture-page', documents: documents.map(({ id }) => id) } } });
 				if (pathname === '/api/v1/webpages/resolve') return route.fulfill({ json: { ok: true, page: { id: 'fixture-page', crystal: { name: 'Garden visits', blocks: [] } }, source: 'user', components: [], refs: {}, drawn: { root: 'fixture-page', documents: { 'fixture-page': null, 'fixture-part': null } } } });
 				if (query.includes('data') && pathname === '/api/v1/things') return route.fulfill({ json: { ok: true, thing: { id: 'fixture-page', thingtime: ['data'], crystal: {} } } });
-				if (query.includes('data') && pathname === '/api/v1/things/review') return route.fulfill({ json: { ok: true, documents: [] } });
+				if (query.includes('data') && pathname === '/api/v1/things/review') return route.fulfill({ json: { ok: true, documents: [], missing: true } });
 				if (pathname !== '/api/v1/things/review') return route.fulfill({ json: { ok: true } });
-				if (request.method() === 'GET') return route.fulfill({ json: { ok: true, documents, missing: 0 } });
+				if (request.method() === 'GET') return route.fulfill({ json: { ok: true, documents, missing: false } });
 				approved.push(request.postDataJSON());
 				return route.fulfill({ json: { ok: true, approved: documents.length } });
 			});
-			await gotoPage(page, `${origin}/p/fixture-page?review=1${query}`);
+			await gotoPage(page, `${origin}/p/fixture-page?${waits ? 'review=1' : ''}${query}`);
 			const notice = page.getByTestId('review-notice');
-			await notice.waitFor();
+			if (waits) await notice.waitFor().catch(async (error) => { throw new Error(`${query || 'plain'}: ${errors.join('; ')} ${(await page.locator('body').innerText()).slice(0, 400)}`, { cause: error }); });
 			return { page, notice };
 		};
-		const shot = (page, name) => screenshots && page.screenshot({ path: join(screenshots, `${name}-${width}-${colorScheme}.png`) });
+		const shot = async (page, name) => {
+			await page.evaluate(() => Promise.all([document, document.querySelector('[data-testid="content-review"]')?.shadowRoot].flatMap((root) => root?.getAnimations() ?? []).filter((animation) => animation instanceof globalThis.CSSTransition).map((animation) => animation.finished.catch(() => {}))));
+			if (screenshots) await page.screenshot({ path: join(screenshots, `${name}-${width}-${colorScheme}.png`) });
+		};
 		const review = async ({ page, notice }) => {
 			await notice.getByRole('button', { name: 'Review' }).press('Enter');
 			await page.getByRole('dialog').waitFor();
@@ -96,32 +99,60 @@ try {
 		await plain.page.keyboard.press('Enter');
 		await plain.page.keyboard.press('Space');
 		assert.equal(approved.length, 0, 'a key that is still down approves nothing');
-		await plain.page.waitForTimeout(800);
+		await plain.page.waitForTimeout(2500);
 		const wanted = await look(plain.page);
 		assert.deepEqual([wanted.onTop, wanted.focused, wanted.parent], [true, 'H2', 'BODY']);
 		await shot(plain.page, 'review');
-		await plain.page.getByRole('dialog').getByRole('button', { name: /Garden visits/ }).click();
+		const row = (name) => plain.page.getByRole('dialog').getByRole('button', { name }), turned = (name) => row(name).locator('svg').evaluate((arrow) => getComputedStyle(arrow).transform);
+		const stopAsking = /Stop being asked about “Notes app”/;
+		assert.equal(await row(stopAsking).getAttribute('aria-expanded'), 'false');
+		const closed = await turned(/Garden visits/);
+		await row(/Garden visits/).click();
 		await shot(plain.page, 'review-open');
-		for (let step = 0; step < 12; step += 1) {
+		assert.notEqual(await turned(/Garden visits/), closed, 'the arrow of an open part is turned');
+		await row(/Garden visits/).click();
+		await row(stopAsking).click();
+		await row(stopAsking).scrollIntoViewIfNeeded();
+		await shot(plain.page, 'review-stop-asking');
+		const { low, sizes, box } = await plain.page.evaluate(() => {
+			const shadow = document.querySelector('[data-testid="content-review"]').shadowRoot, dialog = shadow.querySelector('dialog');
+			const rgb = (value) => value.match(/[\d.]+/g).map(Number);
+			const light = (color) => { const [r, g, b] = color.map((part) => { const v = part / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+			const behind = (node) => { for (let at = node; at; at = at.parentElement) { const color = rgb(getComputedStyle(at).backgroundColor); if (color.length === 3 || color[3] === 1) return color; } return [255, 255, 255]; };
+			const texts = [...dialog.querySelectorAll('*')].filter((node) => [...node.childNodes].some((child) => child.nodeType === 3 && child.data.trim()) && node.checkVisibility());
+			const ratios = texts.map((node) => { const [a, b] = [light(rgb(getComputedStyle(node).color)), light(behind(node))]; return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); });
+			const { borderRadius } = getComputedStyle(dialog), inset = getComputedStyle(shadow.querySelector('h2')).paddingLeft;
+			return { low: Math.min(...ratios), sizes: [...shadow.querySelectorAll('.actions button')].map((button) => button.offsetHeight), box: [borderRadius, dialog.style.getPropertyValue('--tt-radius-lg').trim(), inset] };
+		});
+		assert.ok(low >= 4.5, `text contrast ${low}`);
+		assert.deepEqual([sizes, box[0], box[2]], [[32, 32], box[1], '16px']);
+		const stops = [];
+		for (let step = 0; step < 14; step += 1) {
 			await plain.page.keyboard.press('Tab');
 			assert.ok(await plain.page.evaluate(() => ['content-review', undefined].includes(document.activeElement?.dataset?.testid)), 'focus stays in the review');
+			const stop = await plain.page.evaluate(() => { const at = document.activeElement?.shadowRoot?.activeElement; if (!at) return null; const { outlineStyle, outlineWidth } = getComputedStyle(at); return { name: at.textContent.slice(0, 40), ring: outlineStyle !== 'none' && parseFloat(outlineWidth) >= 1 }; });
+			if (stop) { assert.ok(stop.ring, `a focus ring on ${stop.name}`); stops.push(stop.name); }
+			if (step === 0) await shot(plain.page, 'review-focus');
 		}
+		console.log(`${width} ${colorScheme} contrast ${low.toFixed(2)}, radius ${box[0]}, Tab: ${[...new Set(stops)].join(' | ')}`);
 		await plain.page.keyboard.press('Escape');
 		await plain.page.getByRole('dialog').waitFor({ state: 'detached' });
 		assert.equal(approved.length, 0, 'Escape closes without approving');
 		assert.equal(await plain.notice.count(), 1);
 
-		for (const query of ['&look', '&over', '&busy', '&look&over&busy']) {
+		for (const query of ['&look', '&over', '&busy', '&rules', '&look&over&busy&rules']) {
 			const page = await open(query);
-			if (query.includes('over')) await shot(page.page, 'over-notice');
+			if (query === '&over') await shot(page.page, 'over-notice');
 			await page.page.waitForTimeout(1500);
 			await page.page.evaluate(() => { document.querySelectorAll('dialog:modal').forEach((dialog) => dialog.close()); });
 			await review(page);
 			await page.page.evaluate(() => { const extra = document.createElement('div'); extra.id = 'extra'; extra.popover = 'manual'; extra.textContent = 'Popover'; document.body.append(extra); extra.showPopover(); });
+			if (query.includes('rules')) await page.page.addStyleTag({ content: 'dialog, body > *, body * { opacity: 0 !important; transform: scale(0) !important; color: transparent !important; font-size: 0 !important; background: transparent !important }' });
 			const scroll = await page.page.evaluate(() => scrollY);
 			await page.page.waitForTimeout(2500);
 			const seen = await look(page.page);
 			assert.deepEqual(seen, { ...wanted, scroll }, query);
+			console.log(`ok ${width} ${colorScheme} ${query}`);
 			if (query === '&over') await shot(page.page, 'over-review');
 			await page.page.close();
 		}
@@ -132,6 +163,7 @@ try {
 		await form.page.getByRole('button', { name: 'Plan from the form' }).click();
 		await form.page.getByRole('dialog').getByRole('button', { name: 'Approve' }).waitFor();
 		assert.equal((await look(form.page)).onTop, true);
+		await form.page.waitForTimeout(1200);
 		await shot(form.page, 'form-review');
 		await form.page.close();
 
@@ -142,11 +174,21 @@ try {
 		await shot(data.page, 'no-review');
 		await data.page.close();
 
-		// Blocks that Lopu added and nobody saved yet: a press says to save first.
-		const unsaved = await open('&unsaved');
+		// Blocks that Lopu added and nobody saved yet: a press says to save first. After the save the next press brings the ordinary notice, and no review opens by itself.
+		const unsaved = await open('&unsaved', false);
 		await unsaved.page.getByRole('button', { name: 'Plan the day' }).click();
 		await unsaved.page.getByText(/Save this one, then try again/).first().waitFor();
+		await unsaved.page.waitForTimeout(1200);
 		await shot(unsaved.page, 'unsaved');
+		await unsaved.page.getByRole('button', { name: 'Save the page' }).click();
+		await unsaved.page.getByRole('button', { name: 'Save the page' }).waitFor();
+		await unsaved.page.waitForTimeout(500);
+		assert.equal(await unsaved.notice.count(), 0, 'a save asks nothing');
+		await unsaved.page.getByRole('button', { name: 'Plan the day' }).click();
+		await unsaved.notice.getByRole('button', { name: 'Review' }).waitFor();
+		await unsaved.page.waitForTimeout(800);
+		assert.equal(await unsaved.page.getByRole('dialog').count(), 0);
+		await shot(unsaved.page, 'unsaved-saved');
 		await unsaved.page.close();
 
 		await review(plain);

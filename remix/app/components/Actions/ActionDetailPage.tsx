@@ -161,7 +161,7 @@ const RunPanel = ({ action, onRan }: { action: ActionThing; onRan?: () => void }
 					Run action
 				</Button>
 			</Flex>
-			{review ? <Box mx={{ base: -4, md: -5 }} mb={3}><ReviewNotice key={review.ids.join()} ids={review.ids} asked={review.asked} onApproved={() => setReview(null)} /></Box> : null}
+			{review ? <Box mx={{ base: -4, md: -5 }} mb={3}><ReviewNotice key={review.ids.join()} ids={review.ids} root={action.id} asked={review.asked} onApproved={() => setReview(null)} /></Box> : null}
 			{descriptors.length ? (
 				<Stack spacing={3}>
 					{descriptors.map((descriptor) => {

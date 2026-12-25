@@ -10,7 +10,7 @@ import type { UseWebpageDraft } from '~/components/Builder/useWebpage';
 import type { WebpageBlock } from '~/components/Builder/webpageBlocks';
 
 // A synthetic page whose content waits for its owner. ?look adds styles that reach
-// far, ?unsaved a draft with blocks that Lopu added, ?over a layer over everything, ?busy a dialog, a scroll and a focus by timer.
+// far, ?unsaved a draft with blocks that Lopu added and a button that saves it, ?over a layer over everything, ?busy a dialog, a scroll and a focus by timer.
 const search = new URLSearchParams(window.location.search);
 const every = (id: string, run: unknown): WebpageBlock => ({ id, type: 'element', tag: 'tt-effect', props: { on: 'interval', intervalMs: 1000, run } }) as WebpageBlock;
 const blocks = [
@@ -34,13 +34,14 @@ const componentsByRef = { 'fixture-look': { id: 'fixture-look', thingtime: ['com
 } } } };
 
 function Fixture() {
-	const [drawn, setDrawn] = React.useState<Record<string, string | null>>({ 'fixture-page': null, 'fixture-part': null });
+	const [drawn, setDrawn] = React.useState<Record<string, string | null>>(search.has('unsaved') ? { 'fixture-page': 'statement', 'fixture-part': 'statement' } : { 'fixture-page': null, 'fixture-part': null });
+	const [needsSave, setNeedsSave] = React.useState(search.has('unsaved'));
 	const draft = {
 		resolved: { page: { id: 'fixture-page', author: { id: 'fixture-owner' }, updatedAt: '2026-12-24T00:00:00.000Z', acl: ['tt:user'], crystal: { name: 'Garden visits', blocks } }, source: 'user', componentsByRef },
-		drawn, needsSave: search.has('unsaved'), blocks, setBlocks: () => {}, componentsByRef, loading: false, error: false, dirty: false, discardDraft: () => {},
-		refresh: () => setDrawn({ 'fixture-page': 'statement', 'fixture-part': 'statement' }), save: async () => ({ ok: true, id: 'fixture-page' })
+		drawn, needsSave, blocks, setBlocks: () => {}, componentsByRef, loading: false, error: false, dirty: false, discardDraft: () => {},
+		refresh: () => setDrawn({ 'fixture-page': 'statement', 'fixture-part': 'statement' }), save: async () => { setNeedsSave(false); setDrawn({ 'fixture-page': null, 'fixture-part': null }); return { ok: true, id: 'fixture-page' }; }
 	} as unknown as UseWebpageDraft;
-	return <div style={search.has('look') ? { fontSize: 0, color: 'transparent' } : undefined}><LiveWebpageView draft={draft} /></div>;
+	return <div style={search.has('look') ? { fontSize: 0, color: 'transparent' } : undefined}>{search.has('unsaved') && <button type="button" onClick={() => void draft.save()}>Save the page</button>}<LiveWebpageView draft={draft} /></div>;
 }
 
 const Frame = () => <div className="mainFlexRoot" style={{ display: 'flex' }}><div className="mainShiftContainer" style={{ width: '100%' }}>

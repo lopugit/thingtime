@@ -76,7 +76,8 @@ export function DrawnContent({ root, documents, updatedAt, code, needsSave, refr
 	// Belongs to one viewer and root. `read` holds the statements of content that came without them.
 	const own = React.useRef<{ identity: string; read?: Promise<DrawnDocuments>; checking?: Promise<Outcome>; rereadAt: number; stale: boolean }>({ identity, rereadAt: 0, stale: false });
 	if (own.current.identity !== identity) own.current = { identity, rereadAt: 0, stale: false };
-	React.useEffect(() => setWaiting(null), [identity]);
+	const invited = React.useRef('');
+	React.useEffect(() => { invited.current = ''; setWaiting(null); }, [identity]);
 
 	const show = React.useCallback((ids: string[] | null, press = false) => {
 		const covered = press && pageDialogOpen();
@@ -140,7 +141,6 @@ export function DrawnContent({ root, documents, updatedAt, code, needsSave, refr
 	}, [documents, needsSave]);
 
 	// A saved notification opens the page here with ?review=1.
-	const invited = React.useRef('');
 	React.useEffect(() => {
 		if (!viewerId || !root || !documents || invited.current === identity || new URLSearchParams(search).get('review') !== '1') return;
 		invited.current = identity;
@@ -157,7 +157,7 @@ export function DrawnContent({ root, documents, updatedAt, code, needsSave, refr
 	};
 
 	const shownNotice = !waiting ? null : waiting.ids ? (
-		<ReviewNotice key={`${waiting.ids.join()}:${waiting.covered}`} ids={waiting.ids} asked={waiting.asked} dialog={waiting.covered || notice === 'dialog'} onApproved={approved} onClose={() => setWaiting(null)} />
+		<ReviewNotice key={`${waiting.ids.join()}:${waiting.covered}`} ids={waiting.ids} root={root} asked={waiting.asked} dialog={waiting.covered || notice === 'dialog'} onApproved={approved} onClose={() => setWaiting(null)} />
 	) : (
 		<QuietRegion css={{ width: '100%', 'box-sizing': 'border-box' }}>
 			<QuietRow first css={{ 'flex-wrap': 'wrap' }}>

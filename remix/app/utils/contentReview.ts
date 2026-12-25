@@ -72,5 +72,13 @@ export const readWaiting = async (api: ReviewApi, ids: string[]): Promise<Review
 
 const KINDS: Record<string, string> = { webpage: 'Page', component: 'Component', action: 'Action', schema: 'Schema' };
 export const kindTitle = (kind: string): string => KINDS[kind] ?? 'Thing';
+/** What waits, named by the kind of the page, Component or Action that is open. */
+export const waitText = (kind = 'webpage'): { notice: string; review: string } => kind === 'action' ? {
+	notice: 'This Action waits until you approve the changes.',
+	review: 'This Action runs as you, so it waits until you approve this content. Approve only what you know.'
+} : {
+	notice: `This ${kind === 'webpage' ? 'page' : kindTitle(kind)}’s Actions wait until you approve the changes.`,
+	review: `This ${kind === 'webpage' ? 'page' : kindTitle(kind)}’s Actions run as you, so they wait until you approve this content. Approve only what you know.`
+};
 export const reviewTitle = (documents: readonly { name: string; kind: string }[]): string =>
 	documents.length === 1 ? `“${plainText(documents[0].name) || `Untitled ${kindTitle(documents[0].kind).toLowerCase()}`}” changed` : `${documents.length} parts of this page changed`;

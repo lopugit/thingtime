@@ -4,7 +4,7 @@ import type { ReviewedDocument } from '~/api/utils/things/contentReview';
 import { QuietButton, QuietCopy, QuietDisclosure, QuietRegion, QuietRow, QuietSection } from '~/components/Quiet';
 import { useApi } from '~/hooks/useApi';
 import { quietStyle } from '~/theme/quiet';
-import { connectionsWithoutRuns, kindTitle, namedActions, NO_REVIEW, plainText, readWaiting, reviewTitle, saidBy } from '~/utils/contentReview';
+import { connectionsWithoutRuns, kindTitle, namedActions, NO_REVIEW, plainText, readWaiting, reviewTitle, saidBy, waitText } from '~/utils/contentReview';
 import { ReviewLayer } from './ReviewLayer';
 
 // The notice that changed content waits for the person who opened it, and the review
@@ -36,8 +36,8 @@ const Shown = ({ document, first, open }: { document: ReviewedDocument; first: b
 /** Approve answers a press only once this content has been on screen for this long. */
 const SHOWN_MS = 700;
 
-const ReviewDialog = ({ documents, busy, problem, onApprove, onClose }: {
-	documents: ReviewedDocument[]; busy: boolean; problem: string; onApprove: () => void; onClose: () => void;
+const ReviewDialog = ({ documents, lead, busy, problem, onApprove, onClose }: {
+	documents: ReviewedDocument[]; lead: string; busy: boolean; problem: string; onApprove: () => void; onClose: () => void;
 }) => {
 	const connections = connectionsWithoutRuns(documents);
 	const [shown, setShown] = React.useState(false);
@@ -48,19 +48,17 @@ const ReviewDialog = ({ documents, busy, problem, onApprove, onClose }: {
 			<QuietButton weight="buttonPrimary" disabled={busy || !shown} aria-busy={busy} onClick={onApprove}>Approve</QuietButton>
 		</>}>
 			<QuietRegion>
-				<p style={quietStyle('rowHint')}>Its Actions run as you, so they wait until you approve this content. Approve only what you know.</p>
+				<p style={quietStyle('rowHint')}>{lead}</p>
 				<QuietSection>
 					{documents.map((document, index) => <Shown key={`${document.id}:${document.hash}`} document={document} first={!index} open={documents.length === 1} />)}
-				</QuietSection>
-				{connections.length > 0 && (
-					<QuietSection label="Or stop being asked">
+					{connections.length > 0 && <QuietDisclosure title={`Stop being asked about ${connections.map((name) => `“${plainText(name)}”`).join(', ')}`}>
 						<p style={quietStyle('rowHint', { 'overflow-wrap': 'anywhere' })}>
 							{connections.map((name) => `“${plainText(name)}”`).join(', ')} may not run your Actions, so what it saves waits for you. To change that, make a new connection with “Run actions” in Settings.
 							From then on that connection can run your Actions. Its later changes to pages, Components and Actions are used without a review, and buttons in what it saves run without a question.
 							Actions that run in the browser still wait.
 						</p>
-					</QuietSection>
-				)}
+					</QuietDisclosure>}
+				</QuietSection>
 				{problem && <p role="alert" style={quietStyle('rowHint', { color: 'var(--tt-danger)' })}>{problem}</p>}
 			</QuietRegion>
 		</ReviewLayer>
@@ -68,8 +66,10 @@ const ReviewDialog = ({ documents, busy, problem, onApprove, onClose }: {
 };
 
 /** One notice for everything that waits in one page or Component. */
-export function ReviewNotice({ ids, asked = 0, dialog = false, onApproved, onClose }: {
+export function ReviewNotice({ ids, root, asked = 0, dialog = false, onApproved, onClose }: {
 	ids: readonly string[];
+	/** The page, Component or Action that is open; its kind names what waits. */
+	root?: string | null;
 	/** Counts the presses that this refused; each one brings the notice into view. */
 	asked?: number;
 	/** The review opens without a notice, for a surface without room for one. */
@@ -117,8 +117,10 @@ export function ReviewNotice({ ids, asked = 0, dialog = false, onApproved, onClo
 		}
 		if (live.current) latest.current.onApproved();
 	});
+	const waits = waitText(documents?.find(({ id }) => id === root)?.kind);
+	const said = [...new Set(documents?.map(({ savedBy }) => saidBy(savedBy)))];
 	const close = () => { setOpen(false); if (dialog) onClose?.(); };
-	const review = open && documents ? <ReviewDialog documents={documents} busy={busy} problem={problem} onApprove={() => void approve()} onClose={close} /> : null;
+	const review = open && documents ? <ReviewDialog documents={documents} lead={waits.review} busy={busy} problem={problem} onApprove={() => void approve()} onClose={close} /> : null;
 	if (dialog ? documents || (!problem && !noReview) : !documents && !problem && !noReview) return review;
 	return (
 		<QuietRegion css={{ width: '100%', 'box-sizing': 'border-box' }}>
@@ -127,7 +129,7 @@ export function ReviewNotice({ ids, asked = 0, dialog = false, onApproved, onClo
 					<span role="status" style={{ flex: '1 1 220px', minWidth: 0 }}>
 						<QuietCopy
 							title={noReview ? NO_REVIEW : documents ? reviewTitle(documents) : 'This page has changes that you have not approved'}
-							hint={documents ? `${[...new Set(documents.map(({ savedBy }) => saidBy(savedBy)))].join(' ')} Its Actions wait until you approve it.` : undefined} />
+							hint={documents ? `${said.length === 1 ? `${said[0]} ` : ''}${waits.notice}` : undefined} />
 					</span>
 					{documents ? (
 						// Approving belongs to the review alone.

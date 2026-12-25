@@ -137,7 +137,7 @@ function Editor({ id, actor, onClose, onSaved, initialMode = 'fields' }: React.C
  // Newest first: the lit line is the draft most likely wanted; older ones stay one tap away.
  const recoverable = [...draft.recoverable].sort((a, b) => String(b.occurredAt).localeCompare(String(a.occurredAt)));
  const segment = (value: Mode, label: string, disabled = false) => <Box as="button" type="button" sx={quietSx(mode === value ? 'segmentOn' : 'segment')} aria-pressed={mode === value} disabled={disabled} onClick={() => setMode(value)}>{label}</Box>;
- if (reviewing) return <ReviewNotice ids={[id]} dialog onApproved={onClose} onClose={onClose} />;
+ if (reviewing) return <ReviewNotice ids={[id]} root={id} dialog onApproved={onClose} onClose={onClose} />;
  return <Box display="grid" gap="12px" minW={0} data-thing-data-editor={mode} aria-busy={!thing && !error ? true : undefined}>
   <Flex gap="8px" wrap="wrap" align="center">
    <Flex sx={quietStyle('segmented')} role="group" aria-label="Edit as">{segment('fields', 'Fields', !!parseError || !thing)}{segment('source', 'Source')}</Flex>
