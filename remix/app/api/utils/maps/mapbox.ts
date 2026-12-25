@@ -326,6 +326,14 @@ function windowHours(value: any, breakSeconds: number, on: string): RouteHours {
 	return { start, end, breakSeconds: rested ? 0 : breakSeconds, ...(windows.length > 1 ? { windows } : {}) };
 }
 
+/** The days that stay at their last stop. No day in the list is the same as no list. */
+function stayingDays(value: unknown): Pick<RouteDayRules, 'continueFromLastStop'> {
+	if (absent(value) || value === false) return {};
+	if (value === true) return { continueFromLastStop: true };
+	if (!Array.isArray(value) || !value.every(day => Number.isSafeInteger(day) && day >= 0)) return fail(400, 'days.continueFromLastStop must be true, false or a list of day numbers: whole numbers from 0, the first day.');
+	return value.length ? { continueFromLastStop: value } : {};
+}
+
 /** Links days of the plan to dates: the date of a day, and how many of its days come before a date. */
 type Calendar = { dateOf: (day: number) => string; daysBefore: (date: number) => number };
 type DayOptions = RouteDayRules & { calendar?: Calendar };
@@ -345,7 +353,7 @@ async function dayOptions(value: any, departAt: number, roundtrip: boolean): Pro
 	if (new Set(skipped).size === 7) return fail(400, 'At least one weekday must stay a working day.');
 	return {
 		...hours, returnToStart: flag(value.returnToStart, roundtrip, 'returnToStart'), maxDays: absent(maxDays) ? Infinity : maxDays,
-		...(choice(value.fill, ['driving', 'front'], 'days.fill') === 'front' ? { fill: 'front' } : {}),
+		...(choice(value.fill, ['driving', 'front'], 'days.fill') === 'front' ? { fill: 'front' } : {}), ...stayingDays(value.continueFromLastStop),
 		...(listed ?? (first === null ? {} : { calendar: workingDays(first, skipped) }))
 	};
 }
@@ -459,6 +467,8 @@ async function routeConstraints(input: any, stops: any[], roundtrip: boolean) {
 		Object.assign(constrained[index], stopDays(stop, days));
 	});
 	const dated = stops.some(dateField);
+	// Dates can leave years of days without stops between two others, and the plan would have to count and return them all.
+	if (dated && Array.isArray(days?.continueFromLastStop) && !days.each) return fail(400, 'With dates on stops, a list in days.continueFromLastStop needs the free days in days.dates. Send those, or true for every day.');
 	if (dated) refuse(findRouteConflict({ stops: constrained as RouteStop[], rules, fixedStart, fixedEnd, priorityMode }));
 	// Replies to requests without any of the schedule fields stay as they were.
 	const scheduled = priorityMode === 'tiered' || !!days?.each || dated;
@@ -497,11 +507,12 @@ async function constrainedOptimize(ownerId: string, input: any, stops: MapStop[]
 	const delayOf = (stop: number) => { const priorityDelay = delays.get(stop); return priorityDelay && (priorityDelay.days || priorityDelay.minutes) ? { priorityDelay } : {}; };
 	const visits = runs.flatMap(run => run.visits);
 	const order = visits.map(visit => visit.stop);
-	const roundtrips = days ? days.returnToStart : roundtrip;
 	const pathOf = (run: (typeof runs)[number]) => [...(run.from === undefined ? [] : [run.from]), ...run.visits.map(visit => visit.stop)];
+	// The first day always leaves from the start point, where every drive back ends.
+	const [home = 0] = runs.length ? pathOf(runs[0]) : [];
 	const paths = await mapWithPauses(runs, run => {
 		const path = pathOf(run).map(index => stops[index].coordinates);
-		if (roundtrips) path.push(path[0]);
+		if (run.returnLeg) path.push(stops[home].coordinates);
 		return path.length > 1 ? path : [path[0], path[0]];
 	});
 	const lines = road ? await roadGeometry(paths, profile, key, transport, signal) : paths;
@@ -517,7 +528,7 @@ async function constrainedOptimize(ownerId: string, input: any, stops: MapStop[]
 		const leg = (from: number, to: number, { travel, meters }: { travel: number; meters: number }) => ({ from: stops[from].id, to: stops[to].id, ...inDay(day), travelMinutes: inMinutes(travel), distanceMeters: tenths(meters) });
 		const path = pathOf(run);
 		const driven = run.from === undefined ? run.visits.slice(1) : run.visits;
-		return [...driven.map((visit, index) => leg(path[index], visit.stop, visit)), ...(run.returnLeg && path.length > 1 ? [leg(path.at(-1)!, path[0], run.returnLeg)] : [])];
+		return [...driven.map((visit, index) => leg(path[index], visit.stop, visit)), ...(run.returnLeg && (path.length > 1 || path[0] !== home) ? [leg(path.at(-1)!, home, run.returnLeg)] : [])];
 	});
 	const sum = (values: (number | undefined)[]) => values.reduce<number>((total, value) => total + (value ?? 0), 0);
 	const travelOf = (some: typeof runs) => tenths(sum(some.flatMap(run => run.visits.map(visit => visit.travel))) + sum(some.map(run => run.returnLeg?.travel)));
@@ -530,11 +541,11 @@ async function constrainedOptimize(ownerId: string, input: any, stops: MapStop[]
 		days: await mapWithPauses(runs, (run, index) => {
 			const hours = days.each?.[index] ?? days;
 			return {
-				index, ...dateOf(run), stopIds: run.visits.map(visit => stops[visit.stop].id), start: clockText(hours.start), end: clockText(run.finish),
+				index, ...dateOf(run), ...(run.from === undefined || run.from === home ? {} : { from: stops[run.from].id }), stopIds: run.visits.map(visit => stops[visit.stop].id), start: clockText(hours.start), end: clockText(run.finish),
 				travelMinutes: inMinutes(travelOf([run])), serviceMinutes: inMinutes(sum(run.visits.map(visit => routeStops[visit.stop].serviceSeconds))), bufferMinutes: inMinutes(sum(run.visits.map(visit => routeStops[visit.stop].bufferSeconds))),
 				waitMinutes: inMinutes(sum(run.visits.map(visit => visit.wait))), distanceMeters: metersOf([run]),
 				...(run.breakStart === undefined ? {} : { break: { start: clockText(run.breakStart), end: clockText(run.breakStart + hours.breakSeconds) } }),
-				...(scheduled ? { freeMinutes: inMinutes(workingTime(hours, run.finish) - (run.visits.length ? 0 : hours.breakSeconds)) } : {}),
+				...(scheduled ? { freeMinutes: inMinutes(Math.max(0, workingTime(hours, run.finish) - (run.visits.length ? 0 : hours.breakSeconds))) } : {}),
 				geometry: { type: 'LineString' as const, coordinates: lines[index] }
 			};
 		}),
