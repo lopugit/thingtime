@@ -251,6 +251,9 @@ These patterns show up again and again — default to them when unsure:
   section), then Messages, one PR each. Native stays the default, Builder is
   switchable (logo menu or Settings → Appearance), and there is always a way
   back (Reset to default, or switch to native).
+  (Superseded 2026-12-22: Halo is the default, native Thingtime is no longer
+  offered, Classic is gone from menus; the native code remains in the repo.
+  See "Halo is the default navbar".)
 - **Home feed: each post stays the native post card.** The feed page is
   editable blocks around native parts; every post is the unchanged `PostCard`
   portalled into its own keyed slot (`data-user-shell-key`), so the post card

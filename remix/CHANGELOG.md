@@ -13,6 +13,8 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-26: **Note that Halo is the default and native Thingtime is no longer offered.** The worked example in FUNDAMENTALS.md and the 18 December decision in DECISIONS.md now record the 22 December supersession so the docs match the current menus. — Grok (AI)
+
 - 2026-12-26: **A count of your Things includes your Debug folder.** `count=true`
   and pages with an offset left it out, so the total was one lower than the list
   (`api.things` 1.93.1). — Claude (AI)
