@@ -8,6 +8,9 @@ import { WebpageBlocksRenderer } from '../app/components/Builder/WebpageBlocksRe
 import { useWebpageRuntime, WebpageRuntimeProvider } from '../app/components/Builder/webpageRuntime';
 import { resolveTemplate } from '../app/components/ComponentsLibrary/componentTemplate';
 
+// Actions run only from content that says what was drawn.
+const drawn = { documents: {} };
+
 // Synthetic map page for how often the markers of a tt-mapbox draw. Driven by
 // scripts/test-map-marker-redraws-ui.mjs, which counts, per marker, the
 // `tt-rich-text` probe and the evaluations of its `ttExpr` nodes.
@@ -104,7 +107,7 @@ const Runtime = () => { fixture.runtime = useWebpageRuntime(); return null; };
 const router = createMemoryRouter([{ id: 'root', path: '/p/:id', element: (
 	<ChakraProvider>
 		<React.Profiler id="page" onRender={(_id, _phase, ms) => { fixture.reactMs += ms; fixture.lastAt = performance.now(); }}>
-			<WebpageRuntimeProvider pageId="page" pageKey={null} suiteKey={null} source="user">
+			<WebpageRuntimeProvider pageId="page" pageKey={null} suiteKey={null} source="user" drawn={drawn}>
 				<PageActionSurface actionEnabled><Runtime /><WebpageBlocksRenderer blocks={blocks as any} componentsByRef={componentsByRef as any} interactive /></PageActionSurface>
 			</WebpageRuntimeProvider>
 		</React.Profiler>

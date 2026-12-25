@@ -8,6 +8,9 @@ import { WebpageRuntimeProvider } from '../app/components/Builder/webpageRuntime
 import { BuilderDrawer } from '../app/components/Builder/BuilderDrawer';
 import { fastListRecipeExample, fastPageBlocksExample, pitfallFilterSelectsExample, pitfallPresetManagerExample } from '../app/docs/builderGuide';
 
+// Actions run only from content that says what was drawn.
+const drawn = { documents: {} };
+
 // Synthetic, account-independent page for the guide's "Common pitfalls & best
 // practices for agents" (/docs/builder/pitfalls). The documented examples are
 // imported as they are published, and drawn beside the trap markup that caused
@@ -171,7 +174,7 @@ function Page() {
 	const draft = { blocks, setBlocks() {}, componentsByRef, dirty: false, editorScope: 'synthetic-pitfalls', resolved: { source: 'user', page: { id: 'pitfalls-page' } }, branch: null,
 		save: async () => ({ ok: true }), discardDraft() {}, resetToDefault: async () => ({ ok: true }) } as any;
 	return <ChakraProvider>
-		<WebpageRuntimeProvider pageId="pitfalls-page" pageKey={null} suiteKey={null} source="user">
+		<WebpageRuntimeProvider pageId="pitfalls-page" pageKey={null} suiteKey={null} source="user" drawn={drawn}>
 			<PageActionSurface actionEnabled><WebpageBlocksRenderer blocks={blocks} componentsByRef={componentsByRef} interactive chrome={chrome as any} /></PageActionSurface>
 			<p className="selected">{selectedId}</p>
 			{chrome && selectedId ? <BuilderDrawer title="Block settings" draft={draft} selectedId={selectedId} onDeselect={() => setSelected(null)} onClose={() => setSelected(null)}

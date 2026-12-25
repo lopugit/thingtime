@@ -2,10 +2,14 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { ChakraProvider } from '@chakra-ui/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
+import { DrawnContent } from '../app/components/Actions/drawn';
 import { PageActionSurface } from '../app/components/Builder/PageActionSurface';
 import { WebpageBlocksRenderer } from '../app/components/Builder/WebpageBlocksRenderer';
 import { WebpageRuntimeProvider } from '../app/components/Builder/webpageRuntime';
 import { RenderThing } from '../app/components/Kinds/kindRegistry';
+
+// Actions run only from content that says what was drawn.
+const seen = { documents: {} };
 
 // Synthetic, account-independent page for the React-parity Builder primitives
 // (docs/builder-react-parity.md): child templates with props and slots,
@@ -134,13 +138,15 @@ const componentsByRef = Object.fromEntries(
 ) as any;
 // ── The kind registry: a preview, and the quick look of an own Component ─────
 const drawn = { thingtime: ['component'], crystal: { name: 'Card', componentKey: 'card', args: [], render: { tag: 'button', props: { type: 'button' }, ttAction: 'save-card', ttActionInputs: { title: 'made up' }, children: ['Save'] } } };
-const kinds = <>
+// All three may run: only `controls` decides whether they do.
+const kinds = <DrawnContent root="card" documents={seen.documents}>
 	<div id="kind-preview"><RenderThing thing={drawn} context={{ size: 'card' }} /></div>
+	<div id="kind-data"><RenderThing thing={{ kind: 'ui-component', render: drawn.crystal.render }} context={{ size: 'card' }} /></div>
 	<div id="kind-controls"><RenderThing thing={drawn} context={{ size: 'full', controls: true }} /></div>
-</>;
+</DrawnContent>;
 const router = createMemoryRouter([{ id: 'root', path: '/p/:id', element: (
 	<ChakraProvider>
-		<WebpageRuntimeProvider pageId="parity-page" pageKey={null} suiteKey={null} source="user">
+		<WebpageRuntimeProvider pageId="parity-page" pageKey={null} suiteKey={null} source="user" drawn={seen}>
 			<PageActionSurface actionEnabled><WebpageBlocksRenderer blocks={blocks} componentsByRef={componentsByRef} interactive /></PageActionSurface>
 		</WebpageRuntimeProvider>
 		{kinds}

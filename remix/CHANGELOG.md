@@ -13,6 +13,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-26: **Seven Builder browser checks pass again.** Since Actions run only
+  from content that says what was drawn, their made-up pages loaded no data. They
+  now say it. One check covers one more preview, and three file sync tests get
+  more time on a busy computer. No product change. — Claude (AI)
 - 2026-12-26: **Requests right after a release no longer fail with 508.** For a few
   seconds a new server could still take the previous deployment for the owner of
   the site, send the request on and have it refused. It now reads the owner again

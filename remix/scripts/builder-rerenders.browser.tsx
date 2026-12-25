@@ -6,6 +6,9 @@ import { PageActionSurface } from '../app/components/Builder/PageActionSurface';
 import { WebpageBlocksRenderer } from '../app/components/Builder/WebpageBlocksRenderer';
 import { WebpageRuntimeProvider, useWebpageRuntime } from '../app/components/Builder/webpageRuntime';
 
+// Actions run only from content that says what was drawn.
+const drawn = { documents: {} };
+
 // The page side of scripts/check-builder-rerenders.mjs. It mounts one saved
 // page in the real renderer and records React renders and DOM mutations.
 type Render = { block: string; ms: number };
@@ -53,7 +56,7 @@ window.addEventListener('input', () => { checker.startedAt = checker.lastAt = pe
 const router = createMemoryRouter([{ id: 'root', path: '/p/:id', element: (
 	<ChakraProvider>
 		<React.Profiler id="page" onRender={(_id, _phase, ms) => { checker.reactMs += ms; }}>
-			<WebpageRuntimeProvider pageId="page" pageKey={null} suiteKey={null} source="user">
+			<WebpageRuntimeProvider pageId="page" pageKey={null} suiteKey={null} source="user" drawn={drawn}>
 				<PageState />
 				<PageActionSurface actionEnabled><WebpageBlocksRenderer seamless blocks={[probe, ...blocks] as any} componentsByRef={componentsByRef} interactive /></PageActionSurface>
 			</WebpageRuntimeProvider>
