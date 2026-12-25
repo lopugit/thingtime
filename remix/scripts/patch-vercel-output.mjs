@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 import { mediaWorkerCsp, draftPreviewCsp, platformRuntimeCsp, authorizeCsp, librarySdkCsp, librarySandboxCsp, designBundlesCsp, mcpLabCsp, prodCsp } from './csp.mjs';
 import { STATIC_ASSET_PATH, browserOnly } from './app-shell-routing.mjs';
+import { unknownStatusTargetRoute } from './status-target-routing.mjs';
 
 const configPath = '.vercel/output/config.json';
 const config = JSON.parse(readFileSync(configPath, 'utf8'));
@@ -138,6 +139,7 @@ config.routes = [
   },
   // OAuth and capability discovery are non-API paths. They must reach Nitro
   // before the static SPA fallback, otherwise ChatGPT receives index.html.
+  unknownStatusTargetRoute,
   wellKnownDiscoveryRoute,
   seoDiscoveryRoute,
   agentDocsRoute,

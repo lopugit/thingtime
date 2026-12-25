@@ -220,3 +220,19 @@ test('ordinary remote identities stay usable', () => {
   assert.equal(isUsableRemoteIdentity('68b3f2a1c9d4e5f60718293a'), true, 'a Mongo ObjectId hex');
   assert.equal(isUsableRemoteIdentity('nikolaj'), true);
 });
+
+test('a hosted deployment treats localhost names like any other host that is not public', async (t) => {
+  const before = process.env.VERCEL;
+  t.after(() => {
+    if (before === undefined) delete process.env.VERCEL;
+    else process.env.VERCEL = before;
+  });
+  process.env.VERCEL = '1';
+  for (const host of ['localhost', '127.0.0.1', '[::1]', 'tt.localhost']) {
+    assert.ok(rejected(`http://${host}:9999`), `http ${host}`);
+    assert.ok(rejected(`https://${host}`), `https ${host}`);
+    assert.equal(isBlockedDeploymentHostname(host), true, host);
+  }
+  assert.equal(await resolvedDeploymentHostBlocked('127.0.0.1'), true);
+  assert.equal(accepted('https://thingtime.com'), 'https://thingtime.com');
+});
