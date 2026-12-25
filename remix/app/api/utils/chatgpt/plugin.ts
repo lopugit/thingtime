@@ -386,7 +386,9 @@ const isUuid = (value: unknown): value is string =>
 // always come from that entry, and stored previews, history and staged plans
 // are also bound to the connection session, so nothing made under an earlier
 // connection follows the id. `occurrence` keeps ids unique when one bundle
-// holds the same person and origin more than once. The shape is a version 5
+// holds the same person and origin more than once. It follows the order in the
+// form, so after a sign-in with fewer or reordered tokens of one account an id
+// can name another token of that same person. The shape is a version 5
 // UUID so every existing id check accepts it.
 export const stableAccountId = (userId: string, endpoint: string, occurrence = 0) => {
   const hex = createHash('sha256').update('thingtime:mcp:account-id:v1\0').update(JSON.stringify([userId, endpoint, occurrence])).digest('hex');
@@ -1910,7 +1912,7 @@ const missingOAuthPermissions = (account: ChatGptConnection, required: readonly 
   if (!sameOrigin) return { error: `${explanation} The authorization server cannot grant new permissions on a different account origin.`, status: 403 };
   if (!explicitAccount) return { error: `${explanation} Select the exact connected account ID before requesting additional access.`, status: 403 };
   return {
-    error: `${explanation} Use the host’s authorization prompt, then verify the same account and origin before retrying with the newly connected account ID.`,
+    error: `${explanation} Use the host’s authorization prompt, then verify the same account and origin before retrying with the account ID that list_thingtime_accounts returns.`,
     status: 403,
     authorization: { requiredScopes: [...required], accountId: account.id }
   };
