@@ -108,8 +108,13 @@ one more thing, and undo it?
 Worked examples from that day:
 
 - "Should a Builder navigation replace Classic?" became a toggle between
-  Builder-based Thingtime and native Thingtime, with Classic still the default.
-- "Which navigation?" became every navigation variant being switchable.
+  Builder-based Thingtime and native Thingtime. Classic was the initial default.
+  On 22 December 2026 the owner made Halo the default navbar (Builder Thingtime);
+  Classic and the native switch were removed from every menu (native code stays
+  in the repo). The Mac desktop app keeps the classic navbar inside its titlebar.
+  See DECISIONS.md, "Halo is the default navbar".
+- "Which navigation?" became every navigation variant being switchable
+  (Halo, Command, Orbit; Classic no longer offered).
 - "Which post card should be the default?" became a picker over any saved
   Component, with the current card still the default.
 
