@@ -165,6 +165,7 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
   for (const version of [undefined, '1.6.0', '2.0.0']) assert.equal(capabilitySatisfies(version, '1.6.1'), false);
   assert.equal(capabilitySatisfies('1.2.0', '1.3.0'), false);
   assert.equal(manifest.features['api.apps-public']?.version, '1.2.0');
+  assert.equal(manifest.features['api.apps-storage']?.version, '1.0.1');
   assert.equal(manifest.features['api.oauth-scopes']?.version, '1.2.0');
   for (const feature of ['api.oauth-desktop-authorize', 'api.oauth-token']) {
     assert.equal(manifest.features[feature]?.version, feature === 'api.oauth-desktop-authorize' ? '1.4.0' : '1.2.0');

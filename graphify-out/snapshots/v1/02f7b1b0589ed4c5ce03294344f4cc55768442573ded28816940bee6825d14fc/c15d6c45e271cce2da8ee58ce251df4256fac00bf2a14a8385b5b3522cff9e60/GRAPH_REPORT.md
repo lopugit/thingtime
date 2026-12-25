@@ -1,17 +1,17 @@
 # Graph Report - source  (2026-12-25)
 
 ## Corpus Check
-- 6786 files · ~12,368,099 words
+- 6786 files · ~12,368,011 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 129 file(s) not represented in the graph (top: (none) 37, .css 18, .plist 11)
 
 ## Summary
-- 68291 nodes · 204074 edges · 2079 communities (1389 shown, 690 thin omitted)
+- 68291 nodes · 204076 edges · 2079 communities (1389 shown, 690 thin omitted)
 - Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 10326 edges (avg confidence: 0.87)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `0c1fdb0d`
+- Built from commit: `43b1c8b9`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -268,7 +268,7 @@
 - agentRequestBlocks.ts
 - oauth.ts
 - LinkPreviewTool
-- ref_mongodb
+- backgroundTasks.ts
 - account-restore-steps.integration.mts
 - VERCEL_DEPLOYMENTS.md
 - api/src/index.ts
@@ -2593,7 +2593,7 @@ Nodes (63): drawnContent, Approval, approvalContent(), approvalHash(), approvalK
 
 ### Community 23 - "auth/users.ts"
 Cohesion: 0.01
-Nodes (366): Where the code lives, Repository evidence ledger, Contracts and fixtures, Passkeys, Usernames, What changed, What it adds, Implementation trail (+358 more)
+Nodes (362): Where the code lives, Repository evidence ledger, What it adds, Implementation trail, PR #65 — Everything is a thing: satellite collections collapse into things, Self-review round 1 (8-finder pass, commit 4b56c57), Self-review round 2 (regression pass on round-1 fixes, commit 49c73ae), Shape (+354 more)
 
 ### Community 24 - "registry.ts"
 Cohesion: 0.01
@@ -2705,7 +2705,7 @@ Nodes (24): commands, Scope, .aggressiveness, airDrop, camera, disk, display, .d
 
 ### Community 51 - "accounting.ts"
 Cohesion: 0.02
-Nodes (223): Read fence (`sandboxReads`), Gift Invites, AI_MODEL_PRICING, AiModelPrice, AiModelPricingPublic, anthropic(), creditsToMicros(), formatCredits() (+215 more)
+Nodes (224): Read fence (`sandboxReads`), Gift Invites, AI_MODEL_PRICING, AiModelPrice, AiModelPricingPublic, anthropic(), creditsToMicros(), formatCredits() (+216 more)
 
 ### Community 52 - "collections.ts"
 Cohesion: 0.01
@@ -3413,7 +3413,7 @@ Nodes (456): Feature versions on this commit, GET links, How a permission is mat
 
 ### Community 228 - "passkeys.ts"
 Cohesion: 0.02
-Nodes (163): Aliases, Architecture, Ceremonies, Endpoints (all three-place registered + documented), Notes / follow-ups, Passkeys are protected things, Passkeys (WebAuthn) + cross-deployment auto-login, Verification (+155 more)
+Nodes (167): Aliases, Contracts and fixtures, Passkeys, Usernames, What changed, Architecture, Ceremonies, Endpoints (all three-place registered + documented) (+159 more)
 
 ### Community 229 - "theme/quiet.ts"
 Cohesion: 0.01
@@ -3503,9 +3503,9 @@ Nodes (37): connectProvider(), diagnoseConnection(), linksWithAccounts(), listCo
 Cohesion: 0.06
 Nodes (43): LinkPreview, finishedLinks(), LinkPreviewAutoDetectOptions, TEXT_BLOCKS, watchEditorLinkPreviewAutoDetect(), escapeHtml(), firstLinkInText(), httpsImage() (+35 more)
 
-### Community 252 - "ref_mongodb"
-Cohesion: 0.05
-Nodes (56): Not checked, Checks, session, AI_TASK_KIND, AI_TASK_MAX_REQUEST_BYTES, validAiTaskRequestId(), executeBackgroundTask(), executeBackgroundTaskWithLease() (+48 more)
+### Community 252 - "backgroundTasks.ts"
+Cohesion: 0.06
+Nodes (55): Not checked, Checks, AI_TASK_KIND, AI_TASK_MAX_REQUEST_BYTES, validAiTaskRequestId(), executeBackgroundTask(), executeBackgroundTaskWithLease(), fail() (+47 more)
 
 ### Community 253 - "account-restore-steps.integration.mts"
 Cohesion: 0.07
