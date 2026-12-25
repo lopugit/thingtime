@@ -12,6 +12,7 @@
 //   node scripts/verify-connections.mjs [baseUrl]
 //
 // baseUrl defaults to TT_VERIFY_BASE or this worktree's nitro port.
+// The server needs a THINGTIME_USER_VAULT_KEY.
 
 import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -295,7 +296,7 @@ const run = async () => {
     if (provider.configured) {
       check(`${provider.id}: begin mints an authorize URL`, begin.status === 200 && /^https:\/\//.test(begin.body?.authorizeUrl || ''));
     } else {
-      check(`${provider.id}: begin explains the missing credentials`, begin.status === 400 && /not configured/.test(begin.body?.error || ''));
+      check(`${provider.id}: begin explains the missing credentials`, begin.status === 503 && /not configured/.test(begin.body?.error || ''));
     }
   }
   const fbConnect = await api('/api/v1/connections', { cookie: bo.cookie, method: 'POST', body: { provider: 'facebook', fields: {} } });
