@@ -510,8 +510,8 @@ test('the Lopu family publishes its minor capability updates (own providers, ver
 	// 1.24.0: no ten-item ceiling on attachmentIds/thingIds
 	// 1.26.0: Claude subscription turns stream thinking, early tool starts and exact input prefixes
 	// 1.27.0: an `accepted` event leads the stream once the user turn is saved
-	assert.equal(manifest.features['api.lopu-chats-reply'], '1.30.0');
-	assert.equal(thingtimeCapabilityManifest('https://thingtime.test').features['api.lopu-chats-reply'].version, '1.30.0');
+	assert.equal(manifest.features['api.lopu-chats-reply'], '1.30.1');
+	assert.equal(thingtimeCapabilityManifest('https://thingtime.test').features['api.lopu-chats-reply'].version, '1.30.1');
 	// background tasks 1.4.0: request bodies up to 1 MiB
 	assert.equal(manifest.features['api.lopu-background-tasks'], '1.4.0');
 	assert.equal(capabilitySatisfies('1.6.2', '1.6.1'), true);
@@ -814,7 +814,7 @@ test('subspace image edits require the compatible presentation contract on the s
 test('background AI requires compatible operation and task contracts on both manifests', () => {
  const legacy = createApiCapabilitiesManifest(Object.keys(routeModules));
  const discovery = thingtimeCapabilityManifest('https://background.test');
- for (const [feature, required] of Object.entries({ 'api.lopu-background-tasks': '1.4.0', 'api.lopu-chats-reply': '1.30.0', 'api.lopu-voice-reply': '1.6.2', 'api.lopu-musing': '1.1.0', 'api.ai-complete': '1.3.0' })) {
+ for (const [feature, required] of Object.entries({ 'api.lopu-background-tasks': '1.4.0', 'api.lopu-chats-reply': '1.30.1', 'api.lopu-voice-reply': '1.6.2', 'api.lopu-musing': '1.1.0', 'api.ai-complete': '1.3.0' })) {
   assert.equal(legacy.features[feature], required);
   assert.equal(discovery.features[feature].version, required);
   assert.equal(capabilitySatisfies(required, required), true);
@@ -1025,7 +1025,7 @@ test('Gmail OAuth and its one-use callback are advertised on both manifests and 
 
 
 test('local ChatGPT plan capabilities cover both manifests and reject unsupported origins', () => {
-  for (const [feature, version] of Object.entries({ 'api.ai-chatgpt-plan': '1.2.0', 'api.ai-models': '1.10.0', 'api.lopu-chats': '1.9.1', 'api.lopu-chats-update': '1.7.1', 'api.lopu-chats-reply': '1.30.0', 'api.lopu-chats-device-turns': '1.0.0' })) {
+  for (const [feature, version] of Object.entries({ 'api.ai-chatgpt-plan': '1.2.0', 'api.ai-models': '1.10.0', 'api.lopu-chats': '1.9.1', 'api.lopu-chats-update': '1.7.1', 'api.lopu-chats-reply': '1.30.1', 'api.lopu-chats-device-turns': '1.0.0' })) {
     assert.equal(createApiCapabilitiesManifest().features[feature], version);
     assert.equal(thingtimeCapabilityManifest('https://local.test').features[feature].version, version);
     assert.equal(capabilitySatisfies(undefined, version), false);

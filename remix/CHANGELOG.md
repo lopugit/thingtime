@@ -13,6 +13,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-26: **Lopu's confirm card says again when an Action can delete things.**
+  The words went away in September, when every Action started to ask first. They
+  also cover an Action that runs another one (`api.lopu-chats-reply` 1.30.1). The
+  Lopu check script follows the current reply stream, model lists and
+  ask-first rule. — Claude (AI)
+
 - 2026-12-26: **An app can read its storage usage for a new user again.** When the
   app's owner had set an allowance for someone who had saved nothing yet, usage
   answered 503 until the first save (`api.apps-storage` 1.0.1). The check script

@@ -4,6 +4,7 @@ import test from 'node:test';
 // @ts-ignore Node executes TypeScript through the repo's tsx test loader.
 import {
   namedSchema,
+  actionCanDelete,
   actionConfirmation,
   anthropicToolDefinitions,
   boundToolData,
@@ -228,6 +229,20 @@ test('update_thing needs a confirmation only for a whole-crystal replacement, an
   // a merge patch is not gated at all
   assert.equal(confirmationFor('update_thing', { id: 'thing-1', crystal: { name: 'New' }, replaceCrystal: false }), null);
   assert.equal(confirmationFor('search_things', { query: 'x' }), null);
+});
+
+test('the card for an Action says when it can delete things, also through an Action it runs', async () => {
+  const program = (id: string, deletes: boolean, invokes: string[] = []) => ({ id, effects: { deletes, invokes } });
+  const saved: Record<string, ReturnType<typeof program>> = { purge: program('purge', true), read: program('read', false), loop: program('loop', false, ['loop', 'read']) };
+  const inspect = async (reference: string) => saved[reference] ?? { ok: false as const };
+  assert.equal(await actionCanDelete(program('a', true), inspect), true);
+  assert.equal(await actionCanDelete(program('a', false, ['read', 'gone', 'loop']), inspect), false);
+  assert.equal(await actionCanDelete(program('a', false, ['read', 'purge']), inspect), true);
+  assert.equal(await actionCanDelete(program('a', false, Array.from({ length: 13 }, (_, n) => `gone-${n}`)), inspect), true, 'too many to look at');
+  const card = (deletes?: boolean) => actionConfirmation({ action: 'purge', inputs: { text: 'x'.repeat(300) } }, { id: 'action-1', name: 'Purge', actionKey: 'purge', hash: 'a1' }, deletes);
+  assert.match(card(true).summary, /^Run the action "Purge" \(purge\), which can delete things, with inputs /);
+  assert.doesNotMatch(card().summary, /delete/);
+  assert.equal(card(true).key, card().key);
 });
 
 test('confirmation keys are deterministic and grants are single-use within a turn', () => {

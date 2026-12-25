@@ -547,10 +547,14 @@ const run = async () => {
   }
 
   console.log('\nB. model catalog');
-  // An admin loads the catalog once on a new database.
-  if (admin) await api('/api/v1/admin/ai/models', { cookie: admin.cookie, method: 'POST', body: { seed: true } });
+  // An admin loads the catalog once on a new database, and sees every model. The
+  // public list holds only the models that can be used, so none without a provider key.
+  const loaded = admin ? await api('/api/v1/admin/ai/models', { cookie: admin.cookie, method: 'POST', body: { seed: true } }) : null;
   const models = await api('/api/v1/ai/models');
-  const modelRows = Array.isArray(models.body?.models) ? models.body.models : [];
+  const publicRows = Array.isArray(models.body?.models) ? models.body.models : [];
+  const modelRows = loaded?.body?.models || publicRows;
+  const modelIds = (rows) => rows.map((row) => row.id).join(',');
+  if (loaded) check('the public list holds exactly the models that can be used', modelIds(publicRows) === modelIds(modelRows.filter((row) => row.available)));
   check('GET /ai/models is public and 200', models.status === 200 && models.body?.ok === true);
   check('catalog lists models with the public shape', modelRows.length > 0 && modelRows.every((row) => typeof row.id === 'string' && typeof row.label === 'string' && ['anthropic', 'openai'].includes(row.provider) && Array.isArray(row.efforts) && Array.isArray(row.speeds) && typeof row.family === 'string' && typeof row.enabled === 'boolean' && typeof row.available === 'boolean' && typeof row.isDefault === 'boolean'));
   check('catalog carries provider status + defaults', models.body?.providers && typeof models.body.providers.anthropic?.configured === 'boolean' && typeof models.body.providers.openai?.configured === 'boolean' && models.body?.defaults && 'model' in models.body.defaults);
@@ -573,7 +577,7 @@ const run = async () => {
   check('defaults.model is null or an available catalog model', defaultModel === null || modelRows.some((row) => row.id === defaultModel && row.available));
   check('isDefault marks exactly the defaults.model row', modelRows.filter((row) => row.isDefault).map((row) => row.id).join(',') === (defaultModel || ''));
   const noStore = await api('/api/v1/ai/models', { cookie: user.cookie });
-  check('the same list serves a signed-in viewer', noStore.status === 200 && noStore.body?.models?.length === modelRows.length);
+  check('the same list serves a signed-in viewer', noStore.status === 200 && noStore.body?.models?.length === publicRows.length);
   if (vaultOnServer) {
     const vaultRows = Array.isArray(noStore.body?.vaultProviders) ? noStore.body.vaultProviders : null;
     check('a signed-in viewer gets their vault providers as metadata only', !!vaultRows && vaultRows.every((row) => typeof row.id === 'string' && typeof row.name === 'string' && typeof row.available === 'boolean' && !('key' in row) && !('value' in row) && !('secret' in row) && !('apiKey' in row)));
@@ -606,6 +610,9 @@ const run = async () => {
   check('members cannot be added to a Lopu chat', addMember.status === 400 || addMember.status === 403 || addMember.status === 409);
 
   console.log('\nD. the streamed reply (test provider builds a component + a page)');
+  // A new chat asks before every change. This one gets full access for the build.
+  const access = (accessMode) => api('/api/v1/lopu/chats/update', { cookie: user.cookie, method: 'POST', body: { chatId, accessMode } });
+  check('the owner gives the chat full access', (await access('full')).status === 200);
   const firstRequest = requestId('build');
   const built = await reply(user.cookie, { chatId, text: 'Build me a page with a card component', requestId: firstRequest });
   check('reply streams NDJSON', built.status === 200 && built.contentType.includes('application/x-ndjson') && built.invalidLines === 0 && built.events.length > 0, `status ${built.status} ${built.contentType} ${JSON.stringify(built.body)}`);
@@ -781,12 +788,13 @@ const run = async () => {
     check('generic update of an ai-model is refused', genericModelUpdate.status !== 200);
     const genericModelDelete = await api(`/api/v1/things?id=ai-model-${catalogRow.id}`, { cookie: user.cookie, method: 'DELETE' });
     check('generic delete of an ai-model is refused', genericModelDelete.status !== 200);
-    const afterForgery = await api('/api/v1/ai/models');
+    const afterForgery = await api(admin ? '/api/v1/admin/ai/models' : '/api/v1/ai/models', { cookie: admin?.cookie });
     check('the catalog row is untouched', afterForgery.body?.models?.find((row) => row.id === catalogRow.id)?.enabled === catalogRow.enabled);
   }
 
   console.log('\nH2. destructive tools wait for a server-verified confirmation');
   if (testProvider && componentId && pageId) {
+    check('the owner sets the chat back to asking first', (await access('ask')).status === 200);
     const ask = await reply(user.cookie, { chatId, text: `Please delete ${componentId}`, requestId: requestId('ask-delete') });
     const confirmEvent = eventsOf(ask.events, 'confirm')[0];
     const refused = eventsOf(ask.events, 'tool_result').find((event) => event.name === 'delete_thing');
@@ -812,18 +820,23 @@ const run = async () => {
     check('the component is gone', gone.status === 404 || gone.status === 403 || gone.body?.ok === false);
     check('the persisted turn records the refused and the run calls', confirmed.events[confirmed.events.length - 1]?.messages?.[0]?.lopu?.toolCalls?.some((call) => call.name === 'delete_thing' && call.ok === true) && ask.events[ask.events.length - 1]?.messages?.[0]?.lopu?.toolCalls?.some((call) => call.name === 'delete_thing' && call.ok === false));
 
-    // run_action on a program that deletes things: the purge script creates a
-    // Purge action (things.delete — actions touch Data Things only) and tries
-    // to run it on a data thing made through the ordinary things path
+    // run_action on a program that deletes things: the purge script asks to
+    // create a Purge action (things.delete — actions touch Data Things only). It is
+    // saved here through the ordinary things path, and the script then tries to run it.
     const target = await api('/api/v1/things', { cookie: user.cookie, method: 'POST', body: { thingtime: ['data'], crystal: { schema: 'note', name: 'Purge me', text: 'a note Lopu is asked to purge' } } });
     const targetId = target.body?.thing?.id || null;
     check('a data thing to purge exists', target.status === 200 && !!targetId, JSON.stringify(target.body));
-    const purge = await reply(user.cookie, { chatId, text: `purge ${targetId}`, requestId: requestId('purge') });
+    const create = await reply(user.cookie, { chatId, text: `purge ${targetId}`, requestId: requestId('purge') });
+    const createResult = eventsOf(create.events, 'tool_result').find((event) => event.name === 'create_action');
+    check('create_action stops for confirmation too', create.status === 200 && createResult?.ok === false && createResult.needsConfirmation === true && eventsOf(create.events, 'confirm')[0]?.name === 'create_action', JSON.stringify(createResult));
+    const purgeCrystal = eventsOf(create.events, 'tool_use').find((event) => event.name === 'create_action')?.input?.crystal;
+    const purgeAction = await api('/api/v1/things', { cookie: user.cookie, method: 'POST', body: { thingtime: ['action'], crystal: purgeCrystal } });
+    check('the purge action is saved', purgeAction.status === 200, JSON.stringify(purgeAction.body));
+    const purge = await reply(user.cookie, { chatId, text: `Confirmed: purge ${targetId}`, requestId: requestId('purge-run') });
     const purgeConfirm = eventsOf(purge.events, 'confirm')[0];
-    const purgeCreated = eventsOf(purge.events, 'tool_result').find((event) => event.name === 'create_action');
     const purgeRun = eventsOf(purge.events, 'tool_result').find((event) => event.name === 'run_action');
-    check('run_action on an action that deletes things stops for confirmation (create_action itself ran)', purge.status === 200 && purgeCreated?.ok === true && typeof purgeConfirm?.key === 'string' && purgeConfirm.key.startsWith('run_action:') && purgeRun?.ok === false && purgeRun.needsConfirmation === true, JSON.stringify({ purgeCreated, purgeConfirm, purgeRun }));
-    check('the run card names the action and its inputs', purgeConfirm?.name === 'run_action' && purgeConfirm?.subject?.kind === 'action' && typeof purgeConfirm?.summary === 'string' && purgeConfirm.summary.includes(targetId) && /deletes things/.test(purgeConfirm.summary));
+    check('run_action on an action that deletes things stops for confirmation', purge.status === 200 && typeof purgeConfirm?.key === 'string' && purgeConfirm.key.startsWith('run_action:') && purgeRun?.ok === false && purgeRun.needsConfirmation === true, JSON.stringify({ purgeConfirm, purgeRun }));
+    check('the run card names the action and its inputs', purgeConfirm?.name === 'run_action' && purgeConfirm?.subject?.kind === 'action' && typeof purgeConfirm?.summary === 'string' && purgeConfirm.summary.includes(targetId) && /can delete things/.test(purgeConfirm.summary));
     const targetStill = await api(`/api/v1/things?id=${targetId}`, { cookie: user.cookie });
     check('the data thing survives the unconfirmed run', targetStill.status === 200 && targetStill.body?.thing?.id === targetId);
     const purged = await reply(user.cookie, { chatId, text: `Confirmed: ${purgeConfirm?.summary}`, requestId: requestId('purged'), confirmations: [{ key: purgeConfirm?.key || '', token: purgeConfirm?.token || '' }] });
@@ -874,9 +887,10 @@ const run = async () => {
     const target = modelRows.find((row) => !row.isDefault) || modelRows[0];
     const disabled = await api('/api/v1/admin/ai/models', { cookie: admin.cookie, method: 'POST', body: { id: target.id, enabled: false } });
     check('admin disables a model', disabled.status === 200 && disabled.body?.model?.id === target.id && disabled.body.model.enabled === false);
+    const disabledRow = (await api('/api/v1/admin/ai/models', { cookie: admin.cookie })).body?.models?.find((row) => row.id === target.id);
+    check('the admin list shows it disabled and unavailable', disabledRow?.enabled === false && disabledRow?.available === false);
     const afterDisable = await api('/api/v1/ai/models');
-    const disabledRow = afterDisable.body?.models?.find((row) => row.id === target.id);
-    check('the public catalog shows it disabled and unavailable', disabledRow?.enabled === false && disabledRow?.available === false);
+    check('the public list leaves it out', afterDisable.status === 200 && !afterDisable.body.models.some((row) => row.id === target.id));
     // chat settings are a stored preference validated against the static
     // catalog; enablement/availability is resolved per turn by the reply route
     // (lenient for stored settings, so an admin toggle never strands a chat)
@@ -898,8 +912,7 @@ const run = async () => {
     check('a non-boolean enabled is a 400', badToggle.status === 400);
     const seeded = await api('/api/v1/admin/ai/models', { cookie: admin.cookie, method: 'POST', body: { seed: true } });
     check('admin re-seeds the catalog idempotently', seeded.status === 200 && seeded.body?.seeded === modelRows.length && seeded.body?.report?.created === 0 && Array.isArray(seeded.body?.models));
-    const afterSeed = await api('/api/v1/ai/models');
-    check('re-seeding keeps every enabled flag', afterSeed.body?.models?.every((row) => row.enabled === modelRows.find((entry) => entry.id === row.id)?.enabled));
+    check('re-seeding keeps every enabled flag', seeded.body?.models?.every((row) => row.enabled === modelRows.find((entry) => entry.id === row.id)?.enabled));
 
     // POST { probe: true } bypasses the probe cache: fresh checkedAt for every
     // configured provider, the same verdict the public catalog then reports

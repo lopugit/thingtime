@@ -1009,12 +1009,34 @@ const compactInputs = (inputs: Record<string, unknown>): string => {
   return json.length > 100 ? `${json.slice(0, 99)}…` : json;
 };
 
+type ActionEffects = { id: string; effects: { deletes: boolean; invokes: string[] } };
+const MAX_ACTION_EFFECT_LOOKUPS = 12;
+
+// Can running this program delete things, directly or through an Action it
+// runs? True when there are too many Actions to look at. A child that does not
+// resolve cannot run either.
+export const actionCanDelete = async (program: ActionEffects, inspect: (reference: string) => Promise<ActionEffects | { ok: false }>): Promise<boolean> => {
+  const seen = new Set([program.id]);
+  const queue: ActionEffects[] = [program];
+  for (let next = queue.shift(); next; next = queue.shift()) {
+    if (next.effects.deletes) return true;
+    for (const child of next.effects.invokes) {
+      if (seen.has(child)) continue;
+      if (seen.size > MAX_ACTION_EFFECT_LOOKUPS) return true;
+      seen.add(child);
+      const found = await inspect(child);
+      if ('effects' in found) queue.push(found);
+    }
+  }
+  return false;
+};
+
 // the summary names the inputs too, so the approval (and the model's
 // re-call) is unambiguous about WHICH run was approved
-export const actionConfirmation = (input: { action: string; inputs: Record<string, unknown> }, program: { id: string; name: string; actionKey: string | null; hash: string }): LopuConfirmationAction => ({
+export const actionConfirmation = (input: { action: string; inputs: Record<string, unknown> }, program: { id: string; name: string; actionKey: string | null; hash: string }, deletes = false): LopuConfirmationAction => ({
   key: `run_action:${program.id}:${program.hash}:${stableInputHash(input.inputs)}`,
   tool: 'run_action',
-  summary: boundedSummary(`Run the action "${program.name}"${program.actionKey ? ` (${program.actionKey})` : ''} with inputs ${compactInputs(input.inputs)}`),
+  summary: boundedSummary(`Run the action "${program.name}"${program.actionKey ? ` (${program.actionKey})` : ''}${deletes ? ', which can delete things,' : ''} with inputs ${compactInputs(input.inputs)}`),
   subject: { id: program.id, kind: 'action', name: program.name }
 });
 
@@ -1740,11 +1762,12 @@ const executeLopuTool = async (call: LopuToolCall, ctx: LopuToolContext): Promis
     if (mutates && await ctx.readAccessMode() !== 'full') {
       let action = confirmationFor(call.name, input);
       if (call.name === 'run_action') {
-        const program = await (await loadServerDeps()).actions.inspectActionProgram(ctx.viewer, input.action);
+        const { inspectActionProgram } = (await loadServerDeps()).actions;
+        const program = await inspectActionProgram(ctx.viewer, input.action);
         if (program.ok === false) return { ok: false, error: failText(program) };
         const checked = validateRunInputs(program.inputs, input.inputs);
         if (checked.ok === false) return { ok: false, error: checked.error };
-        action = actionConfirmation(input, program);
+        action = actionConfirmation(input, program, await actionCanDelete(program, (reference) => inspectActionProgram(ctx.viewer, reference)));
       }
       action ??= { key: `${call.name}:${stableInputHash(input)}`, tool: call.name as LopuToolName,
         summary: boundedSummary(`Run ${call.name.replace(/_/g, ' ')} with ${compactInputs(input)}`) };
