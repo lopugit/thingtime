@@ -7828,6 +7828,10 @@ halves.
 - [ ] Verify the installed Vercel pool adapter registers `waitUntil` through
   the configured idle timeout; distinguish this local adapter test from actual
   Fluid suspension and Atlas monitoring-socket observations.
+- [ ] Right after a production release, check the runtime logs of the first
+  minutes: `/api/[...]` has no 508 (`ENVIRONMENT_GATEWAY_LOOP`), also for the
+  GitHub webhook and the deployment profiles. Unit coverage:
+  `server/utils/environmentGateway.test.ts`.
 - [ ] Manifest edge cache (2026-11-26): on the live alias, a plain GET of
   `/.well-known/thingtime-capabilities.json` returns `Cache-Control: private,
   no-store` with no `Vercel-CDN-Cache-Control` or `CDN-Cache-Control` visible,
