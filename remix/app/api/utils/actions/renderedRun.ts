@@ -103,13 +103,14 @@ export const renderedRunRefusal = async (viewer: NonNullable<Viewer>, body: { so
 	return schemas?.every((doc) => sent.has(doc.shareId)) ? null : drawnWaits(root, [root]);
 };
 
-/** Whether the owner of an opened page approved it and each document in it that this
- * visitor sees. It keeps a changed page from its visitors. What such a run may do is
+/** What the owner of an opened page has not approved: the page, or a document in it that
+ * this visitor sees. It keeps a changed page from its visitors. What such a run may do is
  * decided by its grant and its scope alone, also when no page is named. */
-export const ownerApprovedPage = async (visitor: NonNullable<Viewer>, page: ThingDoc): Promise<boolean> => {
+export const pageWaits = async (visitor: NonNullable<Viewer>, page: ThingDoc): Promise<string[]> => {
 	const things = await getThingsCollection();
 	const docs = await documentsOf(withThingLink(visitor, page.shareId)!, page, async (id) => things.findOne({ shareId: id, ownerId: { $in: [page.ownerId, 'system'] } } as any) as unknown as Promise<ThingDoc | null>);
-	return !!docs && (await readApprovals(things, docs, page.ownerId)).every(({ approved }) => approved);
+	const approvals = docs && await readApprovals(things, docs, page.ownerId);
+	return docs ? docs.filter((_doc, index) => !approvals![index].approved).map((doc) => doc.shareId) : [page.shareId];
 };
 
 /** The documents that hold the controls of this root. Null when it has none, and

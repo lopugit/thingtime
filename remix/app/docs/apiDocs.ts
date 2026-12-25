@@ -12539,6 +12539,26 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     responseExamples: [{ status: 200, description: 'Saved.', body: { ok: true, purpose: 'page-load', agreed: true } }, { status: 404, description: 'The page is not visible to this visitor.', body: { ok: false, error: 'Page not found' } }]
   }),
   endpoint({
+    id: 'things-review', featureVersion: '1.0.0', contractVersion: '1.0.0', group: 'things',
+    title: 'Review and approve changes', endpoint: '/api/v1/things/review', methods: ['GET', 'POST'],
+    summary: 'See the content that waits for your approval, and approve exactly what you saw.',
+    detail: 'A run with your access uses only pages, Components, app folders, schema drawings and Actions that you approved. Your own saves on Thingtime count as approved while nobody else changed the document. Otherwise a run answers 409 with reason review_needed and names the documents. ' +
+      'GET ids answers, for each named document that you may approve, its kind, name, content, the hash of exactly that content, whether you approved it, own, and savedBy: who saved it last (by is you, person, connection, action, chat or unknown, with name when it is known; runsActions says whether your connection has the permission to run Actions). Content leaves out the title and description of an Action, because the approval does not cover them. Other documents are left out of the answer. ' +
+      'POST documents, each with id and the hash that the review showed, approves all of them or none. 409 with changed names the ones that have other content now. An approval counts for you alone. ' +
+      'For your own Action, PATCH /api/v1/things with the X-Thingtime-Owner-Edit header set to the hash of the content before the change saves and approves in one request, and answers 409 when that is not the stored content. ' +
+      'One request names up to 200 documents.',
+    auth: { mode: 'session', description: 'Your own full session on Thingtime storage. POST is same origin and takes the X-Thingtime-Owner-Edit header with the hash of the documents that you approve. App tokens, personal access tokens, temporary accounts, Characters and Actions are refused.' },
+    steps: ['Negotiate api.things-review 1.0.0 at the selected origin.', 'GET the documents that a run named and show all of their content, and who saved last.', 'When the person approves, POST each id with the hash that they saw.', 'On 409, GET them again and let the person decide again.'],
+    requestExamples: [
+      { name: 'Look', description: 'What waits.', method: 'GET', query: { ids: '<page-id>,<component-id>' } },
+      { name: 'Approve', description: 'Exactly what was shown.', method: 'POST', body: { documents: [{ id: '<page-id>', hash: '<hash>' }, { id: '<component-id>', hash: '<hash>' }] } }
+    ],
+    responseExamples: [
+      { status: 200, description: 'The content that waits.', body: { ok: true, documents: [{ id: '<component-id>', kind: 'component', name: 'Card', own: true, approved: false, hash: '<hash>', content: { name: 'Card', render: { tag: 'p', children: ['Hello'] } }, savedBy: { by: 'connection', name: 'My agent', runsActions: false } }] } },
+      { status: 409, description: 'Something has other content now. Nothing was approved.', body: { ok: false, error: 'Something changed after you opened this review. Nothing was approved. Look at it again.', changed: ['<component-id>'] } }
+    ]
+  }),
+  endpoint({
     id: 'things-share-items', featureVersion: '1.0.0', contractVersion: '1.0.0', group: 'things',
     title: 'Choose what is included', endpoint: '/api/v1/things/share-items', methods: ['GET', 'POST'],
     summary: 'List everything that comes with a parent Thing and share several parts in one all-or-nothing save.',
@@ -14682,8 +14702,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'actions-run-scope',
-    featureVersion: '1.1.0',
-    contractVersion: '1.1.0',
+    featureVersion: '2.0.0',
+    contractVersion: '2.0.0',
     group: 'actions',
     title: 'Approve what shared runs may touch',
     endpoint: '/api/v1/actions/run-scope',
@@ -14692,12 +14712,13 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'A run grant (api.things-acl family run) says who may run an owned Action with its owner’s authority. This scope says what those runs may touch, and it is bound to the exact program the owner reviewed: any edit to the runtime, inputs, steps, capabilities or limits pauses shared runs until the owner saves the scope again. Without a saved scope nobody else can run the Action. ' +
       'GET returns program (the hash to send back), reason (why this program cannot be shared, or null), scope, current, and options: the schemas, fields and folders each operation could use, nothing preselected. undeclared lists operations whose schema the program does not name; approve those by folderId or ids. ' +
       'POST replaces the whole scope. read and update are lists of { schemaId?, folderId?, ids?, fields } with at least one condition; create is a list of { schemaId, folderId or null, fields }. Conditions in one rule all apply, rules in a list are alternatives, fields is a list of names or "*", a folder covers its direct children, and an empty list allows nothing. A step that uses a field outside the scope is refused by name, never trimmed. Browser Actions and the steps http.request, lookup, things.ensure, things.delete, actions.invoke, each and public or system searches cannot be shared this way. ' +
+      'Version 2.0.0: POST takes the X-Thingtime-Owner-Edit header with the hash of the Action’s id and the program that the owner reviewed, and refuses it with 403 without that header or from an Action. ' +
       'Version 1.1.0 adds load (default false): the Action may also run when a shared page opens, for people who agreed. It needs at least one read rule and no create or update rule, and it returns only the approved fields. Leaving load out of a POST turns it off. ' +
       'It also adds keep (default false, off when left out): after an edit in the owner’s own signed-in Thingtime session, runs stay on if the program before the edit was the approved one and every step of the new program names a schema and fields that one approved rule covers. The approval then moves to the new program and gets a new revision, and a run already in progress ends. Every other edit pauses runs: by a collaborator, a token, an app, Lopu or a Character, through PUT, or one that does not fit.',
     auth: { mode: 'session', description: 'The Action owner’s full session on Thingtime storage. App tokens, personal access tokens, temporary accounts and Characters are refused.' },
     methods: ['GET', 'POST'],
     steps: [
-      'Negotiate api.actions-run-scope 1.1.0 at the selected origin.',
+      'Negotiate api.actions-run-scope 2.0.0 at the selected origin.',
       'GET with action=<action id> and show the owner every option unticked, or the saved scope.',
       'POST the approved scope with the program and scope revision from GET. A 409 means either changed: read again.',
       'Then grant people or groups through /api/v1/things/acl with family run.'

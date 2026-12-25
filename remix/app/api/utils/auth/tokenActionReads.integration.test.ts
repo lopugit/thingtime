@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { AGENT_TOKEN_PRESETS } from '../agents/tokenRequestCore';
 import { waitToRetry } from '../../../tests/waitToRetry';
+import { OWNER_EDIT_HEADER, usedPartsHash } from '../../../utils/ownerEdit';
 
 // An Action started with an access token reads what that token reads. For every
 // token kind the reference is the token's own direct read of the same Thing
@@ -82,6 +83,10 @@ test('an Action reads what its access token reads', { skip: !base }, async (t) =
 				const own = await save(token, 'action', { name: 'Own', actionKey: `${tag}-${++count}`, version: 1, capabilities: [], steps: [{ op: 'return', value: 'empty' }] }, acl);
 				const written = await request('/api/v1/things', 'PATCH', { id: own.id, crystal: { inputs, capabilities: [...uses].map((capability) => ({ capability, ...(capability === 'actions.invoke' ? { actions: steps.map((step) => step.action).filter(Boolean) } : {}) })), steps } }, owner);
 				assert.equal(written.data.ok, true, JSON.stringify(written.data));
+				// The token wrote it first, so the owner approves the whole program.
+				const [{ id, hash }] = (await request(`/api/v1/things/review?ids=${own.id}`, 'GET', undefined, owner)).data.documents;
+				const approved = await request('/api/v1/things/review', 'POST', { documents: [{ id, hash }] }, { ...owner, Origin: new URL(base!).origin, [OWNER_EDIT_HEADER]: await usedPartsHash([{ id, hash }]) });
+				assert.equal(approved.data.ok, true, JSON.stringify(approved.data));
 				return own;
 			};
 			const start = async (body: Json) => (await request('/api/v1/actions/run', 'POST', body, token));

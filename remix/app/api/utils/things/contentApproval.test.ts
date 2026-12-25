@@ -5,7 +5,7 @@ import { TIMELINE_SNAPSHOT_PARTS_ADAPTER } from '../../../timeline/snapshotParts
 import { splitTimelineEvent } from '../../../timeline/records';
 import { packTimelineEntry, packTimelineLink } from '../timeline/envelope';
 import { accessRowsOf } from './appConsent';
-import { approvalHash, approveContent, isBuiltIn, keepApproval, readApproval as readIn, savesAsApprover } from './contentApproval';
+import { approvalContent, approvalHash, approveContent, firstQuestion, isBuiltIn, keepApproval, readApproval as readIn, savesAsApprover } from './contentApproval';
 
 type Json = Record<string, any>;
 const OWNER = 'owner', EDITOR = 'editor', READER = 'reader', COMPONENT_OWNER = 'maker';
@@ -274,6 +274,63 @@ test('an incomplete history ends at an approval of what the owner saw, and a cha
 		await keepApproval(things, a, b, own);
 		assert.deepEqual(await readApproval(things, b, OWNER), wanted, `an older row: ${ever}`);
 	}
+});
+
+test('the review shows every field that the hash covers', () => {
+	const fields = { actionKey: 'other', version: 2, category: 'other', runtime: 'browser', appData: true, limits: { maxOps: 5 }, inputs: [{ name: 'a' }], capabilities: [{ capability: 'things.read' }], steps: [], anything: 'else' };
+	for (const [field, value] of Object.entries(fields)) {
+		const changed = action({ [field]: value });
+		assert.notEqual(approvalHash(changed), approvalHash(action()), field);
+		assert.deepEqual((approvalContent(changed) as Json)[field], value, field);
+	}
+	for (const field of ['name', 'description']) {
+		const changed = action({ [field]: 'Other' });
+		assert.equal(approvalHash(changed), approvalHash(action()), field);
+		assert.equal(field in (approvalContent(changed) as Json), false, field);
+	}
+	assert.deepEqual(approvalContent(page()), page().crystal, 'all of any other document');
+});
+
+test('the mark of a limited token on an Action that it wrote', async () => {
+	const token = { own: false, limited: 'token-a' }, one = action({ version: 1 }), two = action({ version: 2 }), three = action({ version: 3 }), four = action({ version: 4 });
+	const writer = async (things: any, doc: any) => { const state = await readApproval(things, doc, OWNER); assert.equal(state.approved, false); return state.writer; };
+	const made = collection();
+	await keepApproval(made, null, one, token);
+	assert.equal(await writer(made, one), 'token-a');
+	await keepApproval(made, one, two, token);
+	assert.equal(await writer(made, two), 'token-a', 'its own content before');
+	await keepApproval(made, two, three, { own: false, limited: 'token-b' });
+	assert.equal(await writer(made, three), undefined, 'the content before was of another token');
+	await keepApproval(made, three, four, token);
+	assert.equal(await writer(made, four), undefined, 'also when it writes again');
+	assert.equal(await approve(made, four), true);
+	await keepApproval(made, four, one, token);
+	assert.equal(await writer(made, one), 'token-a', 'the owner approved the content before');
+	await keepApproval(made, one, two, others);
+	assert.equal(await writer(made, two), undefined, 'any other change ends it');
+	for (const [from, save] of [[null, { ...token, restored: 'copy' as const }], [one, { ...token, restored: 'version' as const }]] as const) {
+		const things = collection();
+		if (from) await keepApproval(things, null, from, own);
+		await keepApproval(things, from, two, save);
+		assert.equal(await writer(things, two), undefined, `restored: ${save.restored}`);
+	}
+	const other = collection(), a = page({ name: 'A' });
+	await keepApproval(other, null, a, token);
+	assert.equal(await writer(other, a), undefined, 'Actions only');
+});
+
+test('one question for each change', async () => {
+	const things = collection(), one = page({ name: 'One' }), two = page({ name: 'Two' }), three = page({ name: 'Three' });
+	const ask = () => firstQuestion(things, 'page', OWNER);
+	await keepApproval(things, null, one, own);
+	await keepApproval(things, one, two, others);
+	assert.deepEqual([await ask(), await ask()], [true, false]);
+	await keepApproval(things, two, three, others);
+	assert.equal(await ask(), false, 'the same question is still open');
+	things.rows.push(three);
+	assert.equal(await approve(things, three), true);
+	await keepApproval(things, three, one, others);
+	assert.deepEqual([await ask(), await ask()], [true, false]);
 });
 
 test('a save before the first read leaves the decision to the history', async () => {

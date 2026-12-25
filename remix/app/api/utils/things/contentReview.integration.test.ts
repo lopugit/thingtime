@@ -1,0 +1,294 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { test } from 'node:test';
+import { MongoClient } from 'mongodb';
+import { ACTION_REQUEST_HEADER } from '../../../schemas/browserActions';
+import { waitToRetry } from '../../../tests/waitToRetry';
+import { OWNER_EDIT_HEADER, usedPartsHash } from '../../../utils/ownerEdit';
+
+// The owner looks at what waits and approves exactly what the screen showed.
+// Opt-in: set TT_SHARED_TEST_URL to a dev stack on its own disposable MongoDB
+// replica set, and TT_SHARED_TEST_MONGO to that database.
+const base = process.env.TT_SHARED_TEST_URL, mongoUrl = process.env.TT_SHARED_TEST_MONGO;
+type Json = Record<string, any>;
+type Auth = Record<string, string>;
+type Person = { auth: Auth; id: string; username: string };
+type Shown = { id: string; hash: string };
+const REVIEW = '/api/v1/things/review';
+
+const request = async (path: string, method = 'GET', body?: Json, auth: Auth = {}): Promise<{ status: number; data: Json }> => {
+	for (;;) {
+		const response = await fetch(new URL(path, base), { method, headers: { 'Content-Type': 'application/json', ...auth }, ...(body ? { body: JSON.stringify(body) } : {}) });
+		const text = await response.text();
+		if (response.status !== 429) return { status: response.status, data: text.startsWith('{') ? JSON.parse(text) : {} };
+		await waitToRetry(response);
+	}
+};
+const done = async (path: string, method: string, body: Json | undefined, auth: Auth): Promise<Json> => {
+	const { status, data } = await request(path, method, body, auth);
+	assert.ok(status === 200 || status === 201, `${method} ${path} ${status} ${data.error}`);
+	return data;
+};
+const signUp = async (): Promise<Person> => {
+	const username = `review${randomUUID().replace(/-/g, '').slice(0, 12)}`;
+	const response = await fetch(`${base}/api/v1/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, email: `${username}@example.invalid`, password: `${randomUUID()}Aa1!` }) });
+	if (response.status === 429) return waitToRetry(response).then(signUp);
+	assert.equal(response.ok, true, `sign-up ${response.status}`);
+	return { auth: { Cookie: response.headers.getSetCookie().map((line) => line.split(';')[0]).join('; ') }, id: (await response.json()).user.id, username };
+};
+const word = () => `w${randomUUID().replace(/-/g, '').slice(0, 12)}`;
+
+test('what waits for its owner', { skip: !(base && mongoUrl) && 'Set TT_SHARED_TEST_URL and TT_SHARED_TEST_MONGO' }, async (t) => {
+	for (const url of [base!, mongoUrl!]) assert.match(new URL(url).hostname, /^(127\.0\.0\.1|localhost)$/);
+	const client = await MongoClient.connect(mongoUrl!);
+	t.after(() => client.close());
+	const things = client.db().collection<Json>('things_v2');
+	const owner = await signUp(), editor = await signUp();
+	const editable = ['tt:custom', `tt:user/${editor.username}/write`];
+	const make = async (kind: string, crystal: Json, acl = ['tt:user'], auth = owner.auth): Promise<Json> => (await done('/api/v1/things', 'POST', { thingtime: [kind], crystal, acl }, auth)).thing;
+	const save = (id: string, crystal: Json, auth: Auth) => done('/api/v1/things', 'PATCH', { id, crystal }, auth);
+	const returns = (value: string): Json => ({ steps: [{ op: 'return', value }] });
+	const action = (value = 'one', acl?: string[], auth?: Auth, fields: Json = {}) => make('action', { name: 'Go', actionKey: `go-${word()}`, version: 1, capabilities: [], ...returns(value), ...fields }, acl, auth);
+	const component = (render: Json, acl?: string[], auth?: Auth) => make('component', { name: 'Card', componentKey: `card-${word()}`, version: 1, render }, acl, auth);
+	const text = (value: string): Json => ({ tag: 'p', children: [value] });
+	const button = (id: string, value = 'Go'): Json => ({ tag: 'button', ttAction: id, children: [value] });
+	const page = (ids: string[], acl?: string[], auth?: Auth) => make('webpage', { name: 'Page', blocks: ids.map((id, index) => ({ id: `b${index}`, type: 'component', component: id })) }, acl, auth);
+	const mint = async (name: string, scopes: string[], limits: Json = {}, person = owner): Promise<{ auth: Auth; id: string }> => {
+		const minted = await done('/api/v1/tokens', 'POST', { name, scopes, expiresInMs: 3_600_000, visibility: 'all', onlyCreatedThings: false, sandboxReads: false, ...limits }, person.auth);
+		return { auth: { Authorization: `Bearer ${minted.token}` }, id: minted.tokenInfo.id };
+	};
+	const look = async (ids: string[], person = owner): Promise<Json[]> => (await done(`${REVIEW}?ids=${ids.join(',')}`, 'GET', undefined, person.auth)).documents;
+	const decide = async (documents: Shown[]): Promise<Auth> => ({ [OWNER_EDIT_HEADER]: await usedPartsHash(documents) });
+	const send = async (documents: Shown[], person = owner, extra: Auth = {}) => request(REVIEW, 'POST', { documents }, { ...person.auth, Origin: new URL(base!).origin, ...(await decide(documents)), ...extra });
+	const approve = async (ids: string[], person = owner) => {
+		const documents = (await look(ids, person)).map(({ id, hash }) => ({ id, hash })), { status, data } = await send(documents, person);
+		assert.deepEqual([status, data], [200, { ok: true, approved: ids }], JSON.stringify(data));
+	};
+	const drawn = async (id: string, person = owner) => (await done(`/api/v1/webpages/resolve?id=${id}`, 'GET', undefined, person.auth)).drawn;
+	const run = (id: string, fields: Json = {}, auth = owner.auth) => request('/api/v1/actions/run', 'POST', { action: id, inputs: {}, ...fields }, auth);
+	const press = async (id: string, home: string) => run(id, { source: 'component', page: home, drawn: await drawn(home) });
+	const ran = async (answer: Promise<{ status: number; data: Json }>, value: string) => { const { status, data } = await answer; assert.deepEqual([status, data.result], [200, value], JSON.stringify(data)); };
+	const waits = async (answer: Promise<{ status: number; data: Json }>, documents: string[]): Promise<Json> => { const { status, data } = await answer; assert.deepEqual([status, data.reason, data.review?.documents], [409, 'review_needed', documents], JSON.stringify(data)); return data; };
+	const questions = async (id: string, person = owner) => things.find({ thingtime: 'notification', ownerId: person.id, 'crystal.type': 'action-run', targetId: id }).toArray();
+	const row = (id: string, person = owner) => things.findOne({ targetId: id, ownerId: person.id, 'crystal.family': 'approval' });
+
+	await t.test('one approval of all that a page draws', async () => {
+		const go = await action(), one = await component(button(go.id), editable), theirs = await component(text('theirs'), ['tt:all'], editor.auth), home = await page([one.id, theirs.id], editable);
+		await save(one.id, { render: button(go.id, 'New') }, editor.auth);
+		await save(home.id, { name: 'New' }, editor.auth);
+		const documents = [home.id, one.id, theirs.id];
+		await waits(press(go.id, home.id), documents);
+		const seen = await look(documents);
+		assert.deepEqual(seen.map(({ id, kind, own, approved, savedBy }) => [id, kind, own, approved, savedBy.by, savedBy.name]), [
+			[home.id, 'webpage', true, false, 'person', editor.username], [one.id, 'component', true, false, 'person', editor.username], [theirs.id, 'component', false, false, 'person', editor.username]]);
+		assert.deepEqual(seen[1].content.render, button(go.id, 'New'));
+		await approve(documents);
+		await ran(press(go.id, home.id), 'one');
+		assert.deepEqual((await look(documents)).map(({ approved }) => approved), [true, true, true]);
+	});
+
+	await t.test('the hash is the one that the screen showed', async () => {
+		const go = await action('one', editable), other = await action('one', editable);
+		for (const id of [go.id, other.id]) await save(id, returns('two'), editor.auth);
+		const shown = (await look([go.id, other.id])).map(({ id, hash }) => ({ id, hash }));
+		await save(other.id, returns('three'), editor.auth);
+		const late = await send(shown);
+		assert.deepEqual([late.status, late.data.changed], [409, [other.id]]);
+		// All of it or nothing.
+		for (const id of [go.id, other.id]) await waits(run(id), [id]);
+		await approve([go.id, other.id]);
+		await ran(run(other.id), 'three');
+	});
+
+	await t.test('who may approve', async () => {
+		const go = await action('one', editable);
+		await save(go.id, returns('two'), editor.auth);
+		const shown = (await look([go.id])).map(({ id, hash }) => ({ id, hash })), full = await mint('Full', ['things', 'actions.run']);
+		for (const [label, answer, status] of [
+			['without the header', request(REVIEW, 'POST', { documents: shown }, { ...owner.auth, Origin: new URL(base!).origin }), 403],
+			['with the header of other content', send(shown, owner, await decide([{ id: go.id, hash: 'a'.repeat(64) }])), 403],
+			['from an Action', send(shown, owner, { [ACTION_REQUEST_HEADER]: '1' }), 403],
+			['from another website', send(shown, owner, { Origin: 'https://example.invalid' }), 403],
+			['an access token', send(shown, { ...owner, auth: full.auth }), 401],
+			['nobody', send(shown, { ...owner, auth: {} }), 401]
+		] as const) assert.equal((await answer).status, status, label);
+		await waits(run(go.id), [go.id]);
+		// Somebody else approves for themselves only.
+		assert.equal((await send(shown, editor)).status, 200);
+		await waits(run(go.id), [go.id]);
+		const secret = await action();
+		assert.equal((await send([{ id: secret.id, hash: 'a'.repeat(64) }], editor)).status, 409);
+		assert.deepEqual(await look([secret.id], editor), []);
+		assert.equal((await request(`${REVIEW}?ids=${go.id}`, 'GET', undefined, full.auth)).status, 401);
+		await approve([go.id]);
+		await ran(run(go.id), 'two');
+	});
+
+	await t.test('the run scope is the owner’s own decision as well', async () => {
+		const go = await action(), now = await done(`/api/v1/actions/run-scope?action=${go.id}`, 'GET', undefined, owner.auth);
+		const body = { action: go.id, program: now.program, expectedRevision: null, scope: { read: [], create: [], update: [] } }, auth = { ...owner.auth, Origin: new URL(base!).origin }, mark = await decide([{ id: go.id, hash: now.program }]);
+		for (const headers of [auth, { ...auth, ...mark, [ACTION_REQUEST_HEADER]: '1' }]) assert.equal((await request('/api/v1/actions/run-scope', 'POST', body, headers)).status, 403);
+		await done('/api/v1/actions/run-scope', 'POST', body, { ...auth, ...mark });
+	});
+
+	await t.test('save and approve is one request that names the content before it', async () => {
+		const go = await action('one', editable), auth = { ...owner.auth, Origin: new URL(base!).origin };
+		await save(go.id, returns('theirs'), editor.auth);
+		await save(go.id, { version: 2 }, auth);
+		await waits(run(go.id), [go.id]);
+		const [before] = await look([go.id]);
+		await save(go.id, { version: 3 }, editor.auth);
+		const late = await request('/api/v1/things', 'PATCH', { id: go.id, crystal: returns('mine') }, { ...auth, [OWNER_EDIT_HEADER]: before.hash });
+		assert.equal(late.status, 409);
+		const [shown] = await look([go.id]);
+		assert.deepEqual(shown.content.steps, returns('theirs').steps, 'nothing was saved');
+		for (const other of [{ ...auth, [ACTION_REQUEST_HEADER]: '1' }, { ...auth, Origin: 'https://example.invalid' }]) {
+			await done('/api/v1/things', 'PATCH', { id: go.id, crystal: { name: word() } }, { ...other, [OWNER_EDIT_HEADER]: shown.hash });
+			await waits(run(go.id), [go.id]);
+		}
+		await done('/api/v1/things', 'PATCH', { id: go.id, crystal: returns('mine') }, { ...auth, [OWNER_EDIT_HEADER]: shown.hash });
+		await ran(run(go.id), 'mine');
+		// Also when the owner changes nothing that the hash covers. A page takes no such request.
+		await save(go.id, returns('theirs'), editor.auth);
+		await done('/api/v1/things', 'PATCH', { id: go.id, crystal: { name: 'Fine' } }, { ...auth, [OWNER_EDIT_HEADER]: (await look([go.id]))[0].hash });
+		await ran(run(go.id), 'theirs');
+		const home = await page([], editable);
+		await save(home.id, { name: 'Theirs' }, editor.auth);
+		await done('/api/v1/things', 'PATCH', { id: home.id, crystal: { name: 'Mine' } }, { ...auth, [OWNER_EDIT_HEADER]: (await look([home.id]))[0].hash });
+		assert.equal((await look([home.id]))[0].approved, false);
+	});
+
+	await t.test('one question for each change, at a press and never at a save', async () => {
+		const connection = await mint('Claude on my Mac', ['things']), go = await action(), home = await page([(await component(button(go.id))).id]), part = home.crystal.blocks[0].component;
+		await ran(press(go.id, home.id), 'one');
+		const saves = async () => { for (let count = 0; count < 10; count += 1) { const answer = await save(part, { render: button(go.id, word()) }, connection.auth); assert.deepEqual([answer.ok, answer.reason, answer.review], [true, undefined, undefined]); } };
+		await saves();
+		assert.equal((await questions(part)).length, 0);
+		const refused = await waits(press(go.id, home.id), [part]);
+		assert.deepEqual(refused.review.savedBy, [{ id: part, by: 'connection', name: 'Claude on my Mac', runsActions: false }]);
+		assert.match(refused.error, /“Claude on my Mac”/);
+		await waits(press(go.id, home.id), [part]);
+		await saves();
+		await waits(press(go.id, home.id), [part]);
+		const asked = await questions(part);
+		assert.equal(asked.length, 1);
+		assert.equal(asked[0].crystal.href, `/thing/${home.id}`);
+		assert.match(asked[0].crystal.preview, /“Claude on my Mac”/);
+		assert.equal(JSON.stringify([refused, asked]).includes(connection.id), false, 'the id of the connection stays on the server');
+		await approve([part]);
+		await saves();
+		await waits(press(go.id, home.id), [part]);
+		assert.equal((await questions(part)).length, 2, 'a new change after the approval');
+	});
+
+	await t.test('who saved last', async () => {
+		const go = await action('one', editable), last = async () => (await look([go.id]))[0].savedBy;
+		assert.deepEqual(await last(), { by: 'you' });
+		await save(go.id, returns('two'), editor.auth);
+		assert.deepEqual(await last(), { by: 'person', name: editor.username });
+		const theirs = await mint('Private name', ['things'], {}, editor);
+		await save(go.id, returns('three'), theirs.auth);
+		assert.deepEqual(await last(), { by: 'person', name: editor.username });
+		const full = await mint('Agent', ['things', 'actions.run']);
+		await save(go.id, returns('four'), full.auth);
+		assert.deepEqual(await last(), { by: 'connection', name: 'Agent', runsActions: true });
+		// A token of the owner learns no name of another one.
+		const limited = await waits(run(go.id, {}, full.auth), [go.id]);
+		assert.equal(limited.review.savedBy, undefined);
+		await save(go.id, returns('five'), { ...owner.auth, [ACTION_REQUEST_HEADER]: '1' });
+		assert.deepEqual(await last(), { by: 'action' });
+		// A row from before the server kept it.
+		await things.updateOne({ _id: (await row(go.id))!._id }, { $unset: { 'crystal.savedBy': 1 } });
+		assert.deepEqual(await last(), { by: 'unknown' });
+		await save(go.id, returns('six'), editor.auth);
+		await things.updateOne({ _id: (await row(go.id))!._id }, { $unset: { 'crystal.savedBy': 1 } });
+		assert.deepEqual(await last(), { by: 'person', name: editor.username });
+	});
+
+	await t.test('a document that runs nothing asks nothing, and a source through an Action waits', async () => {
+		const notes = await make('schema', { name: word(), fields: [{ name: 'title', type: 'string' }] }), connection = await mint('Writer', ['things']);
+		const quiet = await component({ tag: 'p', children: ['one'] }, undefined, connection.auth), still = await page([quiet.id], undefined, connection.auth);
+		for (const id of [quiet.id, still.id]) assert.equal((await look([id]))[0].approved, false);
+		const opened = await done(`/api/v1/webpages/resolve?id=${still.id}`, 'GET', undefined, owner.auth);
+		assert.equal(opened.reason, undefined);
+		for (const id of [quiet.id, still.id]) { await done(`/api/v1/things?id=${id}`, 'GET', undefined, owner.auth); assert.equal((await questions(id)).length, 0); }
+		const list = await action('', undefined, undefined, { capabilities: [{ capability: 'things.read', schemas: [notes.id] }], steps: [{ op: 'things.search', schema: notes.id }, { op: 'return', value: 'rows' }] });
+		const live = await make('component', { name: 'List', componentKey: word(), version: 1, render: text('list'), source: { action: list.id } }, undefined, connection.auth), home = await page([live.id]);
+		await waits(press(list.id, home.id), [live.id]);
+		assert.equal((await questions(live.id)).length, 1);
+		await approve([live.id]);
+		await ran(press(list.id, home.id), 'rows');
+	});
+
+	await t.test('an Action that a limited token wrote runs for that token', async () => {
+		const limits = { onlyCreatedThings: true }, scopes = ['things', 'actions.run'];
+		const token = await mint('One', scopes, limits), second = await mint('Two', scopes, limits);
+		const mine = await action('one', undefined, token.auth);
+		await ran(run(mine.id, {}, token.auth), 'one');
+		await save(mine.id, returns('two'), token.auth);
+		await ran(run(mine.id, {}, token.auth), 'two');
+		// For nobody else, and not from drawn content.
+		await waits(run(mine.id), [mine.id]);
+		await waits(run(mine.id, { source: 'component' }, token.auth), [mine.id]);
+		const all = await mint('All', scopes);
+		await waits(run(mine.id, {}, all.auth), [mine.id]);
+		// Another person changed it: one field, or all of it, does not make it the token's again.
+		await done('/api/v1/things', 'PATCH', { id: mine.id, acl: editable }, owner.auth);
+		await ran(run(mine.id, {}, token.auth), 'two');
+		await save(mine.id, returns('three'), editor.auth);
+		await waits(run(mine.id, {}, token.auth), [mine.id]);
+		await save(mine.id, { version: 2 }, token.auth);
+		await waits(run(mine.id, {}, token.auth), [mine.id]);
+		const { crystal } = (await done(`/api/v1/things?id=${mine.id}`, 'GET', undefined, token.auth)).thing;
+		await done('/api/v1/things', 'PUT', { id: mine.id, thingtime: ['action'], crystal: { ...crystal, version: 3 } }, token.auth);
+		await waits(run(mine.id, {}, token.auth), [mine.id]);
+		// The owner approves, and it goes on from there.
+		await approve([mine.id]);
+		await ran(run(mine.id, {}, token.auth), 'three');
+		await save(mine.id, returns('four'), token.auth);
+		await ran(run(mine.id, {}, token.auth), 'four');
+		assert.equal((await look([mine.id]))[0].approved, false, 'the review stays open');
+		// The owner's own change, without an approval, waits for everybody.
+		await save(mine.id, returns('five'), owner.auth);
+		await waits(run(mine.id, {}, token.auth), [mine.id]);
+		// A change by another token takes it away, and the first one does not get it back.
+		const both = await action('one', undefined, token.auth);
+		await done('/api/v1/things', 'PATCH', { id: both.id, tokenAcl: [`tt:token/${token.id}`, `tt:token/${second.id}`] }, owner.auth);
+		await save(both.id, returns('two'), second.auth);
+		await waits(run(both.id, {}, second.auth), [both.id]);
+		await save(both.id, { version: 2 }, token.auth);
+		await waits(run(both.id, {}, token.auth), [both.id]);
+	});
+
+	await t.test('each called Action is judged by itself', async () => {
+		const token = await mint('Caller', ['things', 'actions.run'], { visibility: 'private' }), second = await mint('Other', ['things', 'actions.run'], { visibility: 'private' });
+		const calls = (id: string) => ({ capabilities: [{ capability: 'actions.invoke', actions: [id] }], steps: [{ op: 'actions.invoke', action: id }, { op: 'return', value: '$step.1' }] });
+		const own = await action('own', undefined, token.auth), theirs = await action('theirs', undefined, second.auth);
+		await ran(run((await action('', undefined, token.auth, calls(own.id))).id, {}, token.auth), 'own');
+		await waits(run((await action('', undefined, token.auth, calls(theirs.id))).id, {}, token.auth), [theirs.id]);
+	});
+
+	await t.test('an Action from before the rows, and copies', async () => {
+		const token = await mint('Old', ['things', 'actions.run'], { visibility: 'private' }), old = await action('one', undefined, token.auth);
+		await things.deleteOne({ _id: (await row(old.id))!._id });
+		await save(old.id, returns('two'), token.auth);
+		await ran(run(old.id, {}, token.auth), 'two');
+		// A copy does not take it along. Only the owner's own session makes one.
+		assert.equal((await request('/api/v1/things/bulk', 'POST', { op: 'copy', ids: [old.id], folderId: null }, token.auth)).status, 401);
+		await done('/api/v1/things/bulk', 'POST', { op: 'copy', ids: [old.id], folderId: null }, owner.auth);
+		const copy = await things.findOne({ ownerId: owner.id, thingtime: 'action', 'crystal.name': 'Copy of Go' });
+		assert.deepEqual([(await row(old.id))!.crystal.limitedWriter.credential, (await row(copy!.shareId))!.crystal.limitedWriter], [token.id, null]);
+	});
+
+	await t.test('an app that connects again is another credential', async () => {
+		const origin = 'https://example.com', { app } = await done('/api/v1/apps', 'POST', { name: 'Review app', origins: [origin] }, owner.auth);
+		const connect = async (scopes: string[]): Promise<Auth> => ({ Authorization: `Bearer ${(await done('/api/v1/oauth/authorize', 'POST', { clientId: app.clientId, origin, scope: scopes.join(' '), scopes }, owner.auth)).token}`, Origin: origin });
+		const scopes = ['profile', 'account.things.create', 'actions.run'], first = await connect([...scopes, 'account.things.update']);
+		const go = await action('one', undefined, first);
+		await save(go.id, returns('two'), first);
+		await ran(run(go.id, {}, first), 'two');
+		const again = await connect(scopes);
+		await waits(run(go.id, {}, again), [go.id]);
+		assert.deepEqual((await look([go.id]))[0].savedBy, { by: 'connection', name: 'Review app' });
+	});
+});

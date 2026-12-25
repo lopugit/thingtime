@@ -4,7 +4,8 @@ import { jsonByteLength, measureDefinition } from '../../../schemas/definitionMe
 import { HOST_RUN_MS } from '../../../utils/workGuard';
 import type { GrantFamily } from './relationalAcl';
 import { accessRowsOf } from './appConsent';
-import { approvalKind, keepApproval, savesAsApprover } from './contentApproval';
+import { approvalHash, approvalKind, keepApproval, readApproval, savesAsApprover, type ContentSave } from './contentApproval';
+import { writtenByProgram } from '../timeline/mutationContext';
 import { forgetAnswers } from './requestReceipt';
 import { ACL_ENTRY_KIND, aclMarkerClause, aclWithoutMarkersClause, legacyAclFence, nextAclUpdatedAt, validRelationalAclRoot, aclEntryId, aclEntryPrefix, aclSubject, assertRelationalAclSnapshot, evaluatedAcl, hasRelationalAclEntries, grantBaseline, grantFields, grantFamilyMatch, sanitizeRunEntries, legacyTokenAcl, tokenGrantAllows, partitionAcl, prepareRelationalAcls, prepareTokenReadGrants, tokenReadFenceBlocks, tokenReadFenceOf, tokenReadProven, readAllThingAclEntries as readStoredAclEntries, relationalAclCandidateStages, replaceRelationalAcl, rootAcl } from './relationalAcl';
 import { eligibleLibraryArchive, libraryArchiveMatch, libraryArchiveNeedsMinimalPresentation, minimalLibraryArchivePresentation } from './libraryArchiveEligibility';
@@ -4830,20 +4831,26 @@ const namesAreLimited = (viewer: Viewer): boolean => tokenLimitsReads(viewer) ||
 const changesAreLimited = (viewer: Viewer): boolean => !!viewer?.pat?.createOnly || !!patSandboxOf(viewer);
 
 /** The app that holds only its own data, or the token with a limit; null for any other caller. */
-const limitedCredential = (viewer: Viewer, app: AppLens): string | null =>
+export const limitedCredential = (viewer: Viewer, app: AppLens): string | null =>
   app?.appId ?? (namesAreLimited(viewer) || changesAreLimited(viewer) ? viewer!.pat!.tokenId : null);
 
 /** How a save counts for the approval of its document (contentApproval.ts). The
  * capture names who started the work; `viewer` is whose access it uses. Without a
  * viewer nobody is named, and an owner's id alone (`updateThing`) names nobody.
  * A program reads the version that it names, so only a person's counts. */
-const approvalSaveOf = (viewer: Viewer, app: AppLens, before: ThingDoc | null, after: ThingDoc, capture: ThingMutationCapture | null, namesVersion = false) => {
-	const writer = capture ?? newThingMutationCapture(viewer?.id ?? after.ownerId);
+const approvalSaveOf = (viewer: Viewer, app: AppLens, before: ThingDoc | null, after: ThingDoc, capture: ThingMutationCapture | null, namesVersion = false): ContentSave => {
+	const writer = capture ?? newThingMutationCapture(viewer?.id ?? after.ownerId), program = writer.source === 'action' || writtenByProgram();
+	const itself = !app && !program && writer.source !== 'ai' && viewer?.id === after.ownerId && writer.actorId === after.ownerId;
 	return {
 		own: savesAsApprover({ viewer, ownerId: after.ownerId, writer, limited: !!app || limitedCredential(viewer, app) !== null,
 			browser: [before, after].some((doc) => !!doc && thingtimeOf(doc).includes('action') && crystalOf(doc).runtime === 'browser') }),
 		matched: namesVersion && !app && !viewer?.pat && writer.source !== 'ai',
-		restored: capture?.restored
+		restored: capture?.restored,
+		limited: itself ? limitedCredential(viewer, null) : null,
+		by: {
+			actorId: writer.actorId, via: program ? 'action' : writer.source === 'ai' ? 'chat' : app || viewer?.pat ? 'credential' : viewer ? 'session' : null,
+			...(app ? { appId: app.appId } : viewer?.pat ? { tokenId: viewer.pat.tokenId } : {})
+		}
 	};
 };
 
@@ -6692,6 +6699,13 @@ export const updateThing = async (
 	// These always take the transaction below, also without History.
 	const approvalChange = approvalKind(doc) || approvalKind({ ...doc, ...set });
 	const approvalSave = approvalSaveOf(typeof viewerInput === 'string' ? null : viewer, app, doc, { ...doc, ...set }, options.timeline?.capture ?? timelineCapture, options.expectedUpdatedAt !== undefined && options.expectedUpdatedAt !== null);
+	// The Action editor's "Save and approve" names the whole content that it showed.
+	if (timelineCapture?.ownerSaved && !writtenByProgram() && approvalKind(doc) === 'action' && approvalKind({ ...doc, ...set }) === 'action') {
+		if (approvalHash(doc) !== timelineCapture.ownerSaved) return fail(409, 'This Action changed. Look at it again, then save and approve.');
+		approvalSave.seen = timelineCapture.ownerSaved;
+	}
+	// The history decides before a save that depends on what was approved.
+	if (approvalKind(doc) === 'action' && (approvalSave.seen || approvalSave.limited)) await readApproval(things, doc, doc.ownerId);
   let writeResult;
   let afterCommit: (() => Promise<void>)[] = [];
   try {

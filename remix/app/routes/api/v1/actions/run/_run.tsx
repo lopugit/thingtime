@@ -11,6 +11,7 @@ import { validRequestId } from '~/api/utils/things/requestReceipt';
 import { isCustomMongoEndpointActive } from '~/api/utils/mongodb/endpoint';
 import { getThing, isFail, readWebpageActivationCutoff, viewerOf, withFriendIds, withLinkKeys, type Fail, type ThingDoc } from '~/api/utils/things/things';
 import { readApproval, type ReviewNeeded } from '~/api/utils/things/contentApproval';
+import { askForReview } from '~/api/utils/things/contentReview';
 import { resolveSharedComposition } from '~/api/utils/actions/sharedComposition';
 import { EXPECTED_ACTOR_HEADER } from '~/api/utils/auth/expectedActor';
 import { isSameOriginAttachmentRequest } from '~/api/utils/attachments/attachmentResponses';
@@ -78,7 +79,7 @@ export const action = async ({ request }: { request: Request }) => {
 		const { binding } = saved;
 		// Read after the page itself, and compared with it before each step.
 		const drawn = await (await getThingsCollection()).findOne({ shareId: body.activationPageId, ownerId: user.id } as any) as unknown as ThingDoc | null;
-		if (!drawn || !(await readApproval(await getThingsCollection(), drawn, user.id)).approved) return refused(drawnWaits(body.activationPageId, [body.activationPageId]), headers);
+		if (!drawn || !(await readApproval(await getThingsCollection(), drawn, user.id)).approved) return refused(await askForReview(viewer!, drawnWaits(body.activationPageId, [body.activationPageId])), headers);
 		const cutoffSource = typeof binding.cutoffTime === 'object' ? binding.cutoffTime : null;
 		const schedule = cutoffSource ? await readWebpageActivationCutoff(viewer, cutoffSource) : null;
 		if ((cutoffSource && !schedule) || schedule?.revision !== body.activationScheduleRevision)
@@ -157,7 +158,7 @@ export const action = async ({ request }: { request: Request }) => {
 	}
 	// A run of the viewer's own Action from drawn content uses only what they approved.
 	const waits = user && !shared ? await renderedRunRefusal(viewer!, body ?? {}) : null;
-	if (waits) return refused(waits);
+	if (waits) return refused('review' in waits ? await askForReview(viewer!, waits as ReviewNeeded) : waits);
 	const app = fullAccount && page && !shared ? { ...ownAppContext(viewerOf(user)!, page), required: !!appData } : undefined;
 	const result = await runAction(user ? viewerOf(user, pat) : null, { action: body?.action, inputs: body?.inputs, source: body?.source, execution: body?.execution, executionVersion: body?.executionVersion }, shared, { firstPartyActorId: actor?.kind === 'account' ? user?.id : undefined, app });
 	if (result.ok === false) return refused(result);

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { MongoClient } from 'mongodb';
+import { OWNER_EDIT_HEADER, usedPartsHash } from '../../../utils/ownerEdit';
 import { ACTION_REQUEST_HEADER } from '../../../schemas/browserActions';
 import { waitToRetry } from '../../../tests/waitToRetry';
 
@@ -301,7 +302,7 @@ test('a run from drawn content', { skip: !(base && mongoUrl) && 'Set TT_SHARED_T
 		const part = await make('component', { name: 'Card', componentKey: `card-${word()}`, version: 1, ...button('one') }, shared), home = await page([part.id], shared);
 		const scope = async () => {
 			const now = await done(`/api/v1/actions/run-scope?action=${go.id}`, 'GET', undefined, headers);
-			await done('/api/v1/actions/run-scope', 'POST', { action: go.id, program: now.program, expectedRevision: now.scope?.revision ?? null, scope: { read: [{ schemaId: notes.id, fields: '*' }], create: [], update: [] }, load: true }, headers);
+			await done('/api/v1/actions/run-scope', 'POST', { action: go.id, program: now.program, expectedRevision: now.scope?.revision ?? null, scope: { read: [{ schemaId: notes.id, fields: '*' }], create: [], update: [] }, load: true }, { ...headers, [OWNER_EDIT_HEADER]: await usedPartsHash([{ id: go.id, hash: now.program }]) });
 		};
 		await scope();
 		await done('/api/v1/things/acl', 'POST', { id: go.id, family: 'run', operation: 'add', entries: [`tt:user/${guest.username}`] }, headers);
@@ -334,9 +335,13 @@ test('a run from drawn content', { skip: !(base && mongoUrl) && 'Set TT_SHARED_T
 		await save(go.id, { name: 'Named' }, editor);
 		await works('a new name');
 		await save(go.id, { version: 2 }, editor);
-		const [pressed] = await Promise.all([press({ delegated: true, requestId: randomUUID() })]);
-		assert.deepEqual([pressed.status, pressed.data.error], [409, 'The owner needs to review this Action']);
+		for (const fields of ways()) { const { status, data } = await press(fields); assert.deepEqual([status, data.error, data.review], [409, 'The owner needs to review this Action', undefined], JSON.stringify(fields)); }
+		assert.equal(await things.countDocuments({ thingtime: 'notification', ownerId: owner.id, targetId: go.id }), 1, 'its owner gets one question');
 		assert.deepEqual(await ready(), [false]);
+		// A visitor who did not agree keeps the ordinary read-only run.
+		await done('/api/v1/things/app-consent', 'POST', { root: home.id, purpose: 'page-load', agreed: false }, { ...guest.auth, Origin: new URL(base!).origin });
+		const loaded = await press({ delegated: true, load: true });
+		assert.deepEqual([loaded.status, loaded.data.mode], [200, undefined], JSON.stringify(loaded.data));
 	});
 
 	await t.test('the Action that a page starts when it opens', async () => {
@@ -357,7 +362,7 @@ test('a run from drawn content', { skip: !(base && mongoUrl) && 'Set TT_SHARED_T
 		await done('/api/v1/things', 'PATCH', { id: home.id, acl: ['tt:user'] }, owner.auth);
 		assert.equal((await activate()).data.reason, 'review_needed');
 		const { status, data } = await activate();
-		assert.deepEqual([status, data.review], [409, { path: `/thing/${home.id}`, documents: [home.id] }]);
+		assert.deepEqual([status, data.review], [409, { path: `/thing/${home.id}`, documents: [home.id], savedBy: [{ id: home.id, by: 'person', name: editor.username }] }]);
 		assert.notEqual(before.updatedAt.getTime(), (await things.findOne({ shareId: home.id })).updatedAt.getTime());
 		await approve(home.id);
 		assert.equal((await activate()).data.result, 'one');

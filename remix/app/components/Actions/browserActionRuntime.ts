@@ -182,7 +182,7 @@ export async function executeBrowserAction(prepared: PreparedBrowserAction, host
 						const pageTrace: BrowserActionTrace = { step: `${trace.step}.page.${page}`, op: step.op, ms: 0, status: 'error' };
 						try {
 							const body = resolve(step.body);
-							const refused = refusedActionRequest(step.path, body);
+							const refused = refusedActionRequest(step.path, body, step.method);
 							if (refused) refuse(refused);
 							const response = await bounded(
 								host.request(

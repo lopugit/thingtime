@@ -17,10 +17,13 @@ export const actionHttpEndpoint = (method: unknown, path: unknown): string | nul
 /** The host puts this on each request that an Action sends. A step cannot set or
  * remove a header. */
 export const ACTION_REQUEST_HEADER = 'X-Thingtime-Action-Request';
-/** Why an Action may not send this request, or null. Trusting what an app wrote is
- * the owner's own decision, so no program makes it for them. */
-export const refusedActionRequest = (path: unknown, body: unknown): string | null =>
-	path === '/api/v1/things/bulk' && (body as { op?: unknown } | null | undefined)?.op === 'trust' ? 'An Action cannot trust a Thing that an app wrote. Its owner does that' : null;
+/** Routes whose POST is a decision that a person makes for themselves. */
+const OWN_DECISIONS: readonly unknown[] = ['/api/v1/things/review', '/api/v1/actions/run-scope'];
+/** Why an Action may not send this request, or null. Trusting what an app wrote and
+ * approving content are a person's own decisions, so no program makes them. */
+export const refusedActionRequest = (path: unknown, body: unknown, method: unknown = 'POST'): string | null =>
+	path === '/api/v1/things/bulk' && (body as { op?: unknown } | null | undefined)?.op === 'trust' ? 'An Action cannot trust a Thing that an app wrote. Its owner does that' :
+	OWN_DECISIONS.includes(path) && method !== 'GET' ? 'An Action cannot approve something for a person. They do that on Thingtime' : null;
 export const isActionHttpEndpoint = (value: unknown): value is string => {
 	if (typeof value !== 'string') return false;
 	const [method, path, extra] = value.split(' ');

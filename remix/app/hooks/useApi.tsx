@@ -1,4 +1,5 @@
 import type { RunScope } from '~/api/utils/actions/runScope';
+import { usedPartsHash } from '~/utils/ownerEdit';
 import type { ShareChange } from '~/components/Sharing/shareItemsCore';
 import { hasPostMediaStyling, POST_MEDIA_STYLE_REQUIREMENTS } from '~/schemas/attachmentPresentation';
 import { postThingReferences } from '~/components/Feed/postThingReferences';
@@ -2292,12 +2293,12 @@ export function useApi() {
       // what other people's runs of your Action may touch
       runScope: {
         get: useCallback(async (args: { action: string }, options?: ThingRequestOptions) => {
-          await requireThingtimeCapability('api.actions-run-scope', '1.0.0', options?.expectedApiOrigin);
+          await requireThingtimeCapability('api.actions-run-scope', '2.0.0', options?.expectedApiOrigin);
           return getJson(`/api/v1/actions/run-scope${toQuery(args)}`, options);
         }, [getJson]),
         save: useCallback(async (args: { action: string; program: string; expectedRevision: string | null; scope: RunScope; load?: boolean; keep?: boolean }, options?: ThingRequestOptions) => {
-          await requireThingtimeCapability('api.actions-run-scope', '1.1.0', options?.expectedApiOrigin);
-          return asyncFetcher.submit(args, { ...options, action: '/api/v1/actions/run-scope', errorContext: 'save run access' });
+          await requireThingtimeCapability('api.actions-run-scope', '2.0.0', options?.expectedApiOrigin);
+          return asyncFetcher.submit(args, { ...options, action: '/api/v1/actions/run-scope', ownerEdit: await usedPartsHash([{ id: args.action, hash: args.program }]), errorContext: 'save run access' });
         }, [asyncFetcher])
       }
       // creation rides the unified path: things.create({ thingtime: ['action'], crystal })

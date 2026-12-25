@@ -1,4 +1,5 @@
-import { readApproval, reviewNeeded, type ReviewNeeded } from '../things/contentApproval';
+import { approvalHash, readApproval, reviewNeeded, type ReviewNeeded } from '../things/contentApproval';
+import { askForReview } from '../things/contentReview';
 import { isPrivateActivationPage, stableActivationEnsureBatch, stableActivationEnsureKey } from '~/schemas/webpageActivation';
 import { contentExecutionHeld, type ContentExecutionHold } from '../things/contentExecutionGate';
 import { validateRunInputs } from './actionInputs';
@@ -46,6 +47,7 @@ import {
 	fail,
 	getThing,
 	isFail,
+	limitedCredential,
 	updateThing,
 	type AppWritten,
 	type Fail,
@@ -178,6 +180,7 @@ type ActionBudget = {
 
 type ActionProgram = {
 	id: string;
+	hash: string;
 	ownerId?: string;
 	name: string;
 	crystal: Record<string, unknown>;
@@ -336,11 +339,14 @@ const resolveActionProgram = async (
 	if (denied) return denied;
 	// The owner's own Action, however it is reached, and each Action that it calls:
 	// read here, so this is the program that runs.
-	if ((doc.ownerId === viewer.id || options?.approvedOnly) && !options?.inspect &&
-		!(await readApproval(await getThingsCollection(), { shareId: doc.id, ownerId: doc.ownerId ?? '', thingtime: doc.thingtime, crystal: doc.crystal }, viewer.id)).approved)
-		return reviewNeeded(`/actions/${encodeURIComponent(doc.id)}`, [doc.id], `The Action “${typeof crystal.name === 'string' ? crystal.name : 'Action'}” has changes that you have not approved.`);
+	if ((doc.ownerId === viewer.id || options?.approvedOnly) && !options?.inspect) {
+		const { approved, writer } = await readApproval(await getThingsCollection(), { shareId: doc.id, ownerId: doc.ownerId ?? '', thingtime: doc.thingtime, crystal: doc.crystal }, viewer.id);
+		// A limited token that starts an Action itself may also run what it wrote.
+		if (!approved && (options?.ownedOnly || !writer || writer !== limitedCredential(viewer, null))) return reviewNeeded(`/actions/${encodeURIComponent(doc.id)}`, [doc.id], `The Action “${typeof crystal.name === 'string' ? crystal.name : 'Action'}” has changes that you have not approved.`);
+	}
 	return {
 		id: doc.id,
+		hash: approvalHash(doc),
 		ownerId: doc.ownerId,
 		name: typeof crystal.name === 'string' ? crystal.name : 'Action',
 		crystal,
@@ -1121,6 +1127,8 @@ const childrenWait = async (viewer: Viewer, program: ActionProgram, options: { o
 export type InspectActionProgramResult = Fail | {
 	ok: true; id: string; name: string; actionKey: string | null; effects: ActionEffects;
 	runtime: 'browser' | 'server'; inputs: Record<string, unknown>[];
+	/** Of the program that was read (`approvalHash`): a changed one has another. */
+	hash: string;
 };
 
 // The program's identity + derived effects WITHOUT running it — what Lopu's
@@ -1136,7 +1144,8 @@ export const inspectActionProgram = async (viewer: Viewer, reference: string): P
 		actionKey: typeof program.crystal.actionKey === 'string' ? program.crystal.actionKey : null,
 		runtime: program.crystal.runtime === 'browser' ? 'browser' : 'server',
 		inputs: program.inputs,
-		effects: deriveActionEffects(program.steps)
+		effects: deriveActionEffects(program.steps),
+		hash: program.hash
 	};
 };
 
@@ -1337,7 +1346,10 @@ const executeActionRun = async (
 };
 
 export const runAction = (...args: Parameters<typeof executeActionRun>): Promise<RunActionResult> =>
-	withTimelineMutationContext(args[2] ? null : args[0]?.id ?? null, 'action', () => executeActionRun(...args), args[3]?.delegated?.visitor.id);
+	withTimelineMutationContext(args[2] ? null : args[0]?.id ?? null, 'action', async () => {
+		const result = await executeActionRun(...args), viewer = args[0];
+		return result.ok === false && 'reason' in result && result.reason === 'review_needed' && viewer ? askForReview(viewer, result as ReviewNeeded, !viewer.pat && !args[3]?.delegated) : result;
+	}, args[3]?.delegated?.visitor.id);
 
 // ── run history ─────────────────────────────────────────────────────────────
 

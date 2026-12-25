@@ -2,7 +2,7 @@ import { ACL_OWNER, isProtectedThingtime } from '~/schemas/registry';
 import { findUserById } from '../auth/users';
 import { getThingsCollection } from '../mongodb/collections';
 import { isCustomMongoEndpointActive } from '../mongodb/endpoint';
-import { readApproval } from '../things/contentApproval';
+import { readApproval, reviewNeeded } from '../things/contentApproval';
 import { contentExecutionHeld } from '../things/contentExecutionGate';
 import { appRootOf, hasAppConsent } from '../things/appConsent';
 import { trustedOwnData } from '../things/appDataMembership';
@@ -11,7 +11,8 @@ import { claimReceipt, finishReceipt, keptAnswer, pruneReceipts, readReceipt, re
 import type { ThingDoc, UpdatedAction, Viewer } from '../things/things';
 import { groupIdsOf } from '../users/social';
 import { resolveSchemaRef, runAction, type ActionOperationPolicy, type ActionTarget } from './execute';
-import { ownerApprovedPage } from './renderedRun';
+import { drawnWaits, pageWaits } from './renderedRun';
+import { askForReview } from '../things/contentReview';
 import type { SharedComposition } from './sharedComposition';
 import {
 	ORDINARY, PAGE_REVIEW_NEEDED, RUN_REVIEW_NEEDED, allowsField, matchingRules, mayLoad, readRunScope, reviewableProgram, ruleClause, runScopeRefusal, sanitizeRunScope, writeRunScope,
@@ -99,7 +100,7 @@ export const delegatedPolicy = (scope: RunScope, load: (id: string) => Promise<T
 };
 
 type Authorized = { ok: true; action: ThingDoc; owner: { id: string; username: string }; scope: SavedRunScope; program: string; revision: string };
-type Refused = Fail & { granted: boolean };
+type Refused = Fail & { granted: boolean; waits?: { id: string; owner: { id: string; username: string } } };
 
 /** Everything that must be true now: the Action, the grant, the scope and the program.
  * `loadedBy` is the stored page that opened, when nobody pressed anything. Then the
@@ -111,14 +112,15 @@ const authorize = async (visitor: DelegatedVisitor, actionId: string, loadedBy?:
 	const action = await things.findOne({ ...ORDINARY, shareId: actionId, thingtime: 'action' } as any) as unknown as ThingDoc | null;
 	if (!action || action.ownerId === visitor.id || !await runGrantAllows(things, action, { ...visitor, groupIds: action.runAclGeneration ? await groupIdsOf(visitor.id) : new Set() })) return missing;
 	const review: Refused = { ...fail(409, RUN_REVIEW_NEEDED), granted: true };
-	if (await contentExecutionHeld(action as any)) return review;
 	const [scope, owner] = await Promise.all([readRunScope(things, action), findUserById(action.ownerId)]);
-	const reviewed = reviewableProgram(action.crystal);
-	if (!scope || !owner || reviewed.ok === false || reviewed.program !== scope.program || runScopeRefusal(reviewed.crystal)) return review;
-	// The scope is bound to the program, the approval to all that the owner saw.
-	if (!(await readApproval(things, action, action.ownerId)).approved) return review;
 	// The agreement names the page's owner, so only that owner's Actions count.
-	if (loadedBy && (!scope.load || loadedBy.ownerId !== action.ownerId || !await hasAppConsent(things, visitor.id, await appRootOf(things, loadedBy), 'page-load'))) return missing;
+	if (loadedBy && (!scope?.load || loadedBy.ownerId !== action.ownerId || !await hasAppConsent(things, visitor.id, await appRootOf(things, loadedBy), 'page-load'))) return missing;
+	if (await contentExecutionHeld(action as any)) return review;
+	if (!scope || !owner) return review;
+	// The scope is bound to the program, the approval to all that the owner saw.
+	if (!(await readApproval(things, action, action.ownerId)).approved) return { ...review, waits: { id: action.shareId, owner: { id: action.ownerId, username: owner.username } } };
+	const reviewed = reviewableProgram(action.crystal);
+	if (reviewed.ok === false || reviewed.program !== scope.program || runScopeRefusal(reviewed.crystal)) return review;
 	return { ok: true, action, owner: { id: action.ownerId, username: owner.username }, scope, program: scope.program, revision: scope.revision };
 };
 
@@ -129,9 +131,13 @@ export type DelegatedRunResult = (Fail & { granted: boolean; reason?: RepeatReas
 
 export const runDelegatedAction = async (visitor: DelegatedVisitor, request: { action: string; inputs?: unknown; page?: { root: ThingDoc; viewer: NonNullable<Viewer> }; loadedBy?: ThingDoc; requestId?: string }): Promise<DelegatedRunResult> => {
 	const authorized = await authorize(visitor, request.action, request.loadedBy);
-	// A page that cannot load this way keeps its ordinary read-only run.
-	if (authorized.ok === false && request.loadedBy) return { ...authorized, granted: false };
-	if (authorized.ok === false) return authorized;
+	// A page that may not load this way keeps its ordinary read-only run. One whose
+	// Action waits for its owner does not: what is on the screen stays.
+	if (authorized.ok === false) {
+		const { waits, ...refusal } = authorized;
+		if (waits) await askForReview(waits.owner, reviewNeeded(`/actions/${encodeURIComponent(waits.id)}`, [waits.id], ''));
+		return refusal;
+	}
 	const { action, owner, scope, program, revision } = authorized;
 	const things = await getThingsCollection();
 	// One run per request id. Claimed before the first step, so a run whose end
@@ -150,7 +156,9 @@ export const runDelegatedAction = async (visitor: DelegatedVisitor, request: { a
 			return earlier.answer ?? refuse('already-ran', 'This already ran. Its answer was not kept.');
 		}
 	}
-	if (request.page && !await ownerApprovedPage(request.page.viewer, request.page.root)) {
+	const waiting = request.page ? await pageWaits(request.page.viewer, request.page.root) : [];
+	if (request.page && waiting.length) {
+		await askForReview(owner, drawnWaits(request.page.root.shareId, waiting));
 		if (requestId) await releaseReceipt(things, visitor.id, purpose, requestId);
 		return { ...fail(409, PAGE_REVIEW_NEEDED), granted: true, reason: 'owner_review_needed' };
 	}
@@ -212,7 +220,7 @@ export const pageDelegation = async (visitor: DelegatedVisitor, viewer: NonNulla
 		actions.push({ id, name: typeof name === 'string' ? name : 'Action', refs: names, ready: current.ok, load: current.ok && current.scope.load });
 	}
 	if (!actions.length) return null;
-	if (actions.some((action) => action.ready) && !await ownerApprovedPage(viewer, composition.root)) for (const action of actions) action.ready = action.load = false;
+	if (actions.some((action) => action.ready) && (await pageWaits(viewer, composition.root)).length) for (const action of actions) action.ready = action.load = false;
 	return {
 		owner: owner || (await findUserById(page.ownerId))?.username || '', actions,
 		agreed: actions.some((action) => action.load) && await hasAppConsent(things, visitor.id, await appRootOf(things, composition.root), 'page-load')

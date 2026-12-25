@@ -2,6 +2,7 @@
 // set. Never production. Setup: TESTING.md, "Run grants".
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { OWNER_EDIT_HEADER, usedPartsHash } from '../app/utils/ownerEdit';
 import { MongoClient } from 'mongodb';
 const base = process.env.RUN_GRANTS_TEST_BASE;
 if (!base || !['127.0.0.1', 'localhost'].includes(new URL(base).hostname)) throw new Error('Set disposable loopback RUN_GRANTS_TEST_BASE');
@@ -15,7 +16,7 @@ async function call(who: { cookie?: string; token?: string; character?: string }
 	const response = await fetch(base + path, {
 		method,
 		headers: {
-			...(who.cookie ? { Cookie: who.cookie, Origin: base! } : {}), ...(who.token ? { Authorization: `Bearer ${who.token}` } : {}),
+			...(who.cookie ? { Cookie: who.cookie, Origin: base! } : {}), ...(path === '/api/v1/actions/run-scope' && body ? { [OWNER_EDIT_HEADER]: await usedPartsHash([{ id: String((body as any).action), hash: String((body as any).program) }]) } : {}), ...(who.token ? { Authorization: `Bearer ${who.token}` } : {}),
 			...(who.character ? { 'X-Thingtime-Character': who.character } : {}), 'Content-Type': 'application/json'
 		},
 		...(body === undefined ? {} : { body: JSON.stringify(body) })

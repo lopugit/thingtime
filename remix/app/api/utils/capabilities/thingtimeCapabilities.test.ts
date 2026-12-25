@@ -1042,7 +1042,7 @@ test('both manifests advertise user badges', () => {
 
 test('run grants and scopes are registered on both manifests and older clients still negotiate', () => {
   const documented = createApiCapabilitiesManifest().features, manifest = thingtimeCapabilityManifest('https://runs.test');
-  for (const [feature, version, older] of [['api.actions-run', '1.54.0', '1.38.1'], ['api.things-acl', '1.1.4', '1.0.0'], ['api.actions-run-scope', '1.1.0', '1.0.0'], ['api.actions-runs', '1.2.0', '1.1.0'], ['api.things-app-consent', '1.1.0', '1.0.0'], ['api.things-share-items', '1.0.0', '1.0.0']]) {
+  for (const [feature, version, older] of [['api.actions-run', '1.54.0', '1.38.1'], ['api.things-acl', '1.1.4', '1.0.0'], ['api.actions-run-scope', '2.0.0', '2.0.0'], ['api.things-review', '1.0.0', '1.0.0'], ['api.actions-runs', '1.2.0', '1.1.0'], ['api.things-app-consent', '1.1.0', '1.0.0'], ['api.things-share-items', '1.0.0', '1.0.0']]) {
     assert.equal(documented[feature], version, feature);
     assert.equal(manifest.features[feature]?.version, version, feature);
     assert.equal(capabilitySatisfies(version, older), true, feature);

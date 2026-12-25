@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { MongoClient } from 'mongodb';
 import { waitToRetry } from '../../../tests/waitToRetry';
+import { OWNER_EDIT_HEADER, usedPartsHash } from '../../../utils/ownerEdit';
 import { ACTION_REQUEST_HEADER } from '../../../schemas/browserActions';
 
 // Every writer of a page, Component or Action keeps the approval of its owner.
@@ -243,7 +244,7 @@ test('the approval of a page, Component or Action', { skip: !(base && mongoUrl) 
 			await patch(id, { ...crystal, ...change() }, name === 'steps' || name === 'app data' ? editor.auth : await mint(owner, ['things']), { replaceCrystal: true });
 			assert.deepEqual(await state(id), PENDING, name);
 			const review = await request(`/api/v1/actions/run-scope?action=${id}`, 'GET', undefined, owner.auth);
-			await done('/api/v1/actions/run-scope', 'POST', { action: id, program: review.data.program, expectedRevision: null, scope: { read: [], create: [], update: [] } }, { ...owner.auth, Origin: base! });
+			await done('/api/v1/actions/run-scope', 'POST', { action: id, program: review.data.program, expectedRevision: null, scope: { read: [], create: [], update: [] } }, { ...owner.auth, Origin: base!, [OWNER_EDIT_HEADER]: await usedPartsHash([{ id, hash: review.data.program }]) });
 			assert.deepEqual(await state(id), PENDING, name);
 		}
 	});
@@ -332,7 +333,7 @@ test('the approval of a page, Component or Action', { skip: !(base && mongoUrl) 
 		const { isLopuActionPath } = await import('../actions/internalActionRequest');
 		assert.equal(isLopuActionPath('/api/v1/actions/run-scope'), false, 'and an Action on the server does not reach the route');
 		for (const scopes of [['things'], ['things', 'actions.run']]) {
-			const { status } = await request('/api/v1/actions/run-scope', 'POST', { action: id, program: review.data.program, expectedRevision: null, scope: { read: [], create: [], update: [] } }, { ...(await mint(owner, scopes)), Origin: base! });
+			const { status } = await request('/api/v1/actions/run-scope', 'POST', { action: id, program: review.data.program, expectedRevision: null, scope: { read: [], create: [], update: [] } }, { ...(await mint(owner, scopes)), Origin: base!, [OWNER_EDIT_HEADER]: await usedPartsHash([{ id, hash: review.data.program }]) });
 			assert.ok(status === 401 || status === 403, `${scopes.join()}: ${status}`);
 		}
 	});

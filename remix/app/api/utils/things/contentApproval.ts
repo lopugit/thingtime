@@ -23,6 +23,8 @@ export type Approval = {
 	approved: boolean;
 	/** And nobody else has written the document since then. */
 	settled: boolean;
+	/** The limited access token that wrote this content, on the owner's own Action. */
+	writer?: string;
 };
 export type ContentSave = {
 	/** The save counts as the owner's own (`savesAsApprover`). */
@@ -31,9 +33,16 @@ export type ContentSave = {
 	matched?: boolean;
 	/** An earlier version that comes back, or a copy that a restore makes. */
 	restored?: 'version' | 'copy';
+	/** The limited access token that makes this change with its own request. */
+	limited?: string | null;
+	/** The hash of the content before this save, which the owner's screen showed in full. */
+	seen?: string;
+	by?: SavedBy;
 };
+/** Who made the latest save, for the owner's review. Ids only: `savedLast` finds the names. */
+export type SavedBy = { actorId: string; via: 'session' | 'credential' | 'action' | 'chat' | null; tokenId?: string; appId?: string };
 /** A run waits for its owner. `path` is where to look at the change. */
-export type ReviewNeeded = { ok: false; status: 409; error: string; reason: 'review_needed'; review: { path: string; documents: string[] } };
+export type ReviewNeeded = { ok: false; status: 409; error: string; reason: 'review_needed'; review: { path: string; documents: string[]; savedBy?: ({ id: string } & SavedLast)[] } };
 export const reviewNeeded = (path: string, documents: string[], what: string): ReviewNeeded =>
 	({ ok: false, status: 409, error: `${what} Open ${path} on Thingtime to review them.`, reason: 'review_needed', review: { path, documents } });
 /** Two causes make a save name what its writer saw. `everChangedByOthers` never
@@ -41,6 +50,8 @@ export const reviewNeeded = (path: string, documents: string[], what: string): R
  * is not all there. It becomes 'seen' when the owner approves what their screen
  * showed. A row without it names the first cause for both. */
 type State = { hash: string | null; changedByOthers: boolean; everChangedByOthers: boolean; incomplete?: boolean | 'seen' };
+/** What a review tells the owner about the latest save. A name of a connection is for its owner only. */
+export type SavedLast = { by: 'you' | 'person' | 'connection' | 'action' | 'chat' | 'unknown'; name?: string; runsActions?: boolean };
 
 const KINDS = ['webpage', 'component', 'action'] as const;
 /** A folder and a schema count when they hold a drawing of their own. */
@@ -54,16 +65,17 @@ export const approvalKind = (doc: { thingtime?: string[]; crystal?: any } | null
 export const isBuiltIn = (doc: Pick<Doc, 'ownerId'>): boolean => doc.ownerId === 'system';
 
 /** The content that an approval covers: all of it, but an Action's title and
- * description run nothing. An absent value counts as null, as MongoDB stores it. */
+ * description run nothing. The hash and the review both take it from here. */
+export const approvalContent = (doc: { thingtime?: string[]; crystal?: unknown }): unknown => {
+	if (approvalKind(doc) !== 'action') return doc.crystal ?? null;
+	const { name: _name, description: _description, ...program } = (doc.crystal ?? {}) as Record<string, unknown>;
+	return program;
+};
+
+/** An absent value counts as null, as MongoDB stores it. */
 export const approvalHash = (doc: { thingtime?: string[]; crystal?: unknown }): string => {
-	const kind = approvalKind(doc);
-	let crystal = doc.crystal ?? null;
-	if (kind === 'action') {
-		const { name: _name, description: _description, ...program } = (crystal ?? {}) as Record<string, unknown>;
-		crystal = program;
-	}
 	const hash = createHash('sha256');
-	for (const bytes of canonicalJsonBytes(JSON.parse(JSON.stringify([kind, crystal], (_key, value) => (value === undefined ? null : value))))) hash.update(bytes);
+	for (const bytes of canonicalJsonBytes(JSON.parse(JSON.stringify([approvalKind(doc), approvalContent(doc)], (_key, value) => (value === undefined ? null : value))))) hash.update(bytes);
 	return hash.digest('hex');
 };
 
@@ -195,8 +207,11 @@ export const readApprovals = async (things: any, docs: readonly Doc[], approverI
 const approvalOf = async (things: any, doc: Doc, approverId: string, row: any, transaction: Transaction = withMongoTransaction): Promise<Approval> => {
 	const own = doc.ownerId === approverId;
 	if (own && (!row || row.everChangedByOthers === null)) row = await firstRead(things, doc.shareId, approverId, transaction);
-	const approved = !!row?.hash && row.hash === approvalHash(doc);
-	return { approved, settled: approved && (own ? row.changedByOthers === false : row.documentUpdatedAt?.getTime() === new Date(doc.updatedAt as any).getTime()) };
+	const hash = approvalHash(doc), approved = !!row?.hash && row.hash === hash;
+	return {
+		approved, settled: approved && (own ? row.changedByOthers === false : row.documentUpdatedAt?.getTime() === new Date(doc.updatedAt as any).getTime()),
+		...(own && row?.limitedWriter?.hash === hash ? { writer: row.limitedWriter.credential } : {})
+	};
 };
 
 /** Runs in the transaction of every write of a page, Component or Action, with or
@@ -204,11 +219,19 @@ const approvalOf = async (things: any, doc: Doc, approverId: string, row: any, t
 export const keepApproval = async (things: any, before: Doc | null, after: Doc, save: ContentSave, session?: unknown): Promise<void> => {
 	if (!approvalKind(after) || isBuiltIn(after)) return;
 	const hash = approvalHash(after), hadHash = before && approvalHash(before);
+	if (hadHash === hash && !save.seen) return;
+	const row: (State & { limitedWriter?: { credential: string; hash: string } | null }) | null = await readRow(things, after.shareId, after.ownerId, session);
+	const decided = !!row && row.everChangedByOthers !== null, wasApproved = !!row?.hash && row.hash === hadHash;
+	// A limited token may run an Action that it wrote: one that it made, or that it
+	// changed after the owner approved it or after its own save. Never what it only read.
+	const { limitedWriter } = row ?? {}, writes = !!save.limited && approvalKind(after) === 'action' && !save.restored &&
+		(!before || wasApproved || (limitedWriter?.credential === save.limited && limitedWriter.hash === hadHash));
+	// Every change says who made it. A change of approved content is a new question for the owner.
+	const change = { savedBy: save.by ?? null, limitedWriter: writes ? { credential: save.limited, hash } : null, ...(!before || wasApproved ? { asked: false } : {}) };
+	const write = (fields: Record<string, unknown>, first: Record<string, unknown> = {}) => writeRow(things, after.shareId, after.ownerId, { ...change, ...fields }, first, session);
+	if (save.own && save.seen && save.seen === hadHash) { await write(approvedRow(hash, row, after)); return; }
 	if (hadHash === hash) return;
-	const write = (fields: Record<string, unknown>, first: Record<string, unknown> = {}) => writeRow(things, after.shareId, after.ownerId, fields, first, session);
-	const row: State | null = await readRow(things, after.shareId, after.ownerId, session);
-	const decided = !!row && row.everChangedByOthers !== null;
-	if (save.own && save.restored === 'version' && decided && row.hash === hash) return;
+	if (save.own && save.restored === 'version' && decided && row.hash === hash) { await write({}); return; }
 	// Nobody knows who wrote an earlier version of an incomplete history.
 	const unknown = decided && !!row.incomplete && !row.everChangedByOthers;
 	if (save.own && save.restored === 'version' && unknown) { await write({ changedByOthers: true }); return; }
@@ -217,8 +240,14 @@ export const keepApproval = async (things: any, before: Doc | null, after: Doc, 
 	if (!before && !save.restored) { await write({ hash, changedByOthers: row?.changedByOthers === true, everChangedByOthers: !!row && row.everChangedByOthers !== false }); return; }
 	// The history decides at the first read. This write makes a read that runs now start again.
 	if (!decided) { await write({}, { hash: null, changedByOthers: null, everChangedByOthers: null }); return; }
-	if (((!row.everChangedByOthers && row.incomplete !== true) || save.matched) && (!before || row.hash === hadHash)) await write({ hash });
+	await write(((!row.everChangedByOthers && row.incomplete !== true) || save.matched) && (!before || row.hash === hadHash) ? { hash } : {});
 };
+
+/** The row after its approver saw the whole content. */
+const approvedRow = (hash: string, row: Partial<State> | null, doc: Doc): Record<string, unknown> => ({
+	hash, changedByOthers: false, everChangedByOthers: row?.everChangedByOthers ?? true, ...(row?.incomplete ? { incomplete: 'seen' } : {}),
+	documentUpdatedAt: new Date(doc.updatedAt as any), asked: false
+});
 
 /** This person approves the content that their screen showed: `shown` is its
  * `approvalHash`, and never one that the server has just worked out itself. False
@@ -229,5 +258,18 @@ export const approveContent = async (things: any, reviewed: Pick<Doc, 'shareId' 
 	const doc: Doc | null = await things.findOne({ shareId: reviewed.shareId, ownerId: reviewed.ownerId }, inSession(session));
 	if (!doc || approvalHash(doc) !== shown) return false;
 	const row = doc.ownerId === approverId ? await readRow(things, doc.shareId, approverId, session) : null;
-	return writeRow(things, doc.shareId, approverId, { hash: shown, changedByOthers: false, everChangedByOthers: row?.everChangedByOthers ?? true, ...(row?.incomplete ? { incomplete: 'seen' } : {}), documentUpdatedAt: new Date(doc.updatedAt as any) }, {}, session);
+	return writeRow(things, doc.shareId, approverId, approvedRow(shown, row, doc), {}, session);
 };
+
+/** The first question about a change that waits: true once, until it is approved. */
+export const firstQuestion = async (things: any, documentId: string, approverId: string): Promise<boolean> => {
+	const row = rowOf(documentId, approverId);
+	if ((await things.updateOne({ ...row, 'crystal.asked': { $ne: true } }, { $set: { 'crystal.asked': true } })).matchedCount) return true;
+	// Somebody else's document has no row before this person approves it.
+	if (await things.findOne({ shareId: row.shareId }, { projection: { _id: 1 } })) return false;
+	try { return await writeRow(things, documentId, approverId, { asked: true }, { hash: null }, undefined); }
+	catch (error: any) { if (error?.code === 11000) return false; throw error; }
+};
+
+/** Who saved the owner's document last, as its row says. */
+export const readSavedBy = async (things: any, documentId: string, ownerId: string): Promise<SavedBy | null> => (await readRow(things, documentId, ownerId))?.savedBy ?? null;
