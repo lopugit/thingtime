@@ -13,6 +13,7 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-25: **Marked the teapot API personality as shipped in the delight TODO.** The Lopu 404 and the unlisted `/api/v1/teapot` (418 + haiku + `-docs` twin) have been in the code; the TODO bullet now matches. **Grok (AI)**
 - 2026-12-25: **Health checks for unknown addresses no longer start a function.**
   On Thingtime's own hosts the CDN now answers `400` for a `targetOrigin` that
   the server does not know. The status panel works as before. Linked deployments
