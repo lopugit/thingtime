@@ -504,7 +504,7 @@ export const PreviewModal = ({
                 // renderer resolves the template AND its ttAction wrapper
                 // handles clicks (grid previews stay pointerEvents:none)
                 <RenderThing
-                  context={{ size: 'full', untrusted }}
+                  context={{ size: 'full', untrusted, controls: !untrusted }}
                   fallback={<ThingView subjectId={thing.id} compact thing={thing.crystal} />}
                   thing={thing as unknown as Record<string, unknown>}
                 />
