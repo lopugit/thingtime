@@ -266,7 +266,7 @@ test('a run from drawn content', { skip: !(base && mongoUrl) && 'Set TT_SHARED_T
 		await runs(go.id, from(shared.id), 'done', program);
 		const answers = await Promise.all([hidden.id, gone].map(async (id) => {
 			const { status, data } = await run(go.id, from(id), program);
-			return [status, JSON.stringify(data).replaceAll(id, 'id')];
+			return [status, JSON.stringify(data).split(id).join('id')];
 		}));
 		assert.deepEqual(answers[0], answers[1]);
 		assert.equal(answers[0][0], 409);
