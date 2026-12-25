@@ -26,7 +26,8 @@ const field = {
 
 const PROPERTY_NAME = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 
-// Numbers keep the typed draft until it reads as a number.
+// Numbers keep the typed draft until it reads as a number. Focus selects the
+// value, so typing into a new argument replaces its 0 instead of reading "042".
 const NumberInput = ({ value, onChange, label }: { value: number; onChange: (next: number) => void; label: string }) => {
 	const [draft, setDraft] = React.useState<string | null>(null);
 	return (
@@ -36,6 +37,7 @@ const NumberInput = ({ value, onChange, label }: { value: number; onChange: (nex
 				const next = Number(event.target.value);
 				if (event.target.value.trim() && Number.isFinite(next)) onChange(next);
 			}}
+			onFocus={(event) => event.target.select()}
 			onBlur={() => setDraft(null)} />
 	);
 };
