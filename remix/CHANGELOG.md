@@ -13,6 +13,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-26: **Requests right after a release no longer fail with 508.** For a few
+  seconds a new server could still take the previous deployment for the owner of
+  the site, send the request on and have it refused. It now reads the owner again
+  first (`api.environment-gateway` 1.4.1). — Claude (AI)
+
 - 2026-12-26: **A page stays in place while its setup Action runs.** The small
   spinner took a line of its own, so the page sat 32 px lower until the Action
   finished and a press could land on the wrong control. It now lies over the top
