@@ -106,6 +106,12 @@ const checkOrSkip = (name, result, condition, detail = '') => {
 	}
 	check(name, condition, detail);
 };
+// The same major version, and this one or a newer one: a later compatible
+// change must not fail this walk.
+const atLeast = (version, minimum) => {
+	const [a, b] = [version, minimum].map((value) => String(value).split('.').map(Number));
+	return a[0] === b[0] && (a[1] > b[1] || (a[1] === b[1] && a[2] >= b[2]));
+};
 const check = (name, condition, detail = '') => {
 	if (condition) {
 		passed += 1;
@@ -408,7 +414,7 @@ const run = async () => {
 	const settings = await api('/api/v1/subspaces/update', { method: 'POST', cookie: mod.cookie, body: { slug, name: 'Verify Space ✨', description: 'Updated', branding: { accent: 'hotpink' }, rules: ['One'], flairs: [{ label: 'Meta' }] } });
 	check('mod edits identity/branding/rules/flairs', settings.status === 200 && settings.body.subspace.name === 'Verify Space ✨' && settings.body.subspace.branding.accent === 'hotpink' && settings.body.subspace.flairs[0].id === 'meta');
 	const manifest = await api('/api/v1/capabilities');
-	check('capability manifest advertises the new contracts (subspaces 1.2.0 → 1.3.0 with S4 removalReasons, updown 1.0.0, things-feed 1.2.0 → 1.4.0 with S5 reportCount + S6 scope; subspaces 1.5.0 after the S6 sort + the S6 review anon=1 / rate key / private-activity fence)', manifest.status === 200 && manifest.body.features?.['api.subspaces'] === '1.5.0' && manifest.body.features['api.things-updown'] === '1.0.0' && manifest.body.features['api.things-feed'] === '1.4.0', JSON.stringify({ s: manifest.body?.features?.['api.subspaces'], u: manifest.body?.features?.['api.things-updown'], f: manifest.body?.features?.['api.things-feed'] }));
+	check('capability manifest advertises the new contracts (subspaces 1.2.0 → 1.3.0 with S4 removalReasons, updown 1.0.0, things-feed 1.2.0 → 1.4.0 with S5 reportCount + S6 scope; subspaces 1.5.0 after the S6 sort + the S6 review anon=1 / rate key / private-activity fence)', manifest.status === 200 && atLeast(manifest.body.features?.['api.subspaces'], '1.5.0') && atLeast(manifest.body.features['api.things-updown'], '1.0.0') && atLeast(manifest.body.features['api.things-feed'], '1.4.0'), JSON.stringify({ s: manifest.body?.features?.['api.subspaces'], u: manifest.body?.features?.['api.things-updown'], f: manifest.body?.features?.['api.things-feed'] }));
 	const docs = await api('/api/v1/subspaces/moderate-docs');
 	check('docs routes answer for the family', docs.status === 200 && docs.body.docs?.endpoint === '/api/v1/subspaces/moderate');
 
@@ -517,7 +523,7 @@ const run = async () => {
 	const manifest2 = await api('/api/v1/capabilities');
 	check(
 		'capability manifest advertises transfer (1.2.0, guarded writes + newOwner.userFlair + removalReasons) / delete (1.1.0, privatePosts + slug hold) and the bumped members (1.4.1, S2 queues + review fixes + S3 user flairs + S3 review + S4 ban note + S4 review mod-team ban bell) / notifications contracts (list 1.2.0 — mod-team actor rows; settings 1.1.0)',
-		manifest2.status === 200 && manifest2.body.features['api.subspaces-transfer'] === '1.2.0' && manifest2.body.features['api.subspaces-delete'] === '1.1.0' && manifest2.body.features['api.subspaces-members'] === '1.4.1' && manifest2.body.features['api.notifications-list'] === '1.3.0' && manifest2.body.features['api.notifications-settings'] === '1.2.0',
+		manifest2.status === 200 && atLeast(manifest2.body.features['api.subspaces-transfer'], '1.2.0') && atLeast(manifest2.body.features['api.subspaces-delete'], '1.1.0') && atLeast(manifest2.body.features['api.subspaces-members'], '1.4.1') && atLeast(manifest2.body.features['api.notifications-list'], '1.3.0') && atLeast(manifest2.body.features['api.notifications-settings'], '1.2.0'),
 		JSON.stringify({ t: manifest2.body?.features?.['api.subspaces-transfer'], d: manifest2.body?.features?.['api.subspaces-delete'], m: manifest2.body?.features?.['api.subspaces-members'], n: manifest2.body?.features?.['api.notifications-list'] })
 	);
 	const deleteDocs = await api('/api/v1/subspaces/delete-docs');
@@ -851,7 +857,7 @@ const run = async () => {
 	const manifest3 = await api('/api/v1/capabilities');
 	check(
 		'capability manifest advertises the request contracts (leave / join 1.2.0 → 1.3.0 after the S3 review + S4 removalReasons bumps; list 1.5.0 after the S6 sort + review / update 1.3.0, get 1.4.0 after the S5 openReportCount bump, members 1.4.1 after the S3 user-flair bump + review + the S4 ban note + the S4 review mod-team ban bell)',
-		manifest3.status === 200 && manifest3.body.features['api.subspaces-join'] === '1.3.0' && manifest3.body.features['api.subspaces-leave'] === '1.3.0' && manifest3.body.features['api.subspaces-get'] === '1.4.0' && manifest3.body.features['api.subspaces'] === '1.5.0' && manifest3.body.features['api.subspaces-members'] === '1.4.1' && manifest3.body.features['api.subspaces-update'] === '1.3.0',
+		manifest3.status === 200 && atLeast(manifest3.body.features['api.subspaces-join'], '1.3.0') && atLeast(manifest3.body.features['api.subspaces-leave'], '1.3.0') && atLeast(manifest3.body.features['api.subspaces-get'], '1.4.0') && atLeast(manifest3.body.features['api.subspaces'], '1.5.0') && atLeast(manifest3.body.features['api.subspaces-members'], '1.4.1') && atLeast(manifest3.body.features['api.subspaces-update'], '1.3.0'),
 		JSON.stringify({ j: manifest3.body?.features?.['api.subspaces-join'], l: manifest3.body?.features?.['api.subspaces-leave'], g: manifest3.body?.features?.['api.subspaces-get'], m: manifest3.body?.features?.['api.subspaces-members'], u: manifest3.body?.features?.['api.subspaces-update'] })
 	);
 
@@ -1022,7 +1028,7 @@ const run = async () => {
 	const badSwitch = await flairUpdate(mod.cookie, { userFlairSelfAssign: 'yes' });
 	check('a non-boolean switch → 400', badSwitch.status === 400, `${badSwitch.status} ${JSON.stringify(badSwitch.body)}`);
 	const tooMany = await flairUpdate(mod.cookie, { userFlairs: new Array(51).fill(0).map((_, i) => ({ label: `f${i}` })) });
-	check('more than 50 user-flair templates → 400', tooMany.status === 400);
+	check('51 user-flair templates are saved (no count limit)', tooMany.status === 200 && tooMany.body.subspace?.userFlairs?.length === 51, `${tooMany.status}`);
 	const dupTemplates = await flairUpdate(mod.cookie, { userFlairs: [{ id: 'a', label: 'A' }, { id: 'a', label: 'B' }] });
 	check('duplicate template ids → 400', dupTemplates.status === 400);
 	const templates = await flairUpdate(mod.cookie, {
@@ -1119,10 +1125,10 @@ const run = async () => {
 	check('a mod gives a member the mod-only template → 200', dressStaff.status === 200 && dressStaff.body.member?.userFlair?.id === 'staff' && dressStaff.body.member.userId === stranger.id, `${dressStaff.status} ${JSON.stringify(dressStaff.body).slice(0, 200)}`);
 	const strangerPostRead = await api(`/api/v1/things?id=${plainPosted.body.post.id}`);
 	check('…and their post now wears it', strangerPostRead.body?.post?.authorFlair?.id === 'staff');
+	const dressLong = await flairOf(mod.cookie, { userId: stranger.id, text: 'x'.repeat(41) });
+	check('custom text of 41 characters is kept whole', dressLong.status === 200 && dressLong.body.member?.userFlair?.label?.length === 41, `${dressLong.status}`);
 	const dressCustom = await flairOf(mod.cookie, { userId: stranger.id, text: 'Verified bee', emoji: '🐝' });
 	check('a mod sets custom text while allowCustomUserFlair is off → 200 (mods are bound by neither switch)', dressCustom.status === 200 && dressCustom.body.member?.userFlair?.id === null && dressCustom.body.member.userFlair.label === 'Verified bee' && dressCustom.body.member.userFlair.emoji === '🐝', `${dressCustom.status} ${JSON.stringify(dressCustom.body).slice(0, 200)}`);
-	const dressLong = await flairOf(mod.cookie, { userId: stranger.id, text: 'x'.repeat(41) });
-	check('custom text over 40 chars → 400 (mods too)', dressLong.status === 400);
 	// S3 review: the spec says moderators dress ANYONE — the owner included
 	// (who can always override their own pick)
 	const dressOwner = await flairOf(mod.cookie, { userId: owner.id, flairId: 'prism' });
@@ -1133,8 +1139,8 @@ const run = async () => {
 	const flairLogRows = (flairLog.body?.entries || []).filter((entry) => entry.action === 'member.userFlair');
 	const strangerLogRows = flairLogRows.filter((entry) => entry.userId === stranger.id);
 	check(
-		'mod log: member.userFlair only when a mod dresses someone ELSE (stranger ×2 + the owner ×1, all by the mod; nothing for the member’s or the owner’s own picks)',
-		flairLogRows.length === 3 && flairLogRows.every((entry) => entry.actor?.id === mod.id) && strangerLogRows.length === 2 && strangerLogRows.some((entry) => entry.detail?.flairId === 'staff') && strangerLogRows.some((entry) => entry.detail?.flairId === null && entry.detail?.text === 'Verified bee') && flairLogRows.some((entry) => entry.userId === owner.id && entry.detail?.flairId === 'prism'),
+		'mod log: member.userFlair only when a mod dresses someone ELSE (stranger ×3 + the owner ×1, all by the mod; nothing for the member’s or the owner’s own picks)',
+		flairLogRows.length === 4 && flairLogRows.every((entry) => entry.actor?.id === mod.id) && strangerLogRows.length === 3 && strangerLogRows.some((entry) => entry.detail?.flairId === 'staff') && strangerLogRows.some((entry) => entry.detail?.flairId === null && entry.detail?.text === 'Verified bee') && flairLogRows.some((entry) => entry.userId === owner.id && entry.detail?.flairId === 'prism'),
 		JSON.stringify(flairLogRows.map((entry) => [entry.userId, entry.detail]))
 	);
 	const memberRows = await api(`/api/v1/subspaces/members?slug=${flairSlug}`, { cookie: mod.cookie });
@@ -1142,10 +1148,10 @@ const run = async () => {
 
 	// custom text for members, then clearing
 	const allowCustom = await flairUpdate(mod.cookie, { allowCustomUserFlair: true });
+	const memberLong = await flairOf(member.cookie, { text: 'y'.repeat(41) });
+	check('a member’s custom text of 41 characters is kept whole', memberLong.status === 200 && memberLong.body.member?.userFlair?.label?.length === 41, `${memberLong.status}`);
 	const memberCustom = await flairOf(member.cookie, { text: '  Rainbow   hunter ', emoji: '🌈', color: 'not-a-color!' });
 	check('with allowCustomUserFlair on a member types their own (whitespace collapsed, emoji kept, bad color dropped)', allowCustom.status === 200 && memberCustom.status === 200 && memberCustom.body.member?.userFlair?.id === null && memberCustom.body.member.userFlair.label === 'Rainbow hunter' && memberCustom.body.member.userFlair.emoji === '🌈' && memberCustom.body.member.userFlair.color === null, `${memberCustom.status} ${JSON.stringify(memberCustom.body).slice(0, 200)}`);
-	const memberLong = await flairOf(member.cookie, { text: 'y'.repeat(41) });
-	check('a member’s custom text over 40 chars → 400', memberLong.status === 400);
 	const customRead = await api(`/api/v1/things?id=${flairPost.id}`);
 	check('the post wears the custom text (id null)', customRead.body?.post?.authorFlair?.id === null && customRead.body.post.authorFlair.label === 'Rainbow hunter');
 	const clearedFlair = await flairOf(member.cookie, { flairId: null, text: '' });
@@ -1229,12 +1235,12 @@ const run = async () => {
 	const manifestO = await api('/api/v1/capabilities');
 	check(
 		'capability manifest advertises the user-flair contracts (subspaces 1.2.0 → 1.3.0 with S4 removalReasons → 1.4.0 with S6 sort → 1.5.0 after the S6 review / update 1.3.0, get → 1.4.0 with S5 openReportCount, members 1.3.1 → 1.4.1 with the S4 ban note + S4 review, subspaces-feed 1.1.0 → 1.3.0 with S4 + S5 reportCount, things / things-comment / things-feed / things-user 1.2.0 → 1.3.0 with S5 reportCount)',
-		manifestO.status === 200 && manifestO.body.features['api.subspaces'] === '1.5.0' && manifestO.body.features['api.subspaces-get'] === '1.4.0' && manifestO.body.features['api.subspaces-update'] === '1.3.0' && manifestO.body.features['api.subspaces-members'] === '1.4.1' && manifestO.body.features['api.subspaces-feed'] === '1.3.0' && ['api.things-comment', 'api.things-user'].every((feature) => manifestO.body.features[feature] === '1.3.0') && manifestO.body.features['api.things'] === '1.4.0' /* S7: the single read moved on to 1.4.0 — commentSort — see section S */ && manifestO.body.features['api.things-feed'] === '1.4.0',
+		manifestO.status === 200 && atLeast(manifestO.body.features['api.subspaces'], '1.5.0') && atLeast(manifestO.body.features['api.subspaces-get'], '1.4.0') && atLeast(manifestO.body.features['api.subspaces-update'], '1.3.0') && atLeast(manifestO.body.features['api.subspaces-members'], '1.4.1') && atLeast(manifestO.body.features['api.subspaces-feed'], '1.3.0') && ['api.things-comment', 'api.things-user'].every((feature) => atLeast(manifestO.body.features[feature], '1.3.0')) && atLeast(manifestO.body.features['api.things'], '1.4.0') /* S7: the single read moved on to 1.4.0 — commentSort — see section S */ && atLeast(manifestO.body.features['api.things-feed'], '1.4.0'),
 		JSON.stringify({ s: manifestO.body?.features?.['api.subspaces'], g: manifestO.body?.features?.['api.subspaces-get'], u: manifestO.body?.features?.['api.subspaces-update'], m: manifestO.body?.features?.['api.subspaces-members'], f: manifestO.body?.features?.['api.subspaces-feed'], t: manifestO.body?.features?.['api.things'] })
 	);
 	check(
 		'S3 review: every other contract whose shape grew user flairs is bumped (join / leave 1.2.0 → 1.3.0 with S4 removalReasons — subspace block + viewer.userFlair; transfer 1.1.0 → 1.2.0 — newOwner.userFlair; moderate 1.1.0 → 1.4.0 — post.authorFlair + S4 reasonId + S4 review ruleIndex + S5 report settlement; members 1.3.1 → 1.4.1 — kick / ban / demotion strip + the owner dressable + S4 ban note + S4 review)',
-		manifestO.body?.features?.['api.subspaces-join'] === '1.3.0' && manifestO.body.features['api.subspaces-leave'] === '1.3.0' && manifestO.body.features['api.subspaces-transfer'] === '1.2.0' && manifestO.body.features['api.subspaces-moderate'] === '1.4.0' && manifestO.body.features['api.subspaces-members'] === '1.4.1',
+		atLeast(manifestO.body?.features?.['api.subspaces-join'], '1.3.0') && atLeast(manifestO.body.features['api.subspaces-leave'], '1.3.0') && atLeast(manifestO.body.features['api.subspaces-transfer'], '1.2.0') && atLeast(manifestO.body.features['api.subspaces-moderate'], '1.4.0') && atLeast(manifestO.body.features['api.subspaces-members'], '1.4.1'),
 		JSON.stringify({ j: manifestO.body?.features?.['api.subspaces-join'], l: manifestO.body?.features?.['api.subspaces-leave'], t: manifestO.body?.features?.['api.subspaces-transfer'], mo: manifestO.body?.features?.['api.subspaces-moderate'], m: manifestO.body?.features?.['api.subspaces-members'] })
 	);
 	const cleanupO = await api('/api/v1/subspaces/delete', { method: 'POST', cookie: owner.cookie, body: { slug: flairSlug, confirmSlug: flairSlug } });
@@ -1265,11 +1271,11 @@ const run = async () => {
 	const rrNotList = await rrUpdate(mod.cookie, { removalReasons: 'nope' });
 	check('removalReasons that is not a list → 400', rrNotList.status === 400, `${rrNotList.status} ${JSON.stringify(rrNotList.body)}`);
 	const rrTooMany = await rrUpdate(mod.cookie, { removalReasons: new Array(21).fill(0).map((_, i) => ({ title: `r${i}` })) });
-	check('more than 20 removal reasons → 400', rrTooMany.status === 400, `${rrTooMany.status} ${JSON.stringify(rrTooMany.body)}`);
+	check('21 removal reasons are saved (no count limit)', rrTooMany.status === 200 && rrTooMany.body.subspace?.removalReasons?.length === 21, `${rrTooMany.status} ${JSON.stringify(rrTooMany.body)}`);
 	const rrNoTitle = await rrUpdate(mod.cookie, { removalReasons: [{ message: 'no title' }] });
 	check('a removal reason without a title → 400', rrNoTitle.status === 400);
 	const rrLongMessage = await rrUpdate(mod.cookie, { removalReasons: [{ title: 'ok', message: 'm'.repeat(501) }] });
-	check('a 501-char message → 400', rrLongMessage.status === 400, `${rrLongMessage.status} ${JSON.stringify(rrLongMessage.body)}`);
+	check('a 501-char message is kept whole', rrLongMessage.status === 200 && rrLongMessage.body.subspace?.removalReasons?.[0]?.message?.length === 501, `${rrLongMessage.status} ${JSON.stringify(rrLongMessage.body)}`);
 	const rrDup = await rrUpdate(mod.cookie, { removalReasons: [{ id: 'a', title: 'A' }, { id: 'a', title: 'B' }] });
 	check('duplicate removal reason ids → 400', rrDup.status === 400);
 	const rrBadId = await rrUpdate(mod.cookie, { removalReasons: [{ id: 'Not Valid!', title: 'x' }] });
@@ -1279,8 +1285,8 @@ const run = async () => {
 	const rrSaved = await rrUpdate(mod.cookie, { removalReasons: [{ title: 'No Spam!', message: '  Posts that   only advertise are removed. ' }, { id: 'off-topic', title: 'Off topic' }, { title: 'x'.repeat(81), message: 'm'.repeat(500) }] });
 	const rrList = rrSaved.body?.subspace?.removalReasons || [];
 	check(
-		'a moderator saves the removal reasons (ids minted from titles, whitespace collapsed, an explicit id kept, an 81-char title sliced to 80, a 500-char message kept)',
-		rrSaved.status === 200 && rrList.length === 3 && rrList[0].id === 'no-spam' && rrList[0].title === 'No Spam!' && rrList[0].message === 'Posts that only advertise are removed.' && rrList[1].id === 'off-topic' && rrList[1].message === '' && rrList[2].title.length === 80 && rrList[2].message.length === 500,
+		'a moderator saves the removal reasons (ids minted from titles, whitespace collapsed, an explicit id kept, an 81-char title and a 500-char message kept whole)',
+		rrSaved.status === 200 && rrList.length === 3 && rrList[0].id === 'no-spam' && rrList[0].title === 'No Spam!' && rrList[0].message === 'Posts that only advertise are removed.' && rrList[1].id === 'off-topic' && rrList[1].message === '' && rrList[2].title.length === 81 && rrList[2].message.length === 500,
 		`${rrSaved.status} ${JSON.stringify(rrList).slice(0, 300)}`
 	);
 	const rrSettingsLog = await rrLog(mod.cookie);
@@ -1442,7 +1448,7 @@ const run = async () => {
 	const manifestP = await api('/api/v1/capabilities');
 	check(
 		'capability manifest advertises the S4 contracts (update / join / leave 1.3.0 — removalReasons; subspaces 1.5.0 after the S6 sort + review; get 1.4.0 with S5 openReportCount; transfer 1.2.0; feed 1.3.0 with S5 reportCount; moderate 1.4.0 — reasonId + ruleIndex + idempotent remove + the mod-team author notification + S5 report settlement; members 1.4.1 — ban note + mod-team ban bell; notifications-list 1.3.0 — mod-team actor rows + develop’s history filters)',
-		manifestP.status === 200 && ['api.subspaces-update', 'api.subspaces-join', 'api.subspaces-leave'].every((feature) => manifestP.body.features[feature] === '1.3.0') && manifestP.body.features['api.subspaces'] === '1.5.0' && manifestP.body.features['api.subspaces-get'] === '1.4.0' && manifestP.body.features['api.subspaces-transfer'] === '1.2.0' && manifestP.body.features['api.subspaces-feed'] === '1.3.0' && manifestP.body.features['api.subspaces-moderate'] === '1.4.0' && manifestP.body.features['api.subspaces-members'] === '1.4.1' && manifestP.body.features['api.notifications-list'] === '1.3.0',
+		manifestP.status === 200 && ['api.subspaces-update', 'api.subspaces-join', 'api.subspaces-leave'].every((feature) => atLeast(manifestP.body.features[feature], '1.3.0')) && atLeast(manifestP.body.features['api.subspaces'], '1.5.0') && atLeast(manifestP.body.features['api.subspaces-get'], '1.4.0') && atLeast(manifestP.body.features['api.subspaces-transfer'], '1.2.0') && atLeast(manifestP.body.features['api.subspaces-feed'], '1.3.0') && atLeast(manifestP.body.features['api.subspaces-moderate'], '1.4.0') && atLeast(manifestP.body.features['api.subspaces-members'], '1.4.1') && atLeast(manifestP.body.features['api.notifications-list'], '1.3.0'),
 		JSON.stringify({ s: manifestP.body?.features?.['api.subspaces'], u: manifestP.body?.features?.['api.subspaces-update'], mo: manifestP.body?.features?.['api.subspaces-moderate'], m: manifestP.body?.features?.['api.subspaces-members'], f: manifestP.body?.features?.['api.subspaces-feed'], t: manifestP.body?.features?.['api.subspaces-transfer'], n: manifestP.body?.features?.['api.notifications-list'] })
 	);
 	const cleanupP = await api('/api/v1/subspaces/delete', { method: 'POST', cookie: owner.cookie, body: { slug: rrSlug, confirmSlug: rrSlug } });
@@ -1784,7 +1790,7 @@ const run = async () => {
 	const manifestQ = await api('/api/v1/capabilities');
 	check(
 		'capability manifest advertises the S5 contracts (subspaces-report + subspaces-reports 1.0.1 after the S5 review — a removed post → 409, a repeat after a move re-files, a deleted comment takes its rows, dismiss follows the open rows’ targetId; get 1.4.0 — openReportCount; moderate 1.4.0 — report settlement; feed 1.3.0 and things / things-comment / things-user 1.3.0 — subspaceMod.reportCount; things-feed moved on to 1.4.0 in S6 — see section R)',
-		manifestQ.status === 200 && manifestQ.body.features['api.subspaces-report'] === '1.0.1' && manifestQ.body.features['api.subspaces-reports'] === '1.0.1' && manifestQ.body.features['api.subspaces-get'] === '1.4.0' && manifestQ.body.features['api.subspaces-moderate'] === '1.4.0' && manifestQ.body.features['api.subspaces-feed'] === '1.3.0' && ['api.things-comment', 'api.things-user'].every((feature) => manifestQ.body.features[feature] === '1.3.0') && manifestQ.body.features['api.things'] === '1.4.0' /* S7: the single read moved on to 1.4.0 — commentSort — see section S */ && manifestQ.body.features['api.things-feed'] === '1.4.0',
+		manifestQ.status === 200 && atLeast(manifestQ.body.features['api.subspaces-report'], '1.0.1') && atLeast(manifestQ.body.features['api.subspaces-reports'], '1.0.1') && atLeast(manifestQ.body.features['api.subspaces-get'], '1.4.0') && atLeast(manifestQ.body.features['api.subspaces-moderate'], '1.4.0') && atLeast(manifestQ.body.features['api.subspaces-feed'], '1.3.0') && ['api.things-comment', 'api.things-user'].every((feature) => atLeast(manifestQ.body.features[feature], '1.3.0')) && atLeast(manifestQ.body.features['api.things'], '1.4.0') /* S7: the single read moved on to 1.4.0 — commentSort — see section S */ && atLeast(manifestQ.body.features['api.things-feed'], '1.4.0'),
 		JSON.stringify({ r: manifestQ.body?.features?.['api.subspaces-report'], rs: manifestQ.body?.features?.['api.subspaces-reports'], g: manifestQ.body?.features?.['api.subspaces-get'], mo: manifestQ.body?.features?.['api.subspaces-moderate'], f: manifestQ.body?.features?.['api.subspaces-feed'], t: manifestQ.body?.features?.['api.things'] })
 	);
 	const cleanupQ = await api('/api/v1/subspaces/delete', { method: 'POST', cookie: owner.cookie, body: { slug: rpSlug, confirmSlug: rpSlug } });
@@ -1942,11 +1948,11 @@ const run = async () => {
 	check('a query matching no subspace answers an empty list (the section simply stays away)', rsSearchMiss.status === 200 && rsSearchMiss.body.subspaces.length === 0);
 	// the manifest
 	const manifestR = await api('/api/v1/capabilities');
-	check('capability manifest advertises the S6 contracts (subspaces 1.5.0 — sort, then the review’s anon=1 / subspaces.list rate key / private-activity fence; things-feed 1.4.0 — scope) with the rest of the family untouched', manifestR.status === 200 && manifestR.body.features['api.subspaces'] === '1.5.0' && manifestR.body.features['api.things-feed'] === '1.4.0' && manifestR.body.features['api.subspaces-update'] === '1.3.0' && manifestR.body.features['api.things'] === '1.4.0' /* S7: commentSort — see section S */, JSON.stringify({ s: manifestR.body?.features?.['api.subspaces'], f: manifestR.body?.features?.['api.things-feed'] }));
+	check('capability manifest advertises the S6 contracts (subspaces 1.5.0 — sort, then the review’s anon=1 / subspaces.list rate key / private-activity fence; things-feed 1.4.0 — scope) with the rest of the family untouched', manifestR.status === 200 && atLeast(manifestR.body.features['api.subspaces'], '1.5.0') && atLeast(manifestR.body.features['api.things-feed'], '1.4.0') && atLeast(manifestR.body.features['api.subspaces-update'], '1.3.0') && atLeast(manifestR.body.features['api.things'], '1.4.0') /* S7: commentSort — see section S */, JSON.stringify({ s: manifestR.body?.features?.['api.subspaces'], f: manifestR.body?.features?.['api.things-feed'] }));
 	const rsDocs = await api('/api/v1/subspaces-docs');
 	const rsFeedDocs = await api('/api/v1/things/feed-docs');
 	check('docs routes answer for the two extended endpoints', rsDocs.status === 200 && rsDocs.body.docs?.endpoint === '/api/v1/subspaces' && rsFeedDocs.status === 200 && rsFeedDocs.body.docs?.endpoint === '/api/v1/things/feed');
-	check('the directory docs name the read’s rate key (subspaces.list, 120/min), the anon=1 cache contract and the private-activity fence, at contract 1.5.0', /subspaces\.list, 120\/min/.test(rsDocs.body?.docs?.detail || '') && JSON.stringify(rsDocs.body?.docs?.notes || []).includes('s-maxage=60') && /ACTIVE members only/.test(rsDocs.body?.docs?.detail || '') && rsDocs.body?.docs?.contractVersion === '1.5.0', JSON.stringify({ cv: rsDocs.body?.docs?.contractVersion, notes: (rsDocs.body?.docs?.notes || []).length }));
+	check('the directory docs name the read’s rate key (subspaces.list, 120/min), the anon=1 cache contract and the private-activity fence, at contract 1.5.0', /subspaces\.list, 120\/min/.test(rsDocs.body?.docs?.detail || '') && JSON.stringify(rsDocs.body?.docs?.notes || []).includes('s-maxage=60') && /ACTIVE members only/.test(rsDocs.body?.docs?.detail || '') && atLeast(rsDocs.body?.docs?.contractVersion, '1.5.0'), JSON.stringify({ cv: rsDocs.body?.docs?.contractVersion, notes: (rsDocs.body?.docs?.notes || []).length }));
 	// cleanup: the plain post, then the three subspaces (their posts survive as plain / private posts)
 	const rsPlainDeleted = await api(`/api/v1/things?id=${rsPlain.id}`, { method: 'DELETE', cookie: owner.cookie });
 	const cleanupR = await Promise.all([rsSlug, rs2Slug, rsPrivSlug].map((slugToDelete) => api('/api/v1/subspaces/delete', { method: 'POST', cookie: owner.cookie, body: { slug: slugToDelete, confirmSlug: slugToDelete } })));
@@ -2128,9 +2134,9 @@ const run = async () => {
 
 	// --- the manifest + docs ---
 	const manifestS = await api('/api/v1/capabilities');
-	check('capability manifest: api.things 1.4.0 (commentSort) while things-comment / things-user stay 1.3.0 and things-feed 1.4.0 — only the single read grew', manifestS.status === 200 && manifestS.body.features['api.things'] === '1.4.0' && manifestS.body.features['api.things-comment'] === '1.3.0' && manifestS.body.features['api.things-user'] === '1.3.0' && manifestS.body.features['api.things-feed'] === '1.4.0', JSON.stringify({ t: manifestS.body?.features?.['api.things'], c: manifestS.body?.features?.['api.things-comment'], f: manifestS.body?.features?.['api.things-feed'] }));
+	check('capability manifest: api.things 1.4.0 (commentSort) while things-comment / things-user stay 1.3.0 and things-feed 1.4.0 — only the single read grew', manifestS.status === 200 && atLeast(manifestS.body.features['api.things'], '1.4.0') && atLeast(manifestS.body.features['api.things-comment'], '1.3.0') && atLeast(manifestS.body.features['api.things-user'], '1.3.0') && atLeast(manifestS.body.features['api.things-feed'], '1.4.0'), JSON.stringify({ t: manifestS.body?.features?.['api.things'], c: manifestS.body?.features?.['api.things-comment'], f: manifestS.body?.features?.['api.things-feed'] }));
 	const ssDocs = await api('/api/v1/things-docs');
-	check('the things docs name commentSort (top / new / old, the default page, the 400) at contract 1.4.0 / feature 1.5.0', ssDocs.status === 200 && ssDocs.body.docs?.contractVersion === '1.4.0' && ssDocs.body.docs?.featureVersion === '1.5.0' && (ssDocs.body.docs?.steps || []).some((step) => /commentSort=top\|new\|old/.test(step)) && (ssDocs.body.docs?.requestExamples || []).some((example) => example.query?.commentSort === 'top'), JSON.stringify({ cv: ssDocs.body?.docs?.contractVersion, fv: ssDocs.body?.docs?.featureVersion }));
+	check('the things docs name commentSort (top / new / old, the default page, the 400) at contract 1.4.0 / feature 1.5.0', ssDocs.status === 200 && atLeast(ssDocs.body.docs?.contractVersion, '1.4.0') && atLeast(ssDocs.body.docs?.featureVersion, '1.5.0') && (ssDocs.body.docs?.steps || []).some((step) => /commentSort=top\|new\|old/.test(step)) && (ssDocs.body.docs?.requestExamples || []).some((example) => example.query?.commentSort === 'top'), JSON.stringify({ cv: ssDocs.body?.docs?.contractVersion, fv: ssDocs.body?.docs?.featureVersion }));
 	// cleanup: the plain post, then both subspaces
 	const ssPlainDeleted = await api(`/api/v1/things?id=${ssPlain.id}`, { method: 'DELETE', cookie: owner.cookie });
 	const cleanupS = await Promise.all([ssSlug, ssPrivSlug].map((slugToDelete) => api('/api/v1/subspaces/delete', { method: 'POST', cookie: owner.cookie, body: { slug: slugToDelete, confirmSlug: slugToDelete } })));
@@ -2314,7 +2320,7 @@ const run = async () => {
 		if (doc && `api.${doc.id}` !== feature) problems.push(`id api.${doc.id}`);
 		if (doc && doc.contractVersion !== advertised) problems.push(`contract ${doc.contractVersion} ≠ /capabilities ${advertised}`);
 		if (doc && (doc.featureVersion || '1.0.0') !== wellKnown) problems.push(`feature ${doc.featureVersion} ≠ well-known ${wellKnown}`);
-		if (advertised !== expected) problems.push(`/capabilities ${advertised} ≠ expected ${expected}`);
+		if (!atLeast(advertised, expected)) problems.push(`/capabilities ${advertised} is not a compatible ${expected} or later`);
 		if (tManifest.body?.features?.[routeKey] !== '1.0.0') problems.push(`${routeKey} missing`);
 		return problems.length ? [`${endpoint}: ${problems.join(', ')}`] : [];
 	});

@@ -17,6 +17,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   seconds a new server could still take the previous deployment for the owner of
   the site, send the request on and have it refused. It now reads the owner again
   first (`api.environment-gateway` 1.4.1). — Claude (AI)
+- 2026-12-26: **Six check scripts pass again**: subspaces, subspace rename,
+  Actions, Messages, Components and the demo apps. They expected exact older
+  version numbers, limits that Thingtime no longer sets, the old emoji upload and
+  a library that was already seeded. No product change. — Claude (AI)
 
 - 2026-12-26: **A page stays in place while its setup Action runs.** The small
   spinner took a line of its own, so the page sat 32 px lower until the Action

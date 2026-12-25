@@ -13,7 +13,7 @@
 //
 // baseUrl defaults to TT_VERIFY_BASE or this worktree's nitro port.
 
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
 const BASE = process.argv[2] || process.env.TT_VERIFY_BASE || 'http://127.0.0.1:19332';
 
@@ -67,9 +67,44 @@ const register = async (name) => {
 };
 
 // 1×1 transparent gif + png (tiny, valid base64)
-const GIF_URI = 'data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==';
-const PNG_URI =
-  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+const GIF = 'R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==';
+const PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+// Custom emojis are ordinary uploads with their own purpose. Needs file storage
+// on the server (THINGTIME_LOCAL_ATTACHMENT_STORAGE_DIR and _ORIGIN locally) and
+// an admin (TT_VERIFY_ADMIN_USER / TT_VERIFY_ADMIN_PASS), who lets the two new
+// accounts upload.
+const allowUploads = async (users) => {
+  const { TT_VERIFY_ADMIN_USER: username, TT_VERIFY_ADMIN_PASS: password } = process.env;
+  if (!username || !password) throw new Error('Set TT_VERIFY_ADMIN_USER and TT_VERIFY_ADMIN_PASS: custom emojis need upload approval');
+  const login = await fetch(`${BASE}/api/v1/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password })
+  });
+  const cookie = /tt_auth=[^;]+/.exec(login.headers.get('set-cookie') || '')?.[0];
+  for (const user of users) {
+    const allowed = await api('/api/v1/admin/users/public-uploads', { cookie, method: 'POST', body: { userId: user.id, enabled: true } });
+    if (allowed.status !== 200) throw new Error(`upload approval: ${allowed.status} ${JSON.stringify(allowed.body)}`);
+  }
+};
+const uploadEmojiImage = async (cookie, base64, contentType) => {
+  const bytes = Buffer.from(base64, 'base64');
+  const post = async (path, body) => {
+    const result = await api(path, { cookie, method: 'POST', body, headers: { Origin: new URL(BASE).origin } });
+    if (result.status !== 200) throw new Error(`${path}: ${result.status} ${JSON.stringify(result.body)}`);
+    return result.body;
+  };
+  const { upload } = await post('/api/v1/attachments/uploads', {
+    requestId: randomUUID(), filename: `emoji.${contentType.split('/')[1]}`, contentType, sizeBytes: bytes.length, purpose: 'custom-emoji'
+  });
+  const checksumSha256 = createHash('sha256').update(bytes).digest('base64');
+  const { parts } = await post('/api/v1/attachments/uploads/parts', { uploadId: upload.id, parts: [{ partNumber: 1, checksumSha256 }] });
+  const put = await fetch(new URL(parts[0].url, BASE), { method: 'PUT', body: bytes, headers: parts[0].headers || {} });
+  if (!put.ok) throw new Error(`emoji upload: ${put.status}`);
+  return (await post('/api/v1/attachments/uploads/complete', { uploadId: upload.id })).attachment.id;
+};
 
 const run = async () => {
   console.log(`Messenger verification against ${BASE}\n`);
@@ -183,16 +218,17 @@ const run = async () => {
   check('same token toggles off', reactOff.status === 200 && !reactOff.body?.reactionCounts?.['🎉']);
   const badToken = await api('/api/v1/chats/react', { cookie: cleo.cookie, method: 'POST', body: { messageId: target.id, emoji: 'lol' } });
   check('non-emoji token refused', badToken.status === 400);
-  const emojiUpload = await api('/api/v1/emojis', { cookie: anna.cookie, method: 'POST', body: { name: 'party-blob', image: GIF_URI, communityId } });
+  await allowUploads([anna, ben]);
+  const emojiUpload = await api('/api/v1/emojis', { cookie: anna.cookie, method: 'POST', body: { name: 'party-blob', attachmentId: await uploadEmojiImage(anna.cookie, GIF, 'image/gif'), communityId } });
   check('community emoji uploaded (gif, animated)', emojiUpload.status === 200 && emojiUpload.body?.emoji?.animated === true);
   const emojiId = emojiUpload.body?.emoji?.id;
-  const dupe = await api('/api/v1/emojis', { cookie: ben.cookie, method: 'POST', body: { name: 'party-blob', image: PNG_URI, communityId } });
+  const dupe = await api('/api/v1/emojis', { cookie: ben.cookie, method: 'POST', body: { name: 'party-blob', attachmentId: await uploadEmojiImage(ben.cookie, PNG, 'image/png'), communityId } });
   check('duplicate name in scope is 409', dupe.status === 409);
   const badUri = await api('/api/v1/emojis', { cookie: anna.cookie, method: 'POST', body: { name: 'evil', image: 'data:text/html;base64,PGI+aGk8L2I+', communityId } });
-  check('non-image data URI refused', badUri.status === 400);
+  check('a data URI instead of an upload is refused', badUri.status === 400);
   const customReact = await api('/api/v1/chats/react', { cookie: cleo.cookie, method: 'POST', body: { messageId: target.id, emoji: `custom:${emojiId}` } });
   check('custom emoji reaction lands + resolves image', customReact.status === 200 && customReact.body?.reactionCounts?.[`custom:${emojiId}`] === 1 && customReact.body?.customEmojis?.[emojiId]?.name === 'party-blob');
-  const personalEmoji = await api('/api/v1/emojis', { cookie: ben.cookie, method: 'POST', body: { name: 'bens-own', image: PNG_URI } });
+  const personalEmoji = await api('/api/v1/emojis', { cookie: ben.cookie, method: 'POST', body: { name: 'bens-own', attachmentId: await uploadEmojiImage(ben.cookie, PNG, 'image/png') } });
   check('personal emoji uploaded', personalEmoji.status === 200 && personalEmoji.body?.emoji?.scope === 'personal');
   const foreignEmoji = await api('/api/v1/chats/react', { cookie: cleo.cookie, method: 'POST', body: { messageId: target.id, emoji: `custom:${personalEmoji.body.emoji.id}` } });
   check("someone else's personal emoji is refused here", foreignEmoji.status === 403);
@@ -350,8 +386,14 @@ const run = async () => {
   const pageWithCustom = await api(`/api/v1/chats/messages?chatId=${generalId}&limit=50`, { cookie: anna.cookie });
   const shippedEmoji = pageWithCustom.body?.customEmojis?.[emojiId];
   check('message payloads ship custom emojis without image bytes', !!shippedEmoji && shippedEmoji.image === '' && shippedEmoji.name === 'party-blob');
-  const byIds = await api(`/api/v1/emojis?ids=${emojiId}`, { cookie: anna.cookie });
-  check('emoji images resolve by id', byIds.status === 200 && byIds.body?.emojis?.[0]?.image?.startsWith('data:image/gif'));
+  const byIds = await api(`/api/v1/emojis?ids=${emojiId}`, { cookie: ben.cookie });
+  const imageUrl = byIds.body?.emojis?.[0]?.image || '';
+  check('emoji images resolve by id to the uploaded file', byIds.status === 200 && imageUrl.startsWith('/api/v1/attachments/content?id='));
+  const loadPicture = (cookie) => fetch(new URL(imageUrl, BASE), { headers: { Cookie: cookie } });
+  const picture = await loadPicture(ben.cookie);
+  check('another member loads that picture', picture.status === 200 && Buffer.from(await picture.arrayBuffer()).toString('base64') === GIF, `${picture.status}`);
+  const afterLeaving = await loadPicture(cleo.cookie);
+  check('someone who left the community does not', afterLeaving.status === 404, `${afterLeaving.status}`);
 
   console.log('\nK. generic things paths stay closed');
   const genericCreate = await api('/api/v1/things', { cookie: cleo.cookie, method: 'POST', body: { thingtime: ['chat'], crystal: { chatType: 'dm', name: 'forged' } } });
