@@ -1,17 +1,17 @@
 # Graph Report - source  (2026-12-25)
 
 ## Corpus Check
-- 6743 files · ~12,104,125 words
+- 6743 files · ~12,104,121 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 129 file(s) not represented in the graph (top: (none) 37, .css 18, .plist 11)
 
 ## Summary
-- 67826 nodes · 202629 edges · 2127 communities (1422 shown, 705 thin omitted)
+- 67826 nodes · 202628 edges · 2127 communities (1422 shown, 705 thin omitted)
 - Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 10291 edges (avg confidence: 0.87)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `a59053f1`
+- Built from commit: `69ddad67`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -2138,12 +2138,12 @@
 - 4-file cycle: `remix/app/components/Nav/NotificationsBell.tsx -> remix/app/components/Notifications/NotificationRow.tsx -> remix/app/components/Profile/ProfilePage.tsx -> remix/app/components/Shell/ShellProvider.tsx -> remix/app/components/Nav/NotificationsBell.tsx`
 - 4-file cycle: `remix/app/components/Attachments/PdfDocument.tsx -> remix/app/components/Kinds/HtmlThingRenderer.tsx -> remix/app/components/Builder/ComponentAttachments.tsx -> remix/app/components/Attachments/PostAttachments.tsx -> remix/app/components/Attachments/PdfDocument.tsx`
 - 4-file cycle: `remix/app/components/Feed/PostCard.tsx -> remix/app/components/Thingtime/ContextMenu/PersistedThingMenu.tsx -> remix/app/components/Things/ThingsDialogs.tsx -> remix/app/components/Things/ThingComments.tsx -> remix/app/components/Feed/PostCard.tsx`
+- 4-file cycle: `remix/app/components/Actions/drawn.tsx -> remix/app/components/Builder/useWebpage.ts -> remix/app/components/Builder/WebpageBlocksRenderer.tsx -> remix/app/components/Actions/useTtActionClicks.tsx -> remix/app/components/Actions/drawn.tsx`
+- 4-file cycle: `remix/app/components/Actions/drawn.tsx -> remix/app/components/Builder/useWebpage.ts -> remix/app/components/Builder/WebpageBlocksRenderer.tsx -> remix/app/components/Builder/liveComponent.tsx -> remix/app/components/Actions/drawn.tsx`
+- 4-file cycle: `remix/app/components/Actions/drawn.tsx -> remix/app/components/Builder/useWebpage.ts -> remix/app/components/Builder/WebpageBlocksRenderer.tsx -> remix/app/components/Builder/webpageRuntime.tsx -> remix/app/components/Actions/drawn.tsx`
 - 4-file cycle: `remix/app/api/utils/things/things.ts -> remix/app/api/utils/timeline/recordMutation.ts -> remix/app/api/utils/timeline/componentBindings.ts -> remix/app/api/utils/webpages/webpages.ts -> remix/app/api/utils/things/things.ts`
 - 5-file cycle: `remix/app/components/Nav/Nav.tsx -> remix/app/components/Nav/NotificationsBell.tsx -> remix/app/components/Notifications/NotificationRow.tsx -> remix/app/components/Profile/ProfilePage.tsx -> remix/app/components/Shell/ShellProvider.tsx -> remix/app/components/Nav/Nav.tsx`
 - 5-file cycle: `remix/app/components/Feed/PostCard.tsx -> remix/app/components/Feed/PostLinkedThings.tsx -> remix/app/components/Thingtime/ContextMenu/PersistedThingMenu.tsx -> remix/app/components/Things/ThingsDialogs.tsx -> remix/app/components/Things/ThingComments.tsx -> remix/app/components/Feed/PostCard.tsx`
-- 5-file cycle: `remix/app/components/Builder/ComponentCollection.tsx -> remix/app/components/Kinds/HtmlThingRenderer.tsx -> remix/app/components/Builder/Maps/ComponentMapbox.tsx -> remix/app/components/Builder/liveComponent.tsx -> remix/app/components/Kinds/ChakraThingRenderer.tsx -> remix/app/components/Builder/ComponentCollection.tsx`
-- 5-file cycle: `remix/app/api/utils/things/managedPlacement.ts -> remix/app/api/utils/timeline/recordMutation.ts -> remix/app/api/utils/timeline/componentBindings.ts -> remix/app/api/utils/webpages/webpages.ts -> remix/app/api/utils/things/things.ts -> remix/app/api/utils/things/managedPlacement.ts`
-- 5-file cycle: `remix/app/api/utils/things/things.ts -> remix/app/api/utils/timeline/recordMutation.ts -> remix/app/api/utils/timeline/componentBindings.ts -> remix/app/api/utils/webpages/webpages.ts -> remix/app/api/utils/things/urlNames.ts -> remix/app/api/utils/things/things.ts`
 
 ## Hyperedges (group relationships)
 - **ACL inherit-chain resolution across read paths** — remix_app_api_utils_things_things_getthing, remix_app_api_utils_things_search_projectvisiblepage, remix_app_api_utils_things_things_listthings, remix_app_api_utils_things_things_batchedthinglookup, remix_app_api_utils_things_things_canviewinherited, prs_299_batched_lookup_pattern [EXTRACTED 0.85]
@@ -8250,24 +8250,24 @@ Nodes (4): Social Card Renderer, Social Card Endpoint, Social Preview Model, Soc
   PRs/assets/timeline-published-components/restore-mobile.png · relation: references
 - `Storage admission error correction` → `Transient native-fixture settings POST 503`  [AMBIGUOUS]
   PRs/1397-codex-device-location-history-private-device-location-and-alerts.md · relation: conceptually_related_to
-- `Graphify Knowledge Graph Workflow` → `Mobile File Sync Changelog Entries`  [AMBIGUOUS]
-  remix/CHANGELOG.md · relation: conceptually_related_to
 - `Bundled Page Design Mockup` → `Flashy SaaS Theme Design Image`  [AMBIGUOUS]
   docs/design/claude-design-mockup-v1/index.html · relation: semantically_similar_to
 - `Library Examples Catalog` → `Thingtime Isolated Map SDK Page`  [AMBIGUOUS]
   remix/scripts/library-browser-check.html · relation: conceptually_related_to
 - `Device Model Identification` → `Private Saved Map Composition Things`  [AMBIGUOUS]
   NOTES/device-location-history.md · relation: conceptually_related_to
-- `/api/v1/ai/connections endpoint` → `Canonical Thingtime Timeline history`  [AMBIGUOUS]
-  MCP/README.md · relation: conceptually_related_to
 - `Graphify Hook Preservation and Local/Vercel Branch Awareness` → `Fresh Worktree Bootstrap and Relative Hooks Path`  [AMBIGUOUS]
   AI_ALL.md · relation: conceptually_related_to
+- `Canonical Thingtime Timeline history` → `/api/v1/ai/connections endpoint`  [AMBIGUOUS]
+  MCP/README.md · relation: conceptually_related_to
 - `Local object storage 1.1.0 signs HTTPS download ranges with a 60-second version- and Range-bound HMAC GET scope` → `Upload-start diagnostic uses the same connection and capabilities with an empty cloud folder`  [AMBIGUOUS]
   docs/feature-map/attachments-and-media.md · relation: conceptually_related_to
 - `Thingtime Commander Raycast Extension` → `Command Icon Image`  [AMBIGUOUS]
   Commander/extensions/raycast/assets/command-icon.png · relation: references
 - `Commander.app` → `Environment Gateway and Index Lifecycle`  [AMBIGUOUS]
   TESTING.md · relation: conceptually_related_to
+- `Graphify Knowledge Graph Workflow` → `Mobile File Sync Changelog Entries`  [AMBIGUOUS]
+  remix/CHANGELOG.md · relation: conceptually_related_to
 - `Thingtime Pink Logo Master (SVG)` → `Thingtime Confetti Tile Pattern 2048x2048`  [AMBIGUOUS]
   remix/public/branding/presskit/thingtime-confetti-pattern-2048x2048.png · relation: conceptually_related_to
 
@@ -8280,13 +8280,13 @@ Nodes (4): Social Card Renderer, Social Card Endpoint, Social Preview Model, Soc
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Password Manager` connect `ref_react` to `API endpoints and capabilities`, `plugin.ts`, `ThingtimeProvider.tsx`, `FileSyncOwnerScope`, `things-and-folders.md`, `passwords/passwords.ts`, `.store`, `vaultEnvelope.ts`, `OfflineDocumentsProvider`, `mobileFolders.client.ts`, `MobileFolderReader`, `MobileSyncStaging`, `MobileSyncConnections.tsx`, `org.json.JSONObject`, `.performFolderRequest`?**
-  _High betweenness centrality (0.089) - this node is a cross-community bridge._
+  _High betweenness centrality (0.088) - this node is a cross-community bridge._
 - **What connects `next/core-web-vitals`, `@commander/protocol`, `esbuild` to the rest of the system?**
   _3692 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `remoteSyncProtocol.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.019449149883932492 - nodes in this community are weakly interconnected._
 - **Why does `FileSyncOwnerScope` connect `FileSyncOwnerScope` to `NativeBackgroundPhotoUpload`, `Sendable`, `MobileFolderReader`, `ManagedFileReplica`, `NativePhotoBackupSummaries`, `.performFolderRequest`, `PhotoLibraryReader`, `MobileDeviceDiagnosticOutboxTests`, `Foundation`, `LiDARUploadOutbox`, `Mac download staging stream (2026-10-17)`, `MobileFolderInventory`, `MobileFolderStore`, `MobileSyncStaging`, `NativeDeferredUploadClient`, `ref_react`, `Error`, `XCTestCase`, `MobileDeviceDiagnostics`?**
-  _High betweenness centrality (0.060) - this node is a cross-community bridge._
+  _High betweenness centrality (0.059) - this node is a cross-community bridge._
 - **Should `json` be split into smaller, more focused modules?**
   _Cohesion score 0.012214439408506158 - nodes in this community are weakly interconnected._
 
