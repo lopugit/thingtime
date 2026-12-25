@@ -1,6 +1,6 @@
 # Builder ↔ React parity: audit and roadmap
 
-Audit date: 12 December 2026, updated 13 December 2026. Question: can people
+Audit date: 12 December 2026, updated 13 December 2026, with later runtime notes through 1.49.0. Question: can people
 and agents build a 1-to-1 equivalent of a modern React app, page or component
 on Thingtime's Builder, template engine and runtime? This page records what
 already existed, what shipped with the keyed-lists change (PR #1611, "Builder
@@ -209,7 +209,7 @@ effects and `tt-in-view` (as `tt-effect` `visible`/`hidden`); the slots half of
 `tt-component`; P2 key maps and blur, media control and download (as text),
 `tt-style` media/container/keyframes/colour scheme, and suite-level shared
 state. Focus, blur and scroll triggers shipped 22 December 2026
-(`api.webpages-resolve` 1.32.0). What remains (tracked as a Priority 1 item in
+(`api.webpages-resolve` 1.32.0). Later runtime additions that do not change the remaining gaps: 1.45.0 adds `ttSnap` (a visitor drags a sheet or drawer between named sizes, with the new size’s $ui steps running once at rest); 1.49.0 adds `data-tt-keep-scroll` (a scrolling element restores its scroll position when drawn again, for example a list returning after a detail view). What remains (tracked as a Priority 1 item in
 [`TODO/TODO.md`](../TODO/TODO.md)):
 
 ### P1
