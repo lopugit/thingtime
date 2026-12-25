@@ -48,6 +48,8 @@ export const NotificationRow = (props: {
       borderRadius="var(--tt-radius-md, 12px)"
       background={unread ? 'var(--tt-surface-alt, #f5f5f7)' : 'transparent'}
       _hover={{ background: 'var(--tt-surface-hover, #ececee)' }}
+      // The aside's grey is for a card; an unread or hovered row is a wash.
+      sx={{ [unread ? '& [data-dont-show-again]' : '&:hover [data-dont-show-again]']: { color: 'var(--tt-text, #5a5a66)' } }}
     >
       <Flex
         as="button"

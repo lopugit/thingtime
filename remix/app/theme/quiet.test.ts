@@ -44,6 +44,7 @@ const PRESSABLE: QuietRecipe[] = [
 	'buttonQuiet',
 	'buttonPlain',
 	'buttonPlainDanger',
+	'buttonAside',
 	'buttonDanger',
 	'field'
 ];
@@ -96,6 +97,8 @@ test('exactly one button weight is filled with the ink', () => {
 	assert.equal(QUIET.buttonPlain.background, 'transparent');
 	assert.equal(QUIET.buttonPlainDanger.background, 'transparent');
 	assert.match(QUIET.buttonPlainDanger.color, /--tt-danger/);
+	assert.deepEqual([QUIET.buttonAside.background, QUIET.buttonAside['font-size'], QUIET.buttonAside['font-weight'], QUIET.buttonAside['min-height']], ['transparent', '12px', '400', QUIET_CONTROL_HEIGHT]);
+	assert.match(QUIET.buttonAside.color, /--tt-muted/);
 	assert.match(QUIET.buttonDanger.background, /--tt-danger/);
 });
 

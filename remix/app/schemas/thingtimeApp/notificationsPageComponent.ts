@@ -27,6 +27,7 @@
 //
 // Keep this module free of heavy imports: the page loads it in Builder mode.
 
+import { QUIET, quietStateRules } from '~/theme/quiet';
 import { el, pressed, when, type Node, type Rule, type ShellComponentDef } from './navComponents';
 
 export const THINGTIME_NOTIFICATIONS_PAGE_KEY = 'notifications';
@@ -133,9 +134,11 @@ const RULES: Rule[] = [
 	{ selector: '.ttnt-entry', declarations: { width: '100%', 'border-radius': 'var(--tt-radius-md, 12px)' } },
 	{ selector: '.ttnt-entry-unread', declarations: { background: WASH } },
 	{ selector: '.ttnt-entry:hover', declarations: { background: WASH_HOVER } },
-	{ selector: '.ttnt-turn-off', declarations: { display: 'flex', 'align-items': 'center', height: '32px', margin: '-12px 0 0 42px', padding: '0 8px', 'border-width': '0', 'border-radius': 'var(--tt-radius-sm, 8px)', background: 'transparent', color: TEXT, font: 'inherit', 'font-size': '12px', 'font-weight': '500', cursor: 'pointer' } },
-	{ selector: '.ttnt-turn-off:hover', declarations: { background: WASH } },
-	{ selector: '.ttnt-turn-off:focus-visible', declarations: { outline: '2px solid var(--tt-accent, hotpink)', 'outline-offset': '2px', 'box-shadow': 'none' } },
+	{ selector: '.ttnt-turn-off', declarations: { ...QUIET.buttonAside, display: 'flex', margin: '-12px 0 0 42px' } },
+	...quietStateRules('buttonAside', '.ttnt-turn-off'),
+	// The aside's grey is for a card; an unread or hovered row is a wash.
+	{ selector: '.ttnt-entry-unread .ttnt-turn-off', declarations: { color: TEXT } },
+	{ selector: '.ttnt-entry:hover .ttnt-turn-off', declarations: { color: TEXT } },
 	{ selector: '.ttnt-turned-off', declarations: { margin: '-4px 0 0', padding: '0 8px 8px 50px', color: TEXT, 'font-size': '12px' } },
 	{ selector: '.ttnt-item-quiet', declarations: { cursor: 'default' } },
 	// The avatar with the type emoji on its corner (the two share one grid cell).

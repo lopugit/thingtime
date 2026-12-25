@@ -45,7 +45,7 @@ export const quietEntries: DesignSystemEntry[] = [
 					{ name: 'rowDivider', type: 'QuietCss', description: 'border-top 1px --tt-border-light. On a static row directly; on the wrapper of a pressable row.' },
 					{ name: 'rowCopy · rowTitle · rowHint', type: 'QuietCss', description: 'Title over hint: 15px/500 --tt-ink over 13px --tt-text. The hint is --tt-text, not --tt-muted, so it passes AA on a card.' },
 					{ name: 'disclosure · chevron · chevronOpen · disclosureBody', type: 'QuietCss', description: 'See Disclosure rows.' },
-					{ name: 'buttonPrimary · buttonQuiet · buttonPlain · buttonPlainDanger · buttonDanger', type: 'QuietCss', description: 'See Button weights.' },
+					{ name: 'buttonPrimary · buttonQuiet · buttonPlain · buttonPlainDanger · buttonAside · buttonDanger', type: 'QuietCss', description: 'See Button weights.' },
 					{ name: 'field', type: 'QuietCss', description: 'Input, search and select: --tt-surface-alt wash, no border, 36px tall, 8px radius (--tt-radius-sm).' },
 					{ name: 'segmented · segment · segmentOn', type: 'QuietCss', description: 'One-of-many switch: wash track, text-colour options at weight 500, and the chosen option as a card-colour fill in ink at 600.' },
 					{ name: 'chip', type: 'QuietCss', description: 'Status label: wash, no border, 12px/600, pill radius. See List rows.' },
@@ -210,6 +210,7 @@ export const quietEntries: DesignSystemEntry[] = [
 			'Quiet (QUIET.buttonQuiet): --tt-surface-alt fill with an --tt-ink label. Hover steps to --tt-surface-hover.',
 			'Plain (QUIET.buttonPlain): no fill, --tt-ink label, 8px horizontal padding so the label can align with text beside it. Hover shows the wash.',
 			'Plain danger (QUIET.buttonPlainDanger): Plain with a --tt-danger label. The resting state of anything destructive.',
+			'Aside (QUIET.buttonAside): 12px/400 --tt-muted text, still 32px tall, underlined on hover and focus. An option below everything else, such as “Don’t show again”. On a wash, colour it --tt-text.',
 			'Danger (QUIET.buttonDanger): --tt-danger fill, white label. Only on the confirmation step, paired with a Plain way out.'
 		],
 		stories: buttonWeightsStories,
@@ -222,6 +223,7 @@ export const quietEntries: DesignSystemEntry[] = [
 					{ name: 'buttonQuiet', type: 'QuietCss', description: 'Washed. Replaces the outlined secondary button.' },
 					{ name: 'buttonPlain', type: 'QuietCss', description: 'Text only. Cancel, dismiss, navigate.' },
 					{ name: 'buttonPlainDanger', type: 'QuietCss', description: 'Text only in the danger colour. Opens a confirmation, never acts on its own.' },
+					{ name: 'buttonAside', type: 'QuietCss', description: 'Small grey text for an option below everything else in its region, on a card.' },
 					{ name: 'buttonDanger', type: 'QuietCss', description: 'Filled danger. The confirming press.' },
 					{ name: 'QUIET_STATES[recipe]', type: '{ hover, focus-visible, focus-within, selected, disabled }', description: 'State declarations. quietSx() applies them in React; quietStateRules() returns them as tt-style rules.' }
 				]

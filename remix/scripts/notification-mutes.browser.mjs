@@ -71,6 +71,19 @@ const go = (page, path) => gotoPage(page, origin + path, { waitUntil: 'domconten
 const TITLE = 'Could not update notifications';
 const card = (page, text) => page.locator('.lopuToast', { hasText: text });
 const press = /^Don't show again/;
+// The small grey look, the same on every surface: [size, weight, underline at rest].
+const LOOK = ['12px', '400', 'none'];
+const look = (control) => control.evaluate((node) => { const style = getComputedStyle(node); return [style.fontSize, style.fontWeight, style.textDecorationLine]; });
+/** Contrast of the control's text with the nearest filled surface behind it. */
+const contrast = (control) => control.evaluate((node) => {
+	const parse = (value) => value.match(/[\d.]+/g).map(Number);
+	const light = (value) => parse(value).slice(0, 3).map((part) => part / 255).map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4)).reduce((sum, part, index) => sum + part * [0.2126, 0.7152, 0.0722][index], 0);
+	let behind = node;
+	while (behind.parentElement && (parse(getComputedStyle(behind).backgroundColor)[3] ?? 1) === 0) behind = behind.parentElement;
+	const [low, high] = [light(getComputedStyle(node).color), light(getComputedStyle(behind).backgroundColor)].sort((a, b) => a - b);
+	return (high + 0.05) / (low + 0.05);
+});
+const apart = (a, b) => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
 const failSwitch = async (page) => {
 	const section = page.locator('details[data-settings-section]', { hasText: 'All notifications' }).first();
 	if (!(await section.evaluate((node) => node.open))) await section.locator('summary').first().click();
@@ -89,11 +102,16 @@ try {
 		const box = await control.boundingBox();
 		assert.ok(box.height >= 32, `the control is ${box.height}px tall`);
 		const close = await card(page, TITLE).getByRole('button', { name: /close|dismiss/i }).first().boundingBox();
-		assert.ok(box.y >= close.y + close.height || box.x + box.width <= close.x, 'the control does not cover Close');
+		assert.ok(apart(box, close), 'the control is clear of Close');
+		const ring = await card(page, TITLE).locator('svg circle').last().evaluate((node) => { const { x, y, width, height } = node.ownerSVGElement.getBoundingClientRect(); return { x, y, width, height }; });
+		assert.ok(apart(box, ring), 'the control is clear of the countdown ring');
+		assert.deepEqual(await look(control), LOOK);
+		assert.ok((await contrast(control)) >= 4.5, 'the grey is readable on the toast');
 		await control.focus();
 		await page.keyboard.press('Shift+Tab');
 		await page.keyboard.press('Tab');
 		assert.notEqual(await control.evaluate((node) => getComputedStyle(node).outlineStyle), 'none', 'keyboard focus is visible');
+		assert.equal((await look(control))[2], 'underline', 'focus underlines it');
 		await control.click();
 		await card(page, TITLE).filter({ hasText: 'Undo' }).waitFor();
 		assert.equal(await card(page, 'Turned off').getByRole('button', { name: press }).count(), 0, 'the confirmation cannot be turned off');
@@ -116,6 +134,9 @@ try {
 	const choose = async (page, preview, labels) => {
 		await page.getByRole('button', { name: /^Notifications/ }).first().click();
 		await page.getByRole('dialog').getByText(preview).waitFor();
+		const first = page.getByRole('dialog').getByRole('button', { name: press }).first();
+		assert.deepEqual(await look(first), LOOK);
+		assert.ok((await contrast(first)) >= 4.5, 'the grey is readable in the bell');
 		// The row's own control is the next "Don't show again" after its text.
 		await page.getByRole('dialog').locator(`xpath=.//*[normalize-space(text())="${preview}"]/following::button[starts-with(@aria-label,"Don't show again")][1]`).click();
 		const dialog = page.getByTestId('notice-mute-dialog');
@@ -176,6 +197,12 @@ try {
 	await go(page, '/notifications');
 	await page.getByText('Ada later').waitFor();
 	await page.getByText('Turned off', { exact: true }).first().waitFor();
+	const rowControl = page.locator('.ttnt-turn-off').first();
+	assert.deepEqual(await look(rowControl), LOOK);
+	assert.ok((await contrast(rowControl)) >= 4.5, 'readable at rest');
+	await rowControl.hover();
+	assert.equal((await look(rowControl))[2], 'underline', 'hover underlines it');
+	assert.ok((await contrast(rowControl)) >= 4.5, 'readable on the hovered row');
 	await go(page, '/settings/notifications');
 	await page.locator('summary', { hasText: 'Turned off' }).click();
 	const list = page.getByTestId('turned-off-notifications');
