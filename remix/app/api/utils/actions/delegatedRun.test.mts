@@ -6,7 +6,7 @@ import { reviewableProgram } from './runScope';
 // unfinished creation, and access that changes while the program is running.
 
 const crystal = { name: 'A', actionKey: 'a', inputs: [], capabilities: [], steps: [{ op: 'return', value: 1 }] };
-const state = { custom: false, held: false, granted: true, reads: 0, runs: [] as any[], agreed: false, answer: null as any, large: false };
+const state = { custom: false, held: false, granted: true, reads: 0, runs: [] as any[], agreed: false, answer: null as any, large: false, approved: true, asked: [] as any[] };
 const scopeRow = { crystal: { family: 'run-scope', program: (reviewableProgram(crystal) as any).program, revision: 'r1', read: [], create: [], update: [] } };
 const action = { shareId: 'act', ownerId: 'owner', thingtime: ['action'], crystal, runAclGeneration: 'g', runAclRevision: 'r' };
 mock.module('../mongodb/endpoint', { namedExports: { isCustomMongoEndpointActive: () => state.custom } });
@@ -14,6 +14,9 @@ mock.module('../mongodb/collections', { namedExports: { getThingsCollection: asy
 mock.module('../things/contentExecutionGate', { namedExports: { contentExecutionHeld: async () => state.held } });
 mock.module('../things/relationalAcl', { namedExports: { runGrantAllows: async () => state.granted } });
 mock.module('../things/appConsent', { namedExports: { appRootOf: async () => ({ id: 'app', ownerId: 'owner' }), hasAppConsent: async () => state.agreed } });
+mock.module('../things/contentApproval', { namedExports: { readApproval: async () => ({ approved: state.approved, settled: state.approved }), reviewNeeded: (path: string, documents: string[]) => ({ review: { path, documents } }) } });
+mock.module('../things/contentReview', { namedExports: { askForReview: async (_owner: unknown, waits: any) => { state.asked.push(waits.review); return waits; } } });
+mock.module('./renderedRun', { namedExports: { drawnWaits: () => ({}), pageWaits: async () => [] } });
 const receipts = new Map<string, any>();
 mock.module('../things/requestReceipt', { namedExports: {
 	receiptBody: (value: unknown) => JSON.stringify(value),
@@ -56,6 +59,10 @@ test('a page load needs the owner’s tick, the visitor’s agreement and the pa
   assert.equal((await open()).ok, true);
   const { assertAuthorized, delegated } = state.runs.at(-1)[3];
   assert.equal(delegated.load, true);
+  state.approved = false;
+  const waits = await open();
+  assert.deepEqual([waits.ok, waits.status, waits.granted, 'waits' in waits, state.asked], [false, 409, true, false, [{ path: '/actions/act', documents: ['act'] }]], 'a granted load waits with its Action');
+  state.approved = true;
   assert.equal((await open('someone-else')).ok, false, 'the agreement names the page owner only');
   state.agreed = false;
   await assert.rejects(assertAuthorized(), /changed while/, 'withdrawing stops a load that is running');

@@ -1,6 +1,8 @@
 import { isDeepStrictEqual } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import { createThing, deleteThing, fail, isFail, withThingLink, type Viewer, type Fail, type ThingDoc } from '../things/things';
+import { copyWaits } from '../things/contentApproval';
+import { getThingsCollection } from '../mongodb/collections';
 import { type SharedComposition } from './sharedComposition';
 import { rewriteComposition, rewriteCopiedActionIds, copiedThingId } from './forkCompositionCore';
 import { rewriteCopiedAttachmentReferences, bindCopiedTemplateMedia } from './forkMediaCore';
@@ -21,6 +23,8 @@ export type ForkDependencies = {
 	inspect: typeof inspectReadyAttachmentsForPost;
 	inspectComment: typeof inspectReadyAttachmentsForComment;
 	bindComment: typeof createReadyAttachmentPostInsertHook;
+	/** Whether the copy waits for its owner, because the own original does. */
+	waits: (doc: ThingDoc, copierId: string) => Promise<boolean>;
 	revalidate: (viewer: Viewer, id: string) => Promise<SharedComposition | Fail>;
 	uuid: () => string;
 };
@@ -28,6 +32,7 @@ export const production: ForkDependencies = { create: createThing, remove: delet
 	removeFile: deleteAttachment, bind: createReadyAttachmentPostInsertHook, listBoundFiles: listForkBoundMedia, uuid: randomUUID,
 	inspect: inspectReadyAttachmentsForPost, inspectComment: inspectReadyAttachmentsForComment,
 	bindComment: createReadyAttachmentCommentInsertHook,
+	waits: async (doc, copierId) => copyWaits(await getThingsCollection(), doc, copierId),
 	revalidate: resolveForkComposition };
 
 /** What copying a whole app adds to copying one Thing with its parts. */
@@ -35,7 +40,7 @@ export type ForkPlan = {
 	/** The Thing through which this person may read a part and its files. */
 	readRoot: (docId: string) => string;
 	/** The new folders, each one after the folder it is in. */
-	folders: (ids: ReadonlyMap<string, string>) => { shareId: string; folderId?: string; crystal: Record<string, unknown> }[];
+	folders: (ids: ReadonlyMap<string, string>) => { shareId: string; folderId?: string; crystal: Record<string, unknown>; from: ThingDoc | null }[];
 	/** The new id for each old folder, so an Action that saves in one saves in the copy. */
 	folderIds: ReadonlyMap<string, string>;
 	/** The new folder for a part. */
@@ -133,8 +138,9 @@ export const forkComposition = async (viewer: Viewer, composition: SharedComposi
 		}
 		const crystals = rewriteMedia(files);
 		await revalidate();
-		for (const folder of plan?.folders(ids) || []) {
-			const result = await deps.create(viewer.id, { ...folder, thingtime: ['folder'], acl: ['tt:user'] }, viewer);
+		const waits = async (doc: ThingDoc | null) => (doc && await deps.waits(doc, viewer.id) ? { restored: 'copy' as const } : {});
+		for (const { from, ...folder } of plan?.folders(ids) || []) {
+			const result = await deps.create(viewer.id, { ...folder, thingtime: ['folder'], acl: ['tt:user'] }, viewer, null, await waits(from));
 			if (isFail(result)) throw new Error(result.error);
 			created.push(result.doc.shareId);
 		}
@@ -164,7 +170,7 @@ export const forkComposition = async (viewer: Viewer, composition: SharedComposi
 			if (doc.thingtime.includes('post')) { delete crystal.subspaceId; delete crystal.flairId; }
 			if (plan) crystal = plan.finish(doc, crystal, ids);
 			const result = await deps.create(viewer.id, { ...(comment ? { targetId: ids.get(doc.targetId!) } : {}), ...(plan ? { folderId: plan.folderFor(doc.shareId) } : {}), shareId: ids.get(doc.shareId), thingtime: doc.thingtime, crystal, extended: doc.extended, acl: ['tt:user'], tags: doc.tags }, viewer, null,
-				{ appWritten: doc.appWritten,
+				{ appWritten: doc.appWritten, ...(await waits(doc)),
 					...(doc.sharedPartIds ? { sharedPartIds: copiedPartIds([...doc.sharedPartIds, ...docs.filter((part) => lendsAudience(doc, part)).map((part) => part.shareId)]
 						.filter((id) => doc.ownerId === viewer.id || ids.has(id)), ids) } : {}),
 					postAttachments: { hasAny: inspected.hasAny, hasVisual: inspected.hasVisual },

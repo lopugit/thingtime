@@ -262,9 +262,9 @@ export const forkApp = async (app: ForkApp, options: { activation?: boolean } = 
 			const entryPoint = app.folder ? ids.get(saved?.entryPointThingId ?? saved?.entryPageId) : pageId;
 			const copy = { ownerId: app.folder?.ownerId ?? composition.root.ownerId, docs: composition.docs, ids, links: linksFor(ids), held: app.held };
 			return [
-				{ shareId: folderId, crystal: { ...copiedAppFolder(app.name, app.folder?.crystal || null, { ...copy, entryPoint }), builderApp: true } },
-				...[...app.folders.values()].filter(({ shareId }) => needed.has(shareId)).map(({ shareId, crystal }) =>
-					({ shareId: newFolders.get(shareId)!, folderId: folderFor(shareId), crystal: copiedAppFolder(appPartName({ crystal }), crystal || null, copy) }))
+				{ shareId: folderId, from: app.folder, crystal: { ...copiedAppFolder(app.name, app.folder?.crystal || null, { ...copy, entryPoint }), builderApp: true } },
+				...[...app.folders.values()].filter(({ shareId }) => needed.has(shareId)).map((from) =>
+					({ from, shareId: newFolders.get(from.shareId)!, folderId: folderFor(from.shareId), crystal: copiedAppFolder(appPartName(from), from.crystal || null, copy) }))
 			];
 		},
 		finish: (doc, crystal, ids) => {

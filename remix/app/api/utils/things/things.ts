@@ -4,7 +4,7 @@ import { jsonByteLength, measureDefinition } from '../../../schemas/definitionMe
 import { HOST_RUN_MS } from '../../../utils/workGuard';
 import type { GrantFamily } from './relationalAcl';
 import { accessRowsOf } from './appConsent';
-import { approvalHash, approvalKind, keepApproval, readApproval, savesAsApprover, type ContentSave } from './contentApproval';
+import { approvalHash, approvalKind, copyWaits, keepApproval, readApproval, savesAsApprover, type ContentSave } from './contentApproval';
 import { writtenByProgram } from '../timeline/mutationContext';
 import { forgetAnswers } from './requestReceipt';
 import { ACL_ENTRY_KIND, aclMarkerClause, aclWithoutMarkersClause, legacyAclFence, nextAclUpdatedAt, validRelationalAclRoot, aclEntryId, aclEntryPrefix, aclSubject, assertRelationalAclSnapshot, evaluatedAcl, hasRelationalAclEntries, grantBaseline, grantFields, grantFamilyMatch, sanitizeRunEntries, legacyTokenAcl, tokenGrantAllows, partitionAcl, prepareRelationalAcls, prepareTokenReadGrants, tokenReadFenceBlocks, tokenReadFenceOf, tokenReadProven, readAllThingAclEntries as readStoredAclEntries, relationalAclCandidateStages, replaceRelationalAcl, rootAcl } from './relationalAcl';
@@ -1526,6 +1526,8 @@ export type CreateThingHooks = {
 	executionHold?: ContentExecutionHold;
 	/** Trusted: an app's run writes this Thing, or it copies one that an app wrote. */
 	appWritten?: AppWritten;
+	/** Trusted: the copied original waits for its owner, so the copy does as well (contentApproval.ts). */
+	restored?: 'copy';
 	/** Trusted: the record that the copied or restored Thing had (sharedParts.ts). */
 	sharedPartIds?: string[];
 	uniqueKeys?: Binary[];
@@ -1914,6 +1916,7 @@ export const createThing = async (
 
 	const timelineCapture = ownerId !== 'system' && !app?.sandbox && !hooks.recordsOwnHistory ? hooks.timelineCapture ?? newThingMutationCapture(viewer?.id ?? ownerId) : null;
 	const approvalSave = approvalSaveOf(viewer, app, null, doc, hooks.timelineCapture ?? timelineCapture);
+	if (hooks.restored) approvalSave.restored = hooks.restored;
   try {
 		const chosenId = !!shareId && ownerId !== 'system';
 		if (chosenId || doc.sharesPostAudience || billable || registeredApp || target || doc.folderId || hooks.afterInsert || timelineCapture || approvalKind(doc) || changesTranscript(null, doc) || hooks.transaction || partitionAcl(acl, doc.appId).relational.length || tokenAclDoc.length) {
@@ -7113,7 +7116,7 @@ export const bulkThings = async (
       },
       viewer,
       null,
-      { appWritten: doc.appWritten }
+      { appWritten: doc.appWritten, ...(await copyWaits(await getThingsCollection(), doc, viewer.id) ? { restored: 'copy' as const } : {}) }
     );
   };
 

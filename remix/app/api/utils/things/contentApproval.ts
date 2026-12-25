@@ -243,6 +243,11 @@ export const keepApproval = async (things: any, before: Doc | null, after: Doc, 
 	await write(((!row.everChangedByOthers && row.incomplete !== true) || save.matched) && (!before || row.hash === hadHash) ? { hash } : {});
 };
 
+/** Whether a copy of this document waits, because the copier's own original does:
+ * making a copy is not looking at it. */
+export const copyWaits = async (things: any, doc: Doc, copierId: string): Promise<boolean> =>
+	doc.ownerId === copierId && !!approvalKind(doc) && !(await readApproval(things, doc, copierId)).approved;
+
 /** The row after its approver saw the whole content. */
 const approvedRow = (hash: string, row: Partial<State> | null, doc: Doc): Record<string, unknown> => ({
 	hash, changedByOthers: false, everChangedByOthers: row?.everChangedByOthers ?? true, ...(row?.incomplete ? { incomplete: 'seen' } : {}),

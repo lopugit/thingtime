@@ -291,4 +291,34 @@ test('what waits for its owner', { skip: !(base && mongoUrl) && 'Set TT_SHARED_T
 		await waits(run(go.id, {}, again), [go.id]);
 		assert.deepEqual((await look([go.id]))[0].savedBy, { by: 'connection', name: 'Review app' });
 	});
+
+	await t.test('a copy of the own document is approved as its original is', async () => {
+		const origin = { ...owner.auth, Origin: new URL(base!).origin };
+		const copy = async (id: string) => (await done('/api/v1/things/bulk', 'POST', { op: 'copy', ids: [id], folderId: null }, origin)).results[0].newId as string;
+		const fork = async (id: string, scope?: string) => (await done('/api/v1/things/fork', 'POST', { id, ...(scope ? { scope } : {}) }, origin)).ids as string[];
+		const inside = async (folderId: string, kind: string) => (await things.findOne({ ownerId: owner.id, folderId, thingtime: kind }))!.shareId as string;
+		const among = async (ids: string[], kind: string) => (await things.findOne({ shareId: { $in: ids }, thingtime: kind }))!.shareId as string;
+		for (const changed of [true, false]) {
+			const app = await make('folder', { name: 'App', builderApp: true }, editable), go = await action('one', editable), card = await component(button(go.id), editable), home = await page([card.id], editable);
+			for (const { id } of [go, card, home]) await done('/api/v1/things', 'PATCH', { id, folderId: app.id }, owner.auth);
+			if (changed) {
+				await save(go.id, returns('two'), editor.auth);
+				await save(home.id, { blocks: [...home.crystal.blocks, { id: 'z', type: 'text', text: 'New' }] }, editor.auth);
+				await save(app.id, { description: 'New' }, editor.auth);
+			}
+			const copies: [string, string, string, string?][] = [['a copy', await copy(go.id), await copy(home.id)]];
+			const folder = await copy(app.id);
+			copies.push(['a copied folder', await inside(folder, 'action'), await inside(folder, 'webpage'), folder]);
+			const forked = await fork(home.id);
+			copies.push(['a fork', await among(forked, 'action'), await among(forked, 'webpage')]);
+			const whole = await fork(home.id, 'app');
+			copies.push(['a fork of the app', await among(whole, 'action'), await among(whole, 'webpage'), await among(whole, 'folder')]);
+			for (const [label, ...ids] of copies) {
+				const shown = await look(ids.filter((id): id is string => !!id));
+				assert.deepEqual(shown.map(({ approved }) => approved), shown.map(() => !changed), `${label}, changed: ${changed}`);
+				assert.equal(shown.length, ids.filter(Boolean).length, label);
+				if (changed) await waits(run(ids[0]!), [ids[0]!]); else await ran(run(ids[0]!), 'one');
+			}
+		}
+	});
 });
