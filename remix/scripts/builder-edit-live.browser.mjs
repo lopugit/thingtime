@@ -84,6 +84,8 @@ async function exercise(context, profile) {
 	const page = await context.newPage(), errors = [], runs = [];
 	page.setDefaultTimeout(20_000);
 	page.on('pageerror', (error) => errors.push(error.message));
+	// React names siblings that share a key only in the console.
+	page.on('console', (message) => { if (message.text().includes('same key')) errors.push(message.text()); });
 	await page.addInitScript(installSdk);
 	await page.route(origin + '/api/**', (route) => route.fulfill({ json: { ok: true, publicToken: 'pk.fixture' } }));
 	await page.route(origin + '/api/v1/actions/run', (route) => {

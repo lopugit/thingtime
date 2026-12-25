@@ -851,7 +851,7 @@ const BlockInspector = ({
 
    {['element', 'collection', 'condition'].includes(block.type) ? <>
     {block.type === 'element' ? <>
-     <ElementTagPicker key={block.id} tag={block.tag || 'div'} onChange={tag => patch({ tag })} />
+     <ElementTagPicker tag={block.tag || 'div'} onChange={tag => patch({ tag })} />
      {block.value === undefined ? <FieldRow label="Text"><Textarea {...inputStyles} aria-label="Block text" value={block.text || ''} onChange={e => patch({ text: e.target.value })} /></FieldRow>
       // A text run expanded from a Component: plain text, or one ttExpr / ttCount / ttArg.
       : typeof block.value === 'string' ? <FieldRow label="Value"><Textarea {...inputStyles} aria-label="Block value" value={block.value} onChange={e => patch({ value: e.target.value })} /></FieldRow>
@@ -862,7 +862,6 @@ const BlockInspector = ({
      {block.tag?.startsWith('tt-') ? ['name', 'placeholder', 'defaultValue', 'href', 'src', 'alt', 'title', 'type', 'data-tt-action'].map(key => <FieldRow key={key} label={key}>
       <Input {...inputStyles} aria-label={`Element ${key}`} value={String(block.props?.[key] ?? '')} onChange={event => patch({ props: { ...block.props, [key]: event.target.value } })} />
      </FieldRow>) : <HtmlAttributeEditor
-      key={block.id}
       tagName={block.tag || 'div'}
       primaryAttributes={[
        'title',
