@@ -7,7 +7,7 @@ import { appendCollectionPage, collectionOffsetPage, collectionSource, collectio
 import { awaitedInputs, withoutInputs } from './activationWait';
 import { writtenRecord } from '../ComponentsLibrary/componentTemplate';
 import { sourceFailure } from './sourceFailure';
-import { clearSourceCache, readSourceCache, useStableWebpageRuntime, writeSourceCache } from './webpageRuntime';
+import { clearSourceCache, readSourceCache, sourceLoadKey, useStableWebpageRuntime, writeSourceCache } from './webpageRuntime';
 
 /** Same viewer/shared read boundary and cache as ordinary Component sources. */
 export function useCollectionSource(raw: unknown) {
@@ -86,7 +86,7 @@ export function useCollectionSource(raw: unknown) {
 		};
 		try {
 			const inputs = { ...source.inputs, ...(previous ? { [source.cursorInput]: previous.cursor } : {}) };
-			const loadKey = JSON.stringify({ a: source.action, i: inputs, t: 0, l: 0, ...((retry || attempts.current) ? { retry, attempt: attempts.current } : {}) });
+			const loadKey = sourceLoadKey(source.action, inputs, (retry || attempts.current) ? { retry, attempt: attempts.current } : {});
 			const response: any = await runtime.load(loadKey, () => runtime.sharedRun
 				? runtime.sharedRun(source.action, inputs)
 				: runDrawn({ action: source.action, inputs, page: runtime.pageId }));
@@ -140,7 +140,7 @@ export function useCollectionSource(raw: unknown) {
 		try {
 			const inputs = { ...source.inputs, [source.offsetInput]: offset, [source.limitInput]: limit };
 			delete inputs[source.cursorInput];
-			const loadKey = JSON.stringify({ a: source.action, i: inputs, t: 0, l: 0, ...(offsetAttempts.current ? { attempt: offsetAttempts.current } : {}) });
+			const loadKey = sourceLoadKey(source.action, inputs, offsetAttempts.current ? { attempt: offsetAttempts.current } : {});
 			const response: any = await runtime.load(loadKey, () => runtime.sharedRun ? runtime.sharedRun(source.action, inputs) : runDrawn({ action: source.action, inputs, page: runtime.pageId }));
 			if (current.current !== token || refusedToken.current === token) return;
 			if (response?.status !== 'ok') { fail(response); return; }

@@ -6,7 +6,7 @@ import { buildOverview, OVERVIEW_ROLES, parseOverviewInput, type OverviewRole, t
 import { localQueryHref } from '../Actions/localUiAction';
 import { resolveThingSourceInputs } from './liveComponent';
 
-import { MAX_SHARED_SOURCE_LOADS, gatherFormFields, evictSharedLoads, queryScopeOf, readSourceCache, sourceCacheKey, writeSourceCache } from './webpageRuntime';
+import { MAX_SHARED_SOURCE_LOADS, gatherFormFields, evictSharedLoads, queryScopeOf, readSourceCache, sourceCacheKey, sourceLoadKey, writeSourceCache } from './webpageRuntime';
 
 // The bounds the page runtime puts on things it does not control: the
 // shared-load map (how many in-flight/settled source requests it may retain),
@@ -22,6 +22,15 @@ test('the shared-load map never grows past a page worth of live blocks', () => {
 		evictSharedLoads(promises);
 	}
 	assert.equal(promises.size, MAX_SHARED_SOURCE_LOADS);
+});
+
+test('sources share a read when their inputs are equal in any order, and a repeated read is its own', () => {
+	const key = sourceLoadKey('list', { parent: 'one', limit: 100 });
+	assert.equal(sourceLoadKey('list', { limit: 100, parent: 'one' }), key);
+	assert.equal(sourceLoadKey('list', { limit: 100, parent: 'one' }, { t: 0, l: 0 }), key, 'a list and a Component');
+	for (const other of [sourceLoadKey('other', { parent: 'one', limit: 100 }), sourceLoadKey('list', { parent: 'one', limit: '100' }), sourceLoadKey('list', { parent: 'one' }),
+		sourceLoadKey('list', { parent: 'one', limit: 100, cursor: 'next' }), sourceLoadKey('list', { parent: 'one', limit: 100 }, { t: 1, l: 0 }), sourceLoadKey('list', { parent: 'one', limit: 100 }, { retry: 1 })])
+		assert.notEqual(other, key);
 });
 
 test('eviction is oldest-first, so the newest keys are the ones that survive', () => {
