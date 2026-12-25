@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { activeMapboxNavigation, boundMapboxPadding, mapboxFavouritePoints, mapboxFitPadding, mapboxHeight, markerSelection, mapboxOrderedRoutePoints, mapboxPaddingOffset, mapboxPoints, mapboxRoute, mapboxStyle, publicMapboxToken, validCoordinates } from './mapboxData';
+import { activeMapboxNavigation, boundMapboxPadding, mapboxFavouritePoints, mapboxFitPadding, mapboxHeight, markerSelection, mapboxOrderedRoutePoints, mapboxOverlayArea, mapboxPaddingOffset, mapboxPoints, mapboxRoute, mapboxStyle, publicMapboxToken, validCoordinates } from './mapboxData';
 import { groupMapboxMarkers, orderOverlapMarkers } from './mapboxGrouping';
 
 test('fitPadding accepts one number or sides, clamps each and defaults the rest', () => {
@@ -31,6 +31,20 @@ test('fitPadding takes percentages of the map, per side and beside numbers', () 
 	assert.deepEqual(mapboxFitPadding({ top: '-5%', bottom: '250%' }), { top: '0%', right: 42, bottom: '100%', left: 42 });
 	assert.deepEqual(boundMapboxPadding(mapboxFitPadding({ top: 0, bottom: '100%' }), 400, 500), { top: 0, right: 42, bottom: 450, left: 42 }, 'a tenth of the map stays');
 	for (const invalid of ['%', 'x%', '46 px', '4 6%', '46%%', 'calc(46%)']) assert.equal(mapboxFitPadding({ bottom: invalid }).bottom, 42, invalid);
+});
+
+test('overlayPadding alone decides the area of marker grids; without it nothing changes', () => {
+	const area = (overlay: unknown, fit: unknown) => mapboxOverlayArea(overlay, fit, 400, 500);
+	const none = { top: 0, right: 0, bottom: 0, left: 0 }, fit = { top: 0, bottom: '65%' };
+	for (const absent of [undefined, null]) {
+		assert.deepEqual(area(absent, undefined), none);
+		assert.deepEqual(area(absent, null), none);
+		for (const value of [fit, 24, '10%', 'wide', 1e9]) assert.deepEqual(area(absent, value), boundMapboxPadding(mapboxFitPadding(value), 400, 500));
+	}
+	assert.deepEqual(area(0, fit), none);
+	const sides = { top: 0, right: 0, left: 0 };
+	for (const [bottom, pixels] of [[64, 64], ['64', 64], ['50%', 250], [500, 450], ['100%', 450]]) assert.deepEqual(area({ ...sides, bottom }, fit), { ...none, bottom: pixels }, String(bottom));
+	assert.deepEqual(area({ bottom: '50%' }, undefined), { top: 42, right: 42, bottom: 250, left: 42 }, 'a missing side is 42, as in fitPadding');
 });
 
 test('a chosen point goes to the middle of what the padding leaves free', () => {

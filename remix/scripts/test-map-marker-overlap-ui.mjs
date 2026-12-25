@@ -157,6 +157,30 @@ try {
 		await page.context().close();
 	}
 
+	// Under a sheet that is dragged away, overlayPadding frees the lower part of the
+	// map for grids. The map stays where the visitor left it.
+	for (const size of ['desktop', 'phone']) {
+		const page = await open('overlap=group&spot&sheet', size), name = `overlayPadding ${size}`;
+		await page.evaluate(() => { const { map } = window.overlapFixture; map.jumpTo({ center: [map.center[0] + 10 / map.scale, map.center[1]] }); });
+		await settle(page);
+		const camera = () => page.evaluate(() => { const { center, zoom, fits } = window.overlapFixture.map; return { center, zoom, fits: fits.length }; });
+		const before = await camera();
+		assert.ok(before.fits > 0, `${name}: the map fits its points once`);
+		const steps = [[undefined, 0], [{ top: 0, right: 0, bottom: 64, left: 0 }, 64], ['full', null], [{ top: 0, right: 0, bottom: '10%', left: 0 }, 0.1], [null, 0]];
+		for (const [overlay, cover] of steps) {
+			await page.evaluate((overlay) => window.overlapFixture.setOverlay(overlay === 'full' ? { top: 0, right: 0, bottom: document.querySelector('[aria-label="Places"]').clientHeight, left: 0 } : overlay), overlay);
+			await settle(page);
+			const at = `${name} ${JSON.stringify(overlay)}`, { sets: [set, ...more], view } = await layout(page), height = view.bottom - view.top;
+			assert.equal(more.length, 0, at);
+			assert.ok(set.fixed.top > view.top + height * 0.35, `${at}: the group lies under the sheet`);
+			assert.equal(set.shown, !!cover, at);
+			if (cover) assert.ok(set.grid.bottom <= view.bottom - (cover < 1 ? cover * height : cover) + 1, `${at}: the grid stays clear`);
+			assert.deepEqual(await camera(), before, `${at}: the map stays`);
+			await shot(page, `overlay-${overlay === undefined ? 'before' : overlay === null ? 'null' : cover === null ? 'full' : cover < 1 ? 'percent' : 'pixels'}-${size}`);
+		}
+		await page.context().close();
+	}
+
 	// Without the option, and with "allow", a map draws what it drew before the
 	// option existed: this markup is from the commit before it (8de2bfdc9c), with
 	// the pointer-events that the stand-in now writes as the SDK does. A

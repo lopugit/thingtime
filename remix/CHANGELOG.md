@@ -13,6 +13,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-25: **Marker grids have their own clear area on a map.** `tt-mapbox`
+  takes `overlayPadding`, in the forms of `fitPadding`. It decides only where the
+  grids of `markerOverlap: "group"` may lie, so a page can change it while a sheet
+  is dragged and the map never moves (`api.webpages-resolve` 1.48.0, template
+  schema 1.24.0). **Claude (AI)**
 - 2026-12-26: **The app shell loads its pages in one request.** Every page load
   asked separately for the app layout, the navbar and the drawer, and three times
   for the drawer's menu, and most of it again on each return to the window. They

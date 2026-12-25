@@ -481,6 +481,9 @@ page frame and footer at 1280px and 360px with a synthetic page and map SDK.
 - [ ] `fitPadding` keeps fitted points clear of a sheet and refits when its
       page-state value changes. `onMapClick` runs on the map background, never
       on a marker, even when its label reads the selection and redraws.
+- [ ] With `markerOverlap: "group"` and `fitPadding: { bottom: "65%" }`, a group in
+      the lower part shows its grid once `overlayPadding` leaves room there, in
+      pixels or a percentage, and the map does not move.
 - [ ] Tick the box, close and reopen the Inspector: Save still works, and
       Discard unticks it. Saving to a server below `api.webpages-resolve` 1.34.0
       is refused with a message.

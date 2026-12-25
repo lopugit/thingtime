@@ -66,6 +66,13 @@ export function usesMarkerOverlapOrder(value: unknown): boolean {
 		('markerOverlapOrderPath' in props || 'markerOverlapLabels' in props));
 }
 
+/** The runtime that knows tt-mapbox overlayPadding; an older one keeps marker
+ * grids inside fitPadding. */
+export const OVERLAY_PADDING_REQUIREMENTS = { 'api.webpages-resolve': '1.48.0' } as const;
+export function usesOverlayPadding(value: unknown): boolean {
+	return hasAuthoredNode(value, ({ tag, chakra, props }) => (tag === 'tt-mapbox' || chakra === 'Mapbox') && !!props && typeof props === 'object' && 'overlayPadding' in props);
+}
+
 /** Older writers drop a Webpage's viewport field without an error. */
 export const APP_VIEWPORT_REQUIREMENTS = { 'api.things': '1.83.0', 'api.things-update': '1.43.0' } as const;
 
