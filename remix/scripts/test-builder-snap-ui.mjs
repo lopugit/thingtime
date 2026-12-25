@@ -256,29 +256,36 @@ try {
 	await drawer.page.mouse.up();
 	await drawer.context.close();
 
-	if (shots) for (const colorScheme of ['light', 'dark']) {
-		const view = await open('/', { colorScheme, deviceScaleFactor: 2 });
-		await view.settled(view.box, at(429));
-		await view.shot(`sheet-half-${colorScheme}.png`);
-		await view.touch('touchStart', 250, 450);
-		await view.move([250, 450], [250, 300]);
-		near(await view.box(), { top: 279, right: 360, moving: true }, 'mid-drag picture');
-		await view.shot(`sheet-mid-drag-${colorScheme}.png`);
-		await view.touch('touchCancel');
-		await view.settled(view.box, at(429));
+	// Pictures: a phone in light and dark, and a 1280px window in light.
+	const phone = { suffix: '', width: 360, rest: { half: 429, full: 78, peek: 724 }, options: { deviceScaleFactor: 2 } };
+	const desktop = { suffix: '-1280', width: 1280, rest: { half: 440, full: 80, peek: 744 }, options: { viewport: { width: 1280, height: 800 }, isMobile: false } };
+	if (shots) for (const [{ suffix, width, rest, options }, colorScheme] of [[phone, 'light'], [phone, 'dark'], [desktop, 'light']]) {
+		const name = (what) => `${what}-${colorScheme}${suffix}.png`;
+		const sheetAt = (top) => ({ top, right: width, moving: false });
+		const view = await open('/', { ...options, colorScheme });
+		await view.settled(view.box, sheetAt(rest.half));
+		await view.shot(name('sheet-half'));
+		if (width === 360) {
+			await view.touch('touchStart', 250, 450);
+			await view.move([250, 450], [250, 300]);
+			near(await view.box(), { top: 279, right: 360, moving: true }, 'mid-drag picture');
+			await view.shot(name('sheet-mid-drag'));
+			await view.touch('touchCancel');
+			await view.settled(view.box, sheetAt(rest.half));
+		}
 		await view.page.locator('.sheet-grab button').tap();
-		await view.settled(view.box, at(78));
-		await view.shot(`sheet-full-${colorScheme}.png`);
+		await view.settled(view.box, sheetAt(rest.full));
+		await view.shot(name('sheet-full'));
 		await view.page.locator('.sheet-grab button').tap();
-		await view.settled(view.box, at(724));
-		await view.shot(`sheet-peek-${colorScheme}.png`);
+		await view.settled(view.box, sheetAt(rest.peek));
+		await view.shot(name('sheet-peek'));
 		await view.context.close();
-		const side = await open('/?drawer', { colorScheme, deviceScaleFactor: 2 });
+		const side = await open('/?drawer', { ...options, colorScheme });
 		await side.settled(side.box, wide(64));
-		await side.shot(`drawer-narrow-${colorScheme}.png`);
+		await side.shot(name('drawer-narrow'));
 		await side.page.locator('.drawer-grab button').tap();
 		await side.settled(side.box, wide(280));
-		await side.shot(`drawer-open-${colorScheme}.png`);
+		await side.shot(name('drawer-open'));
 		await side.context.close();
 	}
 	assert.deepEqual(errors, []);
