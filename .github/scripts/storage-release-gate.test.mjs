@@ -134,12 +134,12 @@ test('monitor binds current production source, deduplicates failure and recovery
   const previous = Object.fromEntries(Object.keys(environment).map((key) => [key, process.env[key]]));
   Object.assign(process.env, environment);
   const statuses = [];
-  let healthy = true, race = false, aliasReads = 0, logReads = 0, providerFailure = null, coldReads = 0;
+  let healthy = true, alias = () => 'dpl_test', aliasReads = 0, logReads = 0, providerFailure = null, coldReads = 0;
   const fetcher = async (input, init = {}) => {
     const url = new URL(input);
     if (providerFailure === 'github' && url.hostname === 'api.github.com') return new Response('private provider response', { status: 403, headers: { 'x-ratelimit-remaining': '0' } });
     if (providerFailure === 'vercel' && url.hostname === 'api.vercel.com') return new Response('private provider response', { status: 403 });
-    if (url.pathname === '/v4/aliases/thingtime.com') return Response.json({ deploymentId: race && ++aliasReads > 1 ? 'dpl_new' : 'dpl_test' });
+    if (url.pathname === '/v4/aliases/thingtime.com') return Response.json({ deploymentId: alias(++aliasReads) });
     if (url.pathname === '/v13/deployments/dpl_test') return Response.json({ id: 'dpl_test', projectId: 'prj_test', target: 'production', meta: { githubCommitRef: 'main', githubCommitSha: 'a'.repeat(40) } });
     if (url.pathname === '/.well-known/thingtime-capabilities.json') return Response.json(manifest);
     if (url.pathname === '/api/v1/health/nitro') {
@@ -175,10 +175,28 @@ test('monitor binds current production source, deduplicates failure and recovery
     healthy = true;
     await monitor({ fetcher, runtimeLogs });
     assert.equal(statuses.length, 3); assert.equal(statuses.at(-1).state, 'success');
-    race = true; aliasReads = 0;
-    await assert.rejects(monitor({ fetcher, runtimeLogs }), /production-advanced/);
-    assert.equal(statuses.length, 3);
-    race = false; providerFailure = 'github';
+    // a release during the check: the same run checks the new production, whatever the old one answered
+    const seen = [], published = [...statuses];
+    const released = async (input, init) => {
+      const url = new URL(input);
+      if (url.pathname === '/v13/deployments/dpl_new') return Response.json({ id: 'dpl_new', projectId: 'prj_test', target: 'production', meta: { githubCommitRef: 'main', githubCommitSha: 'b'.repeat(40) } });
+      if (url.pathname.includes('/statuses/')) seen.push(url.pathname.split('/').at(-1));
+      return fetcher(input, init);
+    };
+    const newLogs = async (scope) => { seen.push(scope.deploymentId); };
+    alias = (read) => read === 1 ? 'dpl_test' : 'dpl_new'; aliasReads = 0; statuses.length = 0;
+    await monitor({ fetcher: released, runtimeLogs: newLogs });
+    assert.deepEqual(seen, ['dpl_test', 'dpl_new', 'b'.repeat(40)]);
+    // the new production is not ready: the run fails for it
+    aliasReads = 0; seen.length = 0; healthy = false;
+    await assert.rejects(monitor({ fetcher: released, runtimeLogs: newLogs }), { message: 'Storage release gate: storage-not-ready' });
+    assert.deepEqual(seen, ['b'.repeat(40)]); healthy = true;
+    // a second release during the second check ends the run
+    alias = (read) => read === 2 || read === 3 ? 'dpl_new' : 'dpl_test'; aliasReads = 0; seen.length = 0;
+    await assert.rejects(monitor({ fetcher: released, runtimeLogs: newLogs }), /production-advanced/);
+    assert.deepEqual(seen, ['dpl_test', 'dpl_new']);
+    alias = () => 'dpl_test'; statuses.splice(0, statuses.length, ...published);
+    providerFailure = 'github';
     await assert.rejects(monitor({ fetcher, runtimeLogs }), { message: 'Storage release gate: github-http-403-rate-limit-exhausted' });
     providerFailure = 'vercel';
     await assert.rejects(monitor({ fetcher, runtimeLogs }), { message: 'Storage release gate: vercel-http-403' });

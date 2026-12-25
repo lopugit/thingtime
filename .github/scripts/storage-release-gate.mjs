@@ -225,7 +225,7 @@ const recoveringSince = (latest) =>
 
 export const shouldPublishStatus = (latest, next) => !latest || latest.state !== next.state || latest.description !== next.description || latest.target_url !== next.target_url;
 
-export async function monitor({ fetcher = fetch, now = Date.now, runtimeLogs = checkRuntimeLogs, wait } = {}) {
+export async function monitor({ fetcher = fetch, now = Date.now, runtimeLogs = checkRuntimeLogs, wait, again = true } = {}) {
   const required = (key) => { if (!process.env[key]) throw failure(`missing-${key}`); return process.env[key]; };
   const provider = async (base, path, token, init = {}) => {
     const response = await fetcher(base + path, { ...init, redirect: 'error', signal: AbortSignal.timeout(30_000), headers: { Accept: 'application/json', Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } });
@@ -274,8 +274,12 @@ export async function monitor({ fetcher = fetch, now = Date.now, runtimeLogs = c
     state = recovering ? 'pending' : 'failure';
     code = `${remediation ? `${remediation}; ` : ''}${gateCode(error)}`;
   }
-  // An alias change makes this observation stale. A later run owns the new deployment.
-  if ((await vercel('/v4/aliases/thingtime.com')).deploymentId !== deployment.id) throw failure('production-advanced');
+  // An alias change makes this observation stale: it says nothing about the new
+  // deployment. Check that one now, once; a second change ends the run.
+  if ((await vercel('/v4/aliases/thingtime.com')).deploymentId !== deployment.id) {
+    if (!again) throw failure('production-advanced');
+    return monitor({ fetcher, now, runtimeLogs, wait, again: false });
+  }
   const repo = required('GITHUB_REPOSITORY');
   if (repo !== 'lopugit/thingtime') throw failure('repository-mismatch');
   const github = (path, init) => provider('https://api.github.com', `/repos/${repo}${path}`, required('GH_TOKEN'), init);
