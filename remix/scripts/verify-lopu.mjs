@@ -213,7 +213,9 @@ const reply = async (cookie, body) => {
   }
   buffer += decoder.decode();
   if (buffer.trim()) take(buffer);
-  return { status: response.status, contentType, events, body: null, invalidLines };
+  // The first event says that the message is saved; the checks below read from `meta` on.
+  const accepted = events[0]?.type === 'accepted' ? events.shift() : null;
+  return { status: response.status, contentType, accepted, events, body: null, invalidLines };
 };
 
 const summarize = () => {
@@ -545,6 +547,8 @@ const run = async () => {
   }
 
   console.log('\nB. model catalog');
+  // An admin loads the catalog once on a new database.
+  if (admin) await api('/api/v1/admin/ai/models', { cookie: admin.cookie, method: 'POST', body: { seed: true } });
   const models = await api('/api/v1/ai/models');
   const modelRows = Array.isArray(models.body?.models) ? models.body.models : [];
   check('GET /ai/models is public and 200', models.status === 200 && models.body?.ok === true);
@@ -606,7 +610,8 @@ const run = async () => {
   const built = await reply(user.cookie, { chatId, text: 'Build me a page with a card component', requestId: firstRequest });
   check('reply streams NDJSON', built.status === 200 && built.contentType.includes('application/x-ndjson') && built.invalidLines === 0 && built.events.length > 0, `status ${built.status} ${built.contentType} ${JSON.stringify(built.body)}`);
   const meta = built.events[0];
-  check('meta is the first event and names the chat + request', meta?.type === 'meta' && meta.chatId === chatId && meta.requestId === firstRequest && typeof meta.userMessageId === 'string' && typeof meta.label === 'string');
+  check('the message is accepted before the answer starts', built.accepted?.chatId === chatId && built.accepted.requestId === firstRequest && built.accepted.userMessageId === meta?.userMessageId);
+  check('meta comes next and names the chat + request', meta?.type === 'meta' && meta.chatId === chatId && meta.requestId === firstRequest && typeof meta.userMessageId === 'string' && typeof meta.label === 'string');
   const testProvider = meta?.provider === 'test';
   if (!testProvider) skip('provider is the scripted test provider', `provider=${meta?.provider} — run the server with LOPU_CHAT_PROVIDER=test for the tool checks`);
   else check('provider is the scripted test provider', true);
