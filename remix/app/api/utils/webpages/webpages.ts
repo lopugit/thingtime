@@ -66,15 +66,19 @@ const collectComponentRefs = (blocks: unknown, refs: Set<string>): void => { for
 // ref: shareId of the page's owner or Thingtime → seeded platform doc
 // (component-<ref>) → that owner's latest componentKey match → any other
 // visible shareId.
-const resolveComponents = async (
+const resolveComponents = async (...args: Parameters<typeof pickComponents>): Promise<{ components: PublicThing[]; refs: Record<string, string | null> }> => {
+	const { docs, refs } = await pickComponents(...args);
+	return { components: args[3]?.capture ? docs.map(doc => ({ id: doc.shareId, crystal: doc.crystal })) as PublicThing[] : await toPublicThings(docs, args[0]), refs };
+};
+const pickComponents = async (
 	viewer: Viewer,
 	page: ThingDoc | null,
 	inheritAudience = true,
 	storage?: { collection: any; session: any; capture: true }
-): Promise<{ components: PublicThing[]; refs: Record<string, string | null> }> => {
+): Promise<{ docs: ThingDoc[]; refs: Record<string, string | null> }> => {
 	const wanted = new Set<string>();
 	collectComponentRefs(page?.crystal?.blocks, wanted);
-	if (!wanted.size) return { components: [], refs: {} };
+	if (!wanted.size) return { docs: [], refs: {} };
 
 	const refs = [...wanted];
 	const slugRefs = refs.filter((ref) => COMPONENT_KEY_PATTERN.test(ref));
@@ -151,10 +155,7 @@ const resolveComponents = async (
 		if (doc?.shareId) picked.set(doc.shareId, doc);
 	}
 
-	const components = storage?.capture
-		? [...picked.values()].map(doc => ({ id: doc.shareId, crystal: doc.crystal })) as PublicThing[]
-		: await toPublicThings([...picked.values()], viewer);
-	return { components, refs: resolved };
+	return { docs: [...picked.values()], refs: resolved };
 };
 
 /** Same resolver and audience boundary as the live page, reading component
@@ -198,8 +199,10 @@ const resultFor = async (
 	source: 'user' | 'system' | null
 ): Promise<ResolveWebpageResult | Fail> => {
 	if (doc && !(await canViewInherited(doc, viewer))) return fail(404, 'Webpage not found');
-	const { components, refs } = await resolveComponents(viewer, doc);
-	const page = doc ? (await toPublicThings([doc], viewer))[0] || null : null;
+	const { docs, refs } = await pickComponents(viewer, doc);
+	// One round of database reads for the page and its Components together.
+	const components = await toPublicThings(doc ? [...docs, doc] : docs, viewer);
+	const page = (doc && components.pop()) || null;
 	return { ok: true, page, source: page ? source : null, components, refs, featureLimits: featureLimitsToWire(await accountFeatureLimits({ id: doc?.ownerId })) };
 };
 
