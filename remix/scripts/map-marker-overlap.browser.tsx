@@ -17,6 +17,8 @@ import type { WebpageBlock } from '../app/components/Builder/webpageBlocks';
 // ?other adds a child with a part no map reads. ?plan is a full map: 51 numbered
 // stops, one selected, among 100 small addresses; ?pad keeps its edges clear.
 // ?spot puts the tight group on one point, ?max=<z> is the closest zoom and
+// ?named is a map of made-up stops with a name under each pin, out of order; ?labels
+// and ?order set markerOverlapLabels and markerOverlapOrderPath;
 // ?controls draws zoom buttons and an attribution as the SDK does.
 const search = new URLSearchParams(window.location.search);
 const DEGREE = 1024; // pixels per degree at zoom 10
@@ -63,6 +65,8 @@ class FlatMap {
 		this.fire('move');
 		if (last) this.fire('moveend');
 	}
+	/** What a zoom gesture does before its first step; step(view, true) ends it. */
+	startZoom() { this.fire('zoomstart'); }
 	jumpTo(view: { zoom?: number; center?: [number, number] }) { this.step(view, true); }
 	cameraForBounds(bounds: Bounds, options: { maxZoom: number }): { zoom: number; center: [number, number] } {
 		const xs = bounds.at.map(([lng]) => lng), ys = bounds.at.map(([, lat]) => lat);
@@ -112,13 +116,21 @@ const spread = (total: number, columns: number, first: number, more = {}) => Arr
 	return place(first + index, ((index % columns) + 0.2 + random() * 0.6) / columns * width - width / 2, (Math.floor(index / columns) + 0.2 + random() * 0.6) / rows * height - height / 2, more);
 });
 const across = window.innerWidth < 600 ? [6, 9] : [11, 16];
-fixture.points = search.has('plan') ? [...spread(51, across[0], 1).map((point, index) => ({ ...point, selected: index === 20 })), ...spread(100, across[1], 101, { markerLabel: '\u00b7', color: '#7d8597' }).map((point, index) => ({ ...point, label: `Address ${index + 1}` }))] : search.has('four') ? [place(1, -200, 0), place(2, -180, 0), place(3, 0, 0), place(4, 300, 0)] : count ? Array.from({ length: count }, (_, index) => place(index + 1, (random() - 0.5) * 1100, (random() - 0.5) * 560)) : [
+// Six stops share a corner and some neighbours stand so close that their names meet.
+const names = ['Harbour', 'Old Mill', 'Station Square', 'Rose Garden', 'North Gate', 'Bakery Lane', 'Museum', 'Ferry Steps', 'Upper Meadow', 'Market Hall', 'Chapel Hill', 'Lighthouse', 'Willow Bend', 'Clock Tower', 'Quarry Road', 'Fountain Court', 'East Pier', 'Orchard Way', 'Stone Bridge', 'Library'];
+const narrow = window.innerWidth < 600;
+const named = () => names.map((name, index) => {
+	const at = index + 1, corner = [3, 6, 9, 10, 12, 17].indexOf(at), column = index % (narrow ? 4 : 5), row = Math.floor(index / (narrow ? 4 : 5));
+	const [x, y] = corner >= 0 ? [(narrow ? -70 : -60) + (corner % 3) * 9, 20 + Math.floor(corner / 3) * 9] : narrow ? [-140 + column * 84 + random() * 22, -260 + row * 116 + random() * 40] : [-440 + column * 200 + (row % 2) * 90 + random() * 60, -230 + row * 124 + random() * 60];
+	return place(at, x, y, { label: name, selected: at === 14 });
+}).sort((a, b) => (Number(a.markerLabel) * 7) % 23 - (Number(b.markerLabel) * 7) % 23);
+fixture.points = search.has('named') ? named() : search.has('plan') ? [...spread(51, across[0], 1).map((point, index) => ({ ...point, selected: index === 20 })), ...spread(100, across[1], 101, { markerLabel: '\u00b7', color: '#7d8597' }).map((point, index) => ({ ...point, label: `Address ${index + 1}` }))] : search.has('four') ? [place(1, -200, 0), place(2, -180, 0), place(3, 0, 0), place(4, 300, 0)] : count ? Array.from({ length: count }, (_, index) => place(index + 1, (random() - 0.5) * 1100, (random() - 0.5) * 560)) : [
 	// The tight group is numbered 11 and up; the others stand alone.
 	...Array.from({ length: tight }, (_, index) => place(11 + index, edge + (search.has('spot') ? 0 : (index % 3) * 9 - 9), search.has('spot') ? 0 : Math.floor(index / 3) * 9 - 9)),
 	place(1, -140, -150), place(2, 110, 160), place(3, -120, 170, { markerLabel: 'A' })
 ];
 
-const pin = { id: 'pin', type: 'element', tag: 'button', props: { type: 'button', 'data-tt-action': '$ui', 'data-tt-action-inputs': { op: 'query', params: { place: '{point.id}' } }, 'aria-label': '{point.label}', className: 'pin', style: { background: '{point.color}' } }, children: [{ id: 'pin-text', type: 'element', tag: 'span', text: '{point.markerLabel}' }] };
+const pin = { id: 'pin', type: 'element', tag: 'button', props: { type: 'button', 'data-tt-action': '$ui', 'data-tt-action-inputs': { op: 'query', params: { place: '{point.id}' } }, 'aria-label': '{point.label}', className: 'pin', style: { background: '{point.color}' } }, children: [{ id: 'pin-text', type: 'element', tag: 'span', text: '{point.markerLabel}' }, ...(search.has('named') ? [{ id: 'pin-name', type: 'element', tag: 'span', props: { 'data-tt-map-overlap-label': 'true', className: 'name' }, text: '{point.label}' }] : [])] };
 const draft = { id: 'draft', type: 'element', tag: 'input', props: { name: 'draft', 'aria-label': 'Draft for {point.label}', className: 'draft' } };
 // 220 px for four markers and 44 for two; other counts lie between.
 const wide = { id: 'wide', type: 'element', tag: 'span', part: 'overlap', text: '{markerGroup.count}', props: { style: { display: 'block', width: { ttExpr: ['if', { ttExpr: ['eq', '{markerGroup.count}', 4] }, '220px', { ttExpr: ['if', { ttExpr: ['eq', '{markerGroup.count}', 2] }, '20px', { ttExpr: ['concat', { ttExpr: ['add', 30, { ttExpr: ['mul', 13, { ttExpr: ['mod', '{markerGroup.count}', 7] }] }] }, 'px'] }] }] } } } };
@@ -128,7 +140,7 @@ const long = { id: 'long', type: 'element', tag: 'span', part: 'overlap', text: 
 const styled = (map: unknown) => (search.has('styled') ? [{ id: 'style', type: 'element', tag: 'tt-style', props: { rules: [{ selector: '.tt-map-overlap-face', declarations: { background: '#2f6f5e', padding: '10px 14px' } }, { selector: '.tt-map-overlap-grid .pin', declarations: { height: '24px' } }] }, children: map }] : map);
 const blocks = (points: unknown[]) => styled([
 	{ id: 'map', type: 'element', tag: 'tt-mapbox', props: { title: 'Places', vaultId: 'synthetic-vault', height: Math.min(640, window.innerHeight), center: [145, -37], zoom: Number(search.get('zoom') || 10), fitBounds: false, points, ...(search.has('pad') ? { fitPadding: { top: 90, right: 20, bottom: 120, left: 20 } } : {}),
-		...(search.has('overlap') ? { markerOverlap: search.get('overlap') } : {}), onMapClick: [{ op: 'query', params: { place: 'none' } }] },
+		...(search.has('overlap') ? { markerOverlap: search.get('overlap') } : {}), ...(search.has('labels') ? { markerOverlapLabels: search.get('labels') } : {}), ...(search.has('order') ? { markerOverlapOrderPath: search.get('order') } : {}), onMapClick: [{ op: 'query', params: { place: 'none' } }] },
 	children: [...(search.has('pins') ? [] : [pin, ...(search.has('draft') ? [draft] : [])]), ...(search.has('other') ? [other] : []), ...(search.has('wide') ? [wide] : []), ...(search.has('slot') ? [slot] : []), ...(search.has('long') ? [long] : [])] }
 ]) as unknown as WebpageBlock[];
 

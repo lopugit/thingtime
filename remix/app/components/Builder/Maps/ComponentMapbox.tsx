@@ -17,8 +17,8 @@ import { loadMapbox } from './mapboxSdk';
 import { mapboxPointsSource } from './mapboxSource';
 import { activeMapboxNavigation, boundMapboxPadding, mapboxFavouritePoints, mapboxFitPadding, mapboxHeight, markerSelection, mapboxOrderedRoutePoints, mapboxPoints, mapboxRoute, mapboxRouteSegments, mapboxStyle, publicMapboxToken, validCoordinates, type LngLat, type MapboxPoint } from './mapboxData';
 import { mapboxPointKey, mapboxMarkerVisual, scaleMapboxMarker, updateMapboxOverlay, type MapboxOverlayData } from './mapboxOverlay';
-import { groupMapboxMarkers, mapboxMarkerOrder } from './mapboxGrouping';
-import { createMapboxOverlap, overlapStyles, type MapboxOverlap, type ShownOverlap } from './mapboxOverlap';
+import { groupMapboxMarkers, mapboxMarkerOrder, orderOverlapMarkers, overlapMemberOrder } from './mapboxGrouping';
+import { createMapboxOverlap, overlapLabelStyles, overlapStyles, type MapboxOverlap, type ShownOverlap } from './mapboxOverlap';
 import { mapboxMarkerScale, observeMapboxZoom } from './mapboxScale';
 import { observeMapboxContainer } from './mapboxResize';
 
@@ -31,6 +31,8 @@ type MapProps = {
 	/** Drawn inside the marker that stands for several (markerOverlap "group"). */
 	overlapContent?: React.ReactNode;
 	markerOverlap?: unknown;
+	markerOverlapOrderPath?: unknown;
+	markerOverlapLabels?: unknown;
 	markerReads?: MarkerReads;
 	markerGroupPath?: unknown;
 	markerOrderPath?: unknown;
@@ -117,7 +119,7 @@ export function ComponentMapbox(props: MapProps) {
 	return <MapboxViewport key={user?.id || 'anonymous'} {...props} />;
 }
 
-function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource, route, routeColor, routeSegments, fitBounds, fitPadding, onMapClick, height, title, markerContent, overlapContent, markerOverlap, markerReads, markerGroupPath, markerOrderPath, markerScale, markerScaleWithZoom, markerScaleReferenceZoom,
+function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource, route, routeColor, routeSegments, fitBounds, fitPadding, onMapClick, height, title, markerContent, overlapContent, markerOverlap, markerOverlapOrderPath, markerOverlapLabels, markerReads, markerGroupPath, markerOrderPath, markerScale, markerScaleWithZoom, markerScaleReferenceZoom,
 	favouritesSource, routeSource, showFavourites, selectedFavouriteId, selectedRoutePointId,
 	onSelectQuery, onRouteSelectQuery, onSelectQueryParams, onRouteSelectQueryParams, onSelectState, onRouteSelectState, queryScope, focusPoint, focusZoom, transientRoute, routeId }: MapProps) {
 	const enabled = React.useContext(NativeControlsEnabled);
@@ -171,6 +173,9 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 	const pinScaleRef = React.useRef(markerMap.markerScale);
 	const groupsOverlaps = markerOverlap === 'group';
 	const slotted = groupsOverlaps && overlapContent !== undefined && overlapContent !== null;
+	const hidesLabels = groupsOverlaps && markerOverlapLabels === 'hide';
+	const hidesLabelsRef = React.useRef(hidesLabels);
+	hidesLabelsRef.current = hidesLabels;
 	const paddedRef = React.useRef(false);
 	paddedRef.current = fitPadding !== undefined && fitPadding !== null;
 	const slottedRef = React.useRef(slotted);
@@ -204,7 +209,8 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 	const routePoints: MapboxPoint[] = stops.map((point, index) => ({ ...point, group: 'route', markerLabel: point.markerLabel ?? String(index + 1), color: '#c4513c', selected: point.id === selectedRoutePointId }));
 	const favouritePoints = showFavourites === false || showFavourites === 'false' ? [] : mapboxFavouritePoints(favouriteResult?.items).map((point) => ({ ...point, selected: point.id === selectedFavouriteId }));
 	const originalMarkers = [...favouritePoints, ...mapboxPoints(points), ...mapboxPoints(extraPoints.scope.result), ...routePoints];
-	const markers = groupMapboxMarkers(originalMarkers, markerGroupPath);
+	const associated = groupMapboxMarkers(originalMarkers, markerGroupPath);
+	const markers = groupsOverlaps ? orderOverlapMarkers(associated, markerOverlapOrderPath) : associated;
 	const line = mapboxRoute(navigation?.geometry ?? route);
 	// This component renders often; large segment lists must not be reworked.
 	const segments = React.useMemo(() => mapboxRouteSegments(routeSegments), [routeSegments]);
@@ -212,6 +218,7 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 	// Original rows belong to the authored portal scope. The SDK overlay only
 	// needs normalized fields and should not refresh for unrelated row changes.
 	const overlayPoint = ({ item: _item, markerGroup: _group, ...point }: MapboxPoint) => point;
+	const authoredPoint = ({ overlapOrder: _order, ...point }: MapboxPoint) => overlayPoint(point);
 	const dataKey = JSON.stringify({ points: markers.map(point => ({ ...overlayPoint(point), order: mapboxMarkerOrder(point, markerOrderPath) })), route: line, ...(typeof routeColor === 'string' ? { routeColor } : {}), center: origin, zoom: scale, fitBounds: fitBounds !== false, fitPadding: mapboxFitPadding(fitPadding), fitPoints: (routePoints.length ? routePoints : originalMarkers).filter(point => point.fitBounds !== false).map(overlayPoint), ...(routePoints.length || navigation ? { lineColor: '#c4513c' } : {}) });
 	// The load callback always reads the newest data, even if props change while the SDK loads.
 	const data = React.useMemo<MapboxOverlayData>(() => ({ ...JSON.parse(dataKey), ...(segments.length ? { routeSegments: segments } : {}) }), [dataKey, segments]);
@@ -253,11 +260,12 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 				padding: () => boundMapboxPadding(dataRef.current.fitPadding ?? mapboxFitPadding(undefined), element.clientWidth, element.clientHeight),
 				area: () => (paddedRef.current ? boundMapboxPadding(dataRef.current.fitPadding ?? mapboxFitPadding(undefined), element.clientWidth, element.clientHeight) : { top: 0, right: 0, bottom: 0, left: 0 }),
 				slotted: () => slottedRef.current,
+				labels: () => hidesLabelsRef.current,
 				// At once, so a fixed marker is measured with its own content. The empty
 				// list also comes from an effect's cleanup, where React cannot flush.
 				onChange: (sets) => { overlapSets.current = sets; if (sets.length) flushSync(() => overlapSets.show(sets)); else overlapSets.show(sets); }
 			});
-			overlapRef.current.update(data.points.map((point, index) => ({ key: mapboxPointKey(point), pin: pinsRef.current[index], selected: point.selected || point.markerGroup?.selected })));
+			overlapRef.current.update(data.points.map((point, index) => ({ key: mapboxPointKey(point), pin: pinsRef.current[index], selected: point.selected || point.markerGroup?.selected, order: point.overlapOrder })));
 		}
 		const prior = viewportRef.current;
 		if ((!data.fitBounds || (!data.points.length && !data.route && !data.routeSegments)) &&
@@ -361,7 +369,7 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 		};
 	}, [enabled, id, style, characterId, composedMarkers]);
 
-	React.useEffect(() => { applyDataRef.current(); }, [dataKey, segmentsKey, composedMarkers, groupsOverlaps]);
+	React.useEffect(() => { applyDataRef.current(); }, [dataKey, segmentsKey, composedMarkers, groupsOverlaps, hidesLabels]);
 	// eslint-disable-next-line react-hooks/exhaustive-deps -- the camera itself calls scalePins
 	React.useLayoutEffect(scalePins, [markerScale, markerScaleWithZoom, markerScaleReferenceZoom]);
 	// The fixed markers' template or the page state it reads changed.
@@ -376,7 +384,7 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 
 	const markerPoint = (point: MapboxPoint) => {
 		const representative = point.markerGroup?.members[0].point ?? point;
-		const boundPoint = { ...overlayPoint(representative), ...(point.appearance ? { appearance: { ...point.appearance, avatarSrc: characterMediaUrl(point.appearance.avatarSrc, characterId) ?? '' } } : {}) };
+		const boundPoint = { ...authoredPoint(representative), ...(point.appearance ? { appearance: { ...point.appearance, avatarSrc: characterMediaUrl(point.appearance.avatarSrc, characterId) ?? '' } } : {}) };
 		return { markerGroup: point.markerGroup ?? null, point: boundPoint, item: point.item ?? boundPoint };
 	};
 	const pointByKey = new Map(slotted ? markers.map((point) => [mapboxPointKey(point), point]) : []);
@@ -386,6 +394,8 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 		if (!points.length) return null;
 		const members = points.map(markerPoint);
 		const rows = points.flatMap((point, index) => point.markerGroup?.members ?? [{ point: members[index].point, item: members[index].item }]);
+		const compare = overlapMemberOrder(markerOverlapOrderPath);
+		if (compare) rows.sort(compare);
 		return { point: members[0].point, item: members[0].item, markerGroup: { key: set.key, count: members.length, selected: points.some((point) => point.selected), members, rows, first: members[0], last: members[members.length - 1] } };
 	};
 
@@ -394,7 +404,7 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 	const sourceError = favouriteConfig.error || routeConfig.error || pointConfig.error || favourites.scope.error || selectedRoute.scope.error ||
 		(pointConfig.binding?.showError !== false && extraPoints.scope.error);
 	return <div style={{ width: '100%', minWidth: 0, ...(height === '100%' ? { height: '100%' } : {}) }}>
-		<style>{markerHitTargets}{groupsOverlaps ? overlapStyles : null}</style>
+		<style>{markerHitTargets}{groupsOverlaps ? overlapStyles : null}{hidesLabels ? overlapLabelStyles : null}</style>
 		{error ? <p role="alert" style={{ color: 'var(--tt-muted, #5a5a66)' }}>{error}</p> : null}
 		{sourceError ? <p role="alert">Map records could not refresh. {sourceError}</p> : null}
 		<div ref={host} role="region" aria-label={label} tabIndex={0}

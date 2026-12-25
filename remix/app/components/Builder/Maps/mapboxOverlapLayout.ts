@@ -10,7 +10,7 @@ export type OverlapSide = 'right' | 'left' | 'above' | 'below' | 'none';
 export type OverlapBox = { left: number; top: number; right: number; bottom: number };
 /** Markers that share one fixed marker, whose centre is x, y. */
 export type OverlapSet = {
-	/** Indexes into the markers given, ascending: the page's point order. */
+	/** Indexes into the markers given, in grid order: ascending unless an order is given. */
 	members: number[];
 	x: number;
 	y: number;
@@ -83,11 +83,13 @@ function connected(boxes: readonly OverlapBox[]): number[] {
  * cover each other, and any marker or set that a fixed marker would cover. A
  * grid takes no part, so it never pulls a neighbour in. Joining repeats until
  * nothing is covered: each round leaves fewer boxes, so it ends. */
-export function overlapSets(markers: readonly OverlapMarker[], { gap, fixed }: {
+export function overlapSets(markers: readonly OverlapMarker[], { gap, fixed, order = (a, b) => a - b }: {
 	/** The clear space between grid cells. */
 	gap: number;
 	/** The size of the fixed marker that stands for these members. */
 	fixed: (members: number[]) => OverlapSize;
+	/** The order of members in their grid. */
+	order?: (a: number, b: number) => number;
 }): OverlapSet[] {
 	let groups: { members: number[]; box: OverlapBox; set?: OverlapSet }[] = markers.map((marker, index) => ({ members: [index], box: around(marker.x, marker.y, marker) }));
 	for (;;) {
@@ -96,7 +98,7 @@ export function overlapSets(markers: readonly OverlapMarker[], { gap, fixed }: {
 		if (joined.size === own.length) return own.flatMap(({ set }) => set ?? []);
 		groups = [...joined.values()].map((parts) => {
 			if (parts.length === 1) return own[parts[0]];
-			const members = parts.flatMap((part) => own[part].members).sort((a, b) => a - b);
+			const members = parts.flatMap((part) => own[part].members).sort(order);
 			const set = makeSet(members, markers, gap, fixed(members));
 			return { members, box: set.box, set };
 		}).sort((a, b) => a.members[0] - b.members[0]);
@@ -105,7 +107,7 @@ export function overlapSets(markers: readonly OverlapMarker[], { gap, fixed }: {
 
 /** Gives each set's grid a place where it covers nothing and lies in the area
  * that shows. The selected set chooses first, then the smaller ones. */
-export function placeOverlapGrids(sets: readonly OverlapSet[], markers: readonly OverlapMarker[], { area, occupied = [], gap, tie, selected, last }: {
+export function placeOverlapGrids(sets: readonly OverlapSet[], markers: readonly OverlapMarker[], { area, occupied = [], gap, tie, selected, last, waits }: {
 	/** The part of the map a grid may use. */
 	area: OverlapBox;
 	/** What lies over the map, such as its zoom buttons. */
@@ -117,13 +119,15 @@ export function placeOverlapGrids(sets: readonly OverlapSet[], markers: readonly
 	selected?: (set: OverlapSet) => boolean;
 	/** The side this set had; it stays there while it fits, so a small pan never makes it jump. */
 	last?: (set: OverlapSet) => OverlapSide | undefined;
+	/** Sets that get no grid for now. */
+	waits?: (set: OverlapSet) => boolean;
 }): PlacedOverlapSet[] {
 	const grouped = new Set(sets.flatMap(({ members }) => members));
 	const taken = [...occupied, ...sets.map(({ box }) => box), ...markers.flatMap((marker, index) => (grouped.has(index) ? [] : around(marker.x, marker.y, marker)))].filter((box) => touches(box, area, gap));
 	const find = (set: OverlapSet): PlacedOverlapSet => {
 		const { x, y, box, grid } = set, fixed = { width: box.right - box.left, height: box.bottom - box.top };
 		const none: PlacedOverlapSet = { ...set, side: 'none', shift: 0, place: null };
-		if (grid.width > area.right - area.left || grid.height > area.bottom - area.top) return none;
+		if (waits?.(set) || grid.width > area.right - area.left || grid.height > area.bottom - area.top) return none;
 		const before = last?.(set);
 		for (const side of new Set<OverlapSide>([...(before && before !== 'none' ? [before] : []), 'right', 'left', 'above', 'below'])) {
 			const beside = side === 'right' || side === 'left';
@@ -180,4 +184,23 @@ export function openOverlapGrid({ x, y, box, cell, columns: usual, members: { le
 	const off = ({ columns }: { columns: number }) => Math.abs(columns - usual);
 	const { share: _share, ...best } = places.map(fit).reduce((best, next) => (next.share > best.share || (next.share === best.share && off(next) < off(best)) ? next : best));
 	return best;
+}
+
+/** Which labels to hide, given in the order that keeps them: one that would
+ * cover a marker, a fixed marker or a grid (`boxes`), or a label that stays. */
+export function hiddenOverlapLabels(labels: readonly {
+	/** Null while it has no place of its own, as in a grid. */
+	box: OverlapBox | null;
+	/** The box of its own marker. */
+	own?: number;
+	/** Stays whatever it covers, and others give way to it. */
+	always?: boolean;
+}[], boxes: readonly OverlapBox[]): boolean[] {
+	const kept = labels.flatMap(({ box, always }) => (always && box ? [box] : []));
+	return labels.map(({ box, own, always }) => {
+		if (always) return false;
+		if (!box || boxes.some((other, index) => index !== own && touches(box, other, 0)) || kept.some((other) => touches(box, other, 0))) return true;
+		kept.push(box);
+		return false;
+	});
 }
