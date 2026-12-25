@@ -1528,6 +1528,8 @@ export type CreateThingHooks = {
 	appWritten?: AppWritten;
 	/** Trusted: the copied original waits for the copier, so the copy does as well (contentApproval.ts). */
 	restored?: 'copy';
+	/** Trusted: the content comes from another deployment, so nobody saved it here (contentApproval.ts). */
+	fromElsewhere?: boolean;
 	/** Trusted: the record that the copied or restored Thing had (sharedParts.ts). */
 	sharedPartIds?: string[];
 	uniqueKeys?: Binary[];
@@ -1917,6 +1919,7 @@ export const createThing = async (
 	const timelineCapture = ownerId !== 'system' && !app?.sandbox && !hooks.recordsOwnHistory ? hooks.timelineCapture ?? newThingMutationCapture(viewer?.id ?? ownerId) : null;
 	const approvalSave = approvalSaveOf(viewer, app, null, doc, hooks.timelineCapture ?? timelineCapture);
 	if (hooks.restored) approvalSave.restored = hooks.restored;
+	if (hooks.fromElsewhere) Object.assign(approvalSave, savedElsewhere(approvalSave));
   try {
 		const chosenId = !!shareId && ownerId !== 'system';
 		if (chosenId || doc.sharesPostAudience || billable || registeredApp || target || doc.folderId || hooks.afterInsert || timelineCapture || approvalKind(doc) || changesTranscript(null, doc) || hooks.transaction || partitionAcl(acl, doc.appId).relational.length || tokenAclDoc.length) {
@@ -4857,6 +4860,10 @@ const approvalSaveOf = (viewer: Viewer, app: AppLens, before: ThingDoc | null, a
 	};
 };
 
+/** Content that another deployment sends is nobody's own save here. What its owner
+ * approved here stays approved, because the hash decides that. */
+const savedElsewhere = ({ by }: ContentSave): Pick<ContentSave, 'own' | 'limited' | 'by'> => ({ own: false, limited: null, by: by && { actorId: by.actorId, via: null } });
+
 /** Whether this person or token may name a Thing in a document that others read. */
 export const mayNamePart = async (viewer: Viewer, doc: ThingDoc): Promise<boolean> => {
   if (!namesAreLimited(viewer)) return canViewInherited(doc, viewer);
@@ -6328,7 +6335,7 @@ export const updateThing = async (
   viewerInput: string | Viewer,
   shareId: unknown,
   input: UpdateThingInput,
-  options: { ownerPostWrite?: boolean; appWritten?: AppWritten; ownProgramEdit?: (edit: UpdatedAction) => Promise<void>; ownerSaved?: string; replaceCrystal?: boolean; wholeAnswer?: boolean; recordsOwnHistory?: boolean; expectedUpdatedAt?: unknown; expectedAclRevision?: string | null; storageCloudWrite?: { expectedRevision: string | null; attachmentIds?: readonly unknown[] }; timeline?: { expectedHeadId: string; capture: ThingMutationCapture; beforeCommit?: (transaction: ThingWriteTransaction) => Promise<void> } } = {},
+  options: { ownerPostWrite?: boolean; appWritten?: AppWritten; fromElsewhere?: boolean; ownProgramEdit?: (edit: UpdatedAction) => Promise<void>; ownerSaved?: string; replaceCrystal?: boolean; wholeAnswer?: boolean; recordsOwnHistory?: boolean; expectedUpdatedAt?: unknown; expectedAclRevision?: string | null; storageCloudWrite?: { expectedRevision: string | null; attachmentIds?: readonly unknown[] }; timeline?: { expectedHeadId: string; capture: ThingMutationCapture; beforeCommit?: (transaction: ThingWriteTransaction) => Promise<void> } } = {},
   app: AppLens = null
 ): Promise<Fail | { ok: true; thing: PublicThing; post: PublicPost | null }> => {
   const viewer = asViewer(viewerInput);
@@ -6702,6 +6709,7 @@ export const updateThing = async (
 	// These always take the transaction below, also without History.
 	const approvalChange = approvalKind(doc) || approvalKind({ ...doc, ...set });
 	const approvalSave = approvalSaveOf(typeof viewerInput === 'string' ? null : viewer, app, doc, { ...doc, ...set }, options.timeline?.capture ?? timelineCapture, options.expectedUpdatedAt !== undefined && options.expectedUpdatedAt !== null);
+	if (options.fromElsewhere) Object.assign(approvalSave, savedElsewhere(approvalSave));
 	// The Action editor's "Save and approve" names the whole content that it showed.
 	if (timelineCapture?.ownerSaved && !writtenByProgram() && approvalKind(doc) === 'action' && approvalKind({ ...doc, ...set }) === 'action') {
 		if (approvalHash(doc) !== timelineCapture.ownerSaved) return fail(409, 'This Action changed. Look at it again, then save and approve.');
@@ -6874,8 +6882,8 @@ export const upsertThing = async (
   input: CreateThingInput,
   viewer: Viewer = null,
   app: AppLens = null,
-  /** Trusted: the Thing comes from a place where an app wrote it. */
-  hooks: Pick<CreateThingHooks, 'appWritten'> = {}
+  /** Trusted: where the Thing comes from. `restored` is for a new Thing only. */
+  { restored, ...hooks }: Pick<CreateThingHooks, 'appWritten' | 'fromElsewhere' | 'restored'> = {}
 ): Promise<Fail | { ok: true; created: boolean; thing: PublicThing; post: PublicPost | null }> => {
   const shareId = sanitizeShareId(input.shareId);
   if (isFail(shareId)) return shareId;
@@ -6883,7 +6891,7 @@ export const upsertThing = async (
 
   const existing = await findThing(shareId);
   if (!existing) {
-    const created = await createThing(ownerId, { ...input, shareId }, viewer, app, hooks);
+    const created = await createThing(ownerId, { ...input, shareId }, viewer, app, { ...hooks, restored });
     if (isFail(created)) {
       // An id that this account may not choose reads like the Thing of another one.
       return created.error === ID_TAKEN && (await findThing(shareId))?.ownerId !== ownerId ? fail(404, 'Thing not found') : created;

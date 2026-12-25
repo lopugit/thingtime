@@ -1,4 +1,5 @@
 import type { TokenPermissionId } from '~/api/utils/auth/permissions';
+import { newDocumentWaits } from '~/api/utils/things/contentReview';
 import { drawnThings } from '~/api/utils/actions/renderedRun';
 import { ownProgramEdit, ownerSaved } from '~/api/utils/actions/ownProgramEdit';
 import { withFoundPostBrowser, foundPostVisitIp } from '~/api/utils/things/foundPostRequest';
@@ -422,7 +423,7 @@ export const action = async ({ request }: { request: Request }) => {
       );
     }
     if (isUnified) {
-      const result = await createThing(user.id, bodyForCreate, viewer, app, { ...attachmentHooks, ownerPostWrite: actor.kind === 'user' });
+      const result = await createThing(user.id, bodyForCreate, viewer, app, { ...attachmentHooks, ...(await newDocumentWaits(viewer, bodyForCreate)), ownerPostWrite: actor.kind === 'user' });
       if (result.ok === false) {
         return json({ ok: false, error: result.error }, { status: result.status, headers: cors });
       }
@@ -452,7 +453,7 @@ export const action = async ({ request }: { request: Request }) => {
   }
 
   if (method === 'PUT') {
-    const result = await upsertThing(user.id, { ...body, shareId: body?.shareId ?? body?.id }, viewer, app);
+    const result = await upsertThing(user.id, { ...body, shareId: body?.shareId ?? body?.id }, viewer, app, await newDocumentWaits(viewer, body ?? {}));
     if (result.ok === false) {
       return json({ ok: false, error: result.error }, { status: result.status, headers: cors });
     }

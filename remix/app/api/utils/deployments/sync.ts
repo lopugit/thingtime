@@ -417,7 +417,7 @@ export const runDeploymentSync = async (
         opsSettled += 1;
         if (op.conflict) conflictsResolved += 1;
       } else {
-        const result = await upsertThing(user.id, putBodyFor(op.source) as any, viewer, null, op.source.appData ? { appWritten: {} } : {});
+        const result = await upsertThing(user.id, putBodyFor(op.source) as any, viewer, null, { fromElsewhere: true, ...(op.source.appData ? { appWritten: {} } : {}) });
         if (result.ok === false) {
           if (result.status === 409) unchanged += 1;
           else if (result.status === 404) {

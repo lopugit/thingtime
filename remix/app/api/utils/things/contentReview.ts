@@ -3,7 +3,7 @@ import { findUserById } from '../auth/users';
 import { getSessionsCollection, getThingsCollection, withMongoTransaction } from '../mongodb/collections';
 import { emitSystemNotification } from '../notifications/notifications';
 import { readTimelineEntries } from '../timeline/repository';
-import { approvalContent, approvalHash, approvalKind, approveContent, firstQuestion, isBuiltIn, readApprovals, readSavedBy, type ReviewNeeded, type SavedLast } from './contentApproval';
+import { approvalContent, approvalHash, approvalKind, approveContent, copyWaits, firstQuestion, isBuiltIn, readApprovals, readSavedBy, type ReviewNeeded, type SavedLast } from './contentApproval';
 import { fail, getThing, isFail, type Fail, type PublicThing, type ThingDoc, type Viewer } from './things';
 
 // What waits for a person's approval, who saved it last, and the approval itself.
@@ -57,6 +57,23 @@ const readable = async (viewer: Person, ids: readonly string[]): Promise<Read[]>
 		return isFail(answer) || answer.thing.id !== id ? null : { thing: answer.thing, doc, own };
 	}));
 	return read.filter((entry): entry is Read => !!entry);
+};
+
+/** A new document that a person makes from another one waits while that one waits
+ * for them: making it is not looking at it. `forkOf` counts for their own source.
+ * `madeFrom` is for the request only. It counts whoever owns the source, and a
+ * source that this person cannot read waits. */
+export const newDocumentWaits = async (viewer: Viewer, body: { thingtime?: unknown; crystal?: any; madeFrom?: unknown }): Promise<{ restored?: 'copy' }> => {
+	if (!viewer || !Array.isArray(body.thingtime) || !approvalKind({ thingtime: body.thingtime, crystal: body.crystal })) return {};
+	const things = await getThingsCollection(), waits = { restored: 'copy' } as const;
+	const find = (id: string, owner = {}) => things.findOne({ shareId: id, ...owner } as any) as unknown as Promise<ThingDoc | null>;
+	const { madeFrom } = body, forkOf = body.crystal?.forkOf;
+	if (madeFrom !== undefined) {
+		const doc = typeof madeFrom === 'string' && madeFrom ? await find(madeFrom) : null, read = doc && await getThing(viewer, doc.shareId);
+		if (!doc || !read || isFail(read) || await copyWaits(things, doc, viewer.id)) return waits;
+	}
+	const own = typeof forkOf === 'string' ? await find(forkOf.trim(), { ownerId: viewer.id }) : null;
+	return own && await copyWaits(things, own, viewer.id) ? waits : {};
 };
 
 export type ReviewedDocument = { id: string; kind: string; name: string; own: boolean; approved: boolean; hash: string; content: unknown; savedBy: SavedLast };

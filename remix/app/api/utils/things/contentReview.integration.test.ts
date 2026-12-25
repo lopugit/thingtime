@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 import { MongoClient } from 'mongodb';
 import { ACTION_REQUEST_HEADER } from '../../../schemas/browserActions';
@@ -347,5 +349,77 @@ test('what waits for its owner', { skip: !(base && mongoUrl) && 'Set TT_SHARED_T
 		assert.deepEqual([(await questions(mine.id)).length, (await questions(theirs.id)).length, !!(await row(theirs.id))?.crystal.asked], [1, 0, false]);
 		assert.equal((await pressed(owner.auth)).data.reason, 'review_needed');
 		assert.equal((await questions(theirs.id)).length, 1);
+	});
+
+	await t.test('a new document that its owner makes from another one', async () => {
+		const card = async (from: 'own' | 'theirs', waiting: boolean) => {
+			const theirs = from === 'theirs', one = await component(button((await action()).id), theirs ? ['tt:all'] : editable, theirs ? editor.auth : undefined);
+			if (theirs) await approve([one.id]);
+			if (waiting) await save(one.id, { render: { ...one.crystal.render, children: ['New'] } }, editor.auth);
+			return one;
+		};
+		const create = async (kind: string, crystal: Json, fields: Json = {}, method = 'POST', auth = owner.auth) => (await done('/api/v1/things', method, { thingtime: [kind], crystal, acl: ['tt:user'], ...fields }, auth)).thing as Json;
+		const version = (forkOf: string) => ({ name: 'Version', version: 2, render: text('from'), forkOf });
+		const approved = async (thing: Json) => (await look([thing.id]))[0].approved;
+		for (const waiting of [true, false]) {
+			const own = await card('own', waiting);
+			assert.equal(await approved(await create('component', version(own.id))), !waiting, `a version, waiting: ${waiting}`);
+			assert.equal(await approved(await create('component', version(own.id), { id: `c-${word()}` }, 'PUT')), !waiting, `with an own id, waiting: ${waiting}`);
+			const drawing = { name: 'Shape', fields: [{ name: 'one', type: 'string' }], render: button((await action()).id) }, schema = await make('schema', drawing, editable);
+			if (waiting) await save(schema.id, { ...drawing, render: text('New') }, editor.auth);
+			assert.equal(await approved(await create('schema', { ...drawing, forkOf: schema.id })), !waiting, `a schema, waiting: ${waiting}`);
+			for (const from of ['own', 'theirs'] as const) assert.equal(await approved(await create('component', { name: 'Part', render: text('part') }, { madeFrom: (await card(from, waiting)).id })), !waiting, `a part of ${from}, waiting: ${waiting}`);
+		}
+		// What Thingtime or another person made, and what is gone, is no source of one's own.
+		const built = `component-test-${word()}`;
+		await things.insertOne({ shareId: built, schemaVersion: 2, ownerId: 'system', thingtime: ['component'], crystal: { name: 'Built in', render: text('built in') }, acl: ['tt:all'], createdAt: new Date(), updatedAt: new Date() });
+		try {
+			for (const [label, id] of [['built in', built], ['gone', `gone-${word()}`], ['of another person', (await card('theirs', true)).id]]) assert.equal(await approved(await create('component', version(id))), true, label);
+			assert.equal(await approved(await create('component', { name: 'Part', render: text('part') }, { madeFrom: built })), true);
+		} finally { await things.deleteOne({ shareId: built }); }
+		// A named source that cannot be read waits, and a document that names none does not.
+		const hidden = await component(text('hidden'), ['tt:user'], editor.auth);
+		for (const madeFrom of [`gone-${word()}`, hidden.id, '', 7]) assert.equal(await approved(await create('component', { name: 'Part', render: text('part') }, { madeFrom })), false, String(madeFrom));
+		assert.equal(await approved(await create('component', { name: 'Part', render: text('part') })), true);
+		// The name of the source is only for the request.
+		const source = await card('own', true), answer = await done('/api/v1/things', 'POST', { thingtime: ['component'], crystal: { name: 'Part', render: text('part') }, acl: ['tt:user'], madeFrom: source.id }, owner.auth), { id } = answer.thing;
+		const history = await done(`/api/v1/timeline?ownerId=${owner.id}&dataPlane=home&thingId=${id}`, 'GET', undefined, owner.auth), stored = await things.find({ $or: [{ shareId: id }, { targetId: id }] }).toArray();
+		assert.ok(history.entries.length && stored.length > 1);
+		for (const shown of [answer, await done(`/api/v1/things?id=${id}`, 'GET', undefined, owner.auth), history, stored]) assert.doesNotMatch(JSON.stringify(shown), new RegExp(`madeFrom|${source.id}`));
+	});
+
+	await t.test('what a sync brings from a linked deployment', async (t) => {
+		const remote: Json[] = [], id = `remote-${word()}`;
+		const server = createServer((incoming, response) => {
+			const path = new URL(incoming.url!, 'http://localhost').pathname;
+			response.setHeader('Content-Type', 'application/json');
+			response.end(JSON.stringify(path === '/api/v1/auth/me' ? { ok: true, user: { id, username: 'remote' } } : path === '/api/v1/things' ? { ok: true, things: remote, nextCursor: null } : { ok: false }));
+		});
+		await new Promise<void>((listening) => server.listen(0, '127.0.0.1', listening));
+		t.after(() => server.close());
+		const person = await signUp(), { port } = server.address() as AddressInfo;
+		const { link } = await done('/api/v1/deployment-links', 'POST', { baseUrl: `http://127.0.0.1:${port}`, token: 'made-up', syncMode: 'pull', pathRules: [{ path: 'profile', mode: 'off' }] }, person.auth);
+		const pull = async (...brought: Json[]) => {
+			remote.splice(0, remote.length, ...brought.map((thing) => ({ targetId: null, extended: null, tags: [], acl: ['tt:user'], updatedAt: new Date().toISOString(), ...thing })));
+			const { report } = await done('/api/v1/deployment-links/sync', 'POST', { id: link.id }, person.auth);
+			assert.deepEqual(report.errors, []);
+		};
+		const shown = async (thing: string) => { const [{ approved, savedBy }] = await look([thing], person); return [approved, savedBy.by]; };
+		const content = async (thing: string) => (await done(`/api/v1/things?id=${thing}`, 'GET', undefined, person.auth)).thing.crystal;
+		// New here.
+		const fresh = { id: `m-${word()}`, thingtime: ['component'], crystal: { name: 'New', render: text('new') } };
+		await pull(fresh);
+		assert.deepEqual(await shown(fresh.id), [false, 'unknown']);
+		await approve([fresh.id], person);
+		// Changed there.
+		const mine = await component(text('mine'), ['tt:user'], person.auth), before = await content(mine.id);
+		assert.deepEqual(await shown(mine.id), [true, 'you']);
+		await pull(fresh, { id: mine.id, thingtime: ['component'], crystal: { ...before, render: text('theirs') } });
+		assert.deepEqual((await content(mine.id)).render, text('theirs'));
+		assert.deepEqual([await shown(mine.id), await shown(fresh.id)], [[false, 'unknown'], [true, 'unknown']]);
+		// The content that the person approved here comes back.
+		await pull(fresh, { id: mine.id, thingtime: ['component'], crystal: before });
+		assert.deepEqual((await content(mine.id)).render, text('mine'));
+		assert.deepEqual(await shown(mine.id), [true, 'unknown']);
 	});
 });
