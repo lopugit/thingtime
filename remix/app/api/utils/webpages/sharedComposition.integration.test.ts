@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { OWNER_EDIT_HEADER, usedPartsHash } from '../../../utils/ownerEdit';
 import { resolveTemplate } from '../../../components/ComponentsLibrary/componentTemplate';
 import { storedComponentScope } from '../actions/sharedCompositionCore';
 
@@ -12,10 +13,10 @@ import { storedComponentScope } from '../actions/sharedCompositionCore';
 const base = process.env.TT_SHARED_TEST_URL;
 test('shared page audience includes its author components, never a foreign private component', { skip: !base }, async () => {
 	assert.ok(['localhost', '127.0.0.1'].includes(new URL(base!).hostname));
-	const request = async (path: string, method = 'GET', body?: unknown, cookie = '') => {
+	const request = async (path: string, method = 'GET', body?: unknown, cookie = '', extra: Record<string, string> = {}) => {
 		for (let attempt = 0; ; attempt += 1) {
 			const response = await fetch(new URL(path, base), {
-				method, headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) },
+				method, headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}), ...extra },
 				...(body === undefined ? {} : { body: JSON.stringify(body) })
 			});
 			const data = await response.json();
@@ -113,7 +114,11 @@ test('shared page audience includes its author components, never a foreign priva
 		const copiedForeignRender: any = resolveTemplate(copiedForeignComponent.crystal.render, storedComponentScope(copiedForeignComponent.crystal));
 		const copiedForeignAction = copiedForeignRender.children[0].props['data-tt-action'];
 		assert.notEqual(copiedForeignAction, foreignAction.id);
-		assert.equal((await request('/api/v1/actions/run', 'POST', { action: copiedForeignAction, source: 'component' }, owner)).data.result, 'Foreign authored action');
+		const runCopied = async () => (await request('/api/v1/actions/run', 'POST', { action: copiedForeignAction, source: 'component' }, owner)).data;
+		assert.equal((await runCopied()).reason, 'review_needed', 'A copy from an own page waits, as its original does');
+		const waiting = [{ id: copiedForeignAction, hash: (await request(`/api/v1/things/review?ids=${copiedForeignAction}`, 'GET', undefined, owner)).data.documents[0].hash }];
+		assert.equal((await request('/api/v1/things/review', 'POST', { documents: waiting }, owner, { Origin: new URL(base!).origin, [OWNER_EDIT_HEADER]: await usedPartsHash(waiting) })).response.status, 200);
+		assert.equal((await runCopied()).result, 'Foreign authored action');
 		for (const guessed of [foreignSecret.id, unrelatedAction.id]) {
 			assert.equal((await request('/api/v1/things', 'PATCH', { id: foreignPage.id, crystal: { blocks: [{ id: 'foreign-public', type: 'component', component: publicForeign.id, args: { action: guessed } }] } }, owner)).response.status, 200);
 			assert.equal((await foreignRun(guessed)).response.status, 404, 'A page override cannot borrow either author private authority through a foreign template');

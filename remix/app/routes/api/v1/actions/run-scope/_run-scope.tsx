@@ -1,6 +1,7 @@
 import { json, readJsonBody, tierBodyBudget } from '~/api/http';
 import { reviewRunScope, saveRunScope } from '~/api/utils/actions/delegatedRun';
 import { ownDecision } from '~/api/utils/actions/ownProgramEdit';
+import { isSameOriginAttachmentRequest } from '~/api/utils/attachments/attachmentResponses';
 import { getCurrentUser } from '~/api/utils/auth/getCurrentUser';
 import { isCustomMongoEndpointActive } from '~/api/utils/mongodb/endpoint';
 import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
@@ -33,6 +34,7 @@ export const loader = async ({ request }: { request: Request }) => {
 };
 
 export const action = async ({ request }: { request: Request }) => {
+	if (!isSameOriginAttachmentRequest(request)) return refuse(403, 'Run access can only be changed from Thingtime');
 	const user = await ownerOf(request);
 	if (user instanceof Response) return user;
 	const body = await readJsonBody(request, tierBodyBudget(await accountFeatureLimits(user)));
