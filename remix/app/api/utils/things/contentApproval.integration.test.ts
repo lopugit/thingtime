@@ -473,6 +473,28 @@ test('the approval of a page, Component or Action', { skip: !(base && mongoUrl) 
 		}
 	});
 
+	await t.test('each change of who may write moves the document', async () => {
+		const { addThingAclEntries, removeThingAclEntries } = await import('./things');
+		const viewer = { id: owner.id, username: owner.username }, id = await make('webpage'), group = (await done('/api/v1/groups', 'POST', { name: word() }, owner.auth)).group;
+		const changes: Record<string, () => Promise<unknown>> = {
+			'a person': () => addThingAclEntries(viewer, id, [`tt:user/${editor.username}/write`]),
+			'a group': () => addThingAclEntries(viewer, id, [`tt:group/${group.id}/write`]),
+			'a person less': () => removeThingAclEntries(viewer, id, [`tt:user/${editor.username}/write`]),
+			'a new list': () => share(id)
+		};
+		for (const [name, change] of Object.entries(changes)) {
+			const before = await docOf(id);
+			await change();
+			const after = await docOf(id);
+			assert.ok(after.aclRevision && after.aclRevision !== before.aclRevision, name);
+			assert.ok(new Date(after.updatedAt) > new Date(before.updatedAt), name);
+		}
+		// A group counts by its name on the document, whoever is in it.
+		const shared = await make('webpage', owner.auth, { acl: ['tt:custom', `tt:group/${group.id}/write`] });
+		await things.deleteMany({ $or: [{ targetId: shared, 'crystal.family': 'approval' }, { targetId: shared, thingtime: 'timeline-event' }] });
+		assert.deepEqual(await state(shared), PENDING);
+	});
+
 	await t.test('a document from before the rows', async () => {
 		for (const [name, last, wanted] of [['only its owner', owner, APPROVED], ['also an editor', editor, PENDING]] as const) {
 			const id = await make('action');

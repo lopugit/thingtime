@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { MongoClient } from 'mongodb';
+import { ACTION_REQUEST_HEADER } from '../../../schemas/browserActions';
 import { waitToRetry } from '../../../tests/waitToRetry';
 
 // A run from drawn content uses the documents that its person approved.
@@ -56,13 +57,15 @@ test('a run from drawn content', { skip: !(base && mongoUrl) && 'Set TT_SHARED_T
 	const open = async (id: string, person = owner): Promise<{ root: string; documents: Json }> => (await done(`/api/v1/webpages/resolve?id=${id}`, 'GET', undefined, person.auth)).drawn;
 	const read = async (id: string, person = owner): Promise<Json> => (await done(`/api/v1/things?id=${id}`, 'GET', undefined, person.auth)).drawn?.documents;
 	const run = (reference: string, fields: Json, person = owner) => request('/api/v1/actions/run', 'POST', { action: reference, inputs: {}, source: 'component', ...fields }, person.auth);
-	const runs = async (reference: string, fields: Json, result: unknown = 'done') => {
-		const { status, data } = await run(reference, fields);
+	const runs = async (reference: string, fields: Json, result: unknown = 'done', person = owner) => {
+		const { status, data } = await run(reference, fields, person);
 		assert.equal(status, 200, data.error);
 		assert.deepEqual(data.result, result);
 	};
-	const waits = async (reference: string, fields: Json, documents: string[], path?: string) => {
-		const { status, data } = await run(reference, fields);
+	/** The person's requests as the host of a browser Action sends them. */
+	const program = { ...owner, auth: { ...owner.auth, [ACTION_REQUEST_HEADER]: '1' } };
+	const waits = async (reference: string, fields: Json, documents: string[], path?: string, person = owner) => {
+		const { status, data } = await run(reference, fields, person);
 		assert.deepEqual([status, data.reason, data.review?.documents], [409, 'review_needed', documents], JSON.stringify(data));
 		if (path) assert.equal(data.review.path, path);
 		assert.ok(data.error.includes(data.review.path), data.error);
@@ -204,7 +207,7 @@ test('a run from drawn content', { skip: !(base && mongoUrl) && 'Set TT_SHARED_T
 		await runs(go.id, direct, 'one');
 		await runs(parent.id, direct, 'one');
 		await save(go.id, returns('two'), editor);
-		for (const reference of [go.id, go.crystal.actionKey]) for (const fields of [direct, { page: home.id }, { page: home.id, drawn: await open(home.id) }, { drawn: { root: parent.id, documents: {} } }]) await waits(reference, fields, [go.id], path);
+		for (const reference of [go.id, go.crystal.actionKey]) for (const fields of [direct, { page: home.id }, { page: home.id, drawn: await open(home.id) }, { drawn: { root: parent.id, documents: {} } }]) await waits(reference, fields, [go.id], path, program);
 		const byToken = await request('/api/v1/actions/run', 'POST', { action: go.id, inputs: {} }, token);
 		assert.deepEqual([byToken.status, byToken.data.reason], [409, 'review_needed']);
 		// An Action that calls it does not start, however deep the call is.
@@ -214,14 +217,14 @@ test('a run from drawn content', { skip: !(base && mongoUrl) && 'Set TT_SHARED_T
 		const list = await action('', undefined, { capabilities: [...allowed, { capability: 'actions.invoke', actions: [go.crystal.actionKey] }], steps: [saves, { op: 'each', list: [1, 2], action: go.crystal.actionKey }] });
 		for (const caller of [parent, job, list]) await waits(caller.id, direct, [go.id], path);
 		assert.equal(await things.countDocuments({ ownerId: owner.id, 'crystal.title': title }), 0);
-		await waits(parent.id, { drawn: { root: go.id, documents: {} } }, [go.id], path);
+		await waits(parent.id, { drawn: { root: go.id, documents: {} } }, [go.id], path, program);
 		assert.equal((await done(`/api/v1/things?id=${go.id}`, 'GET', undefined, owner.auth)).thing.crystal.steps[0].value, 'two');
 		await approve(go.id);
 		await runs(go.id, direct, 'two');
 		await runs(job.id, direct, null);
 		await runs(list.id, direct, null);
 		assert.equal(await things.countDocuments({ ownerId: owner.id, 'crystal.title': title }), 2);
-		await runs(parent.id, { drawn: { root: go.id, documents: {} } }, 'two');
+		await runs(parent.id, { drawn: { root: go.id, documents: {} } }, 'two', program);
 		// Its title runs nothing.
 		await save(go.id, { name: 'Another title' }, editor);
 		await runs(go.id, direct, 'two');
@@ -243,12 +246,38 @@ test('a run from drawn content', { skip: !(base && mongoUrl) && 'Set TT_SHARED_T
 
 	await t.test('a browser Action is not prepared, on its own or for another', async () => {
 		const browser = await action('one', editable, { runtime: 'browser' });
-		const prepared = (fields: Json = {}) => run(browser.id, { execution: 'browser', executionVersion: '1.53.0', ...fields });
+		const prepared = (fields: Json = {}) => run(browser.id, { execution: 'browser', executionVersion: '1.53.0', ...fields }, program);
 		const caller = await action('x', undefined, { runtime: 'browser' });
 		assert.equal((await prepared()).data.status, 'prepared');
 		assert.equal((await prepared({ drawn: { root: caller.id, documents: {} } })).data.status, 'prepared');
 		await save(browser.id, { steps: [{ op: 'return', value: 'two' }] }, editor);
 		for (const answer of [await prepared(), await prepared({ drawn: { root: caller.id, documents: {} } })]) assert.deepEqual([answer.status, answer.data.reason], [409, 'review_needed']);
+	});
+
+	await t.test('an Action as the root', async () => {
+		const go = await action(), caller = await action('x', undefined, { runtime: 'browser' }), one = await component('one', editable), home = await page([one.id]);
+		const from = (root: string, fields: Json = {}) => ({ drawn: { root, documents: {} }, ...fields });
+		await runs(go.id, from(caller.id), 'done', program);
+		// A control sends what was drawn. Only an Action that calls another one names itself.
+		for (const fields of [{}, { page: home.id }, { execution: 'browser', executionVersion: '1.55.0' }]) await waits(go.id, from(caller.id, fields), [caller.id]);
+		// An Action of another account counts when this person may read it, and is otherwise not there.
+		const make2 = (acl: string[]) => make('action', { name: 'Go', actionKey: `go-${word()}`, version: 1, runtime: 'browser', capabilities: [], steps: [{ op: 'return', value: 1 }] }, acl, editor);
+		const hidden = await make2(['tt:user']), shared = await make2(['tt:all']), gone = randomUUID();
+		await runs(go.id, from(shared.id), 'done', program);
+		const answers = await Promise.all([hidden.id, gone].map(async (id) => {
+			const { status, data } = await run(go.id, from(id), program);
+			return [status, JSON.stringify(data).replaceAll(id, 'id')];
+		}));
+		assert.deepEqual(answers[0], answers[1]);
+		assert.equal(answers[0][0], 409);
+	});
+
+	await t.test('an Action of another account that the own Action calls', async () => {
+		const theirs = await make('action', { name: 'Go', actionKey: `go-${word()}`, version: 1, capabilities: [], steps: [{ op: 'return', value: 'theirs' }] }, ['tt:all'], editor);
+		const calls = await action('', undefined, { capabilities: [{ capability: 'actions.invoke', actions: [theirs.id] }], steps: [{ op: 'actions.invoke', action: theirs.id }, { op: 'return', value: '$step.1' }] });
+		await runs(calls.id, { source: undefined }, 'theirs');
+		const { data } = await run(calls.id, {});
+		assert.notEqual(data.result, 'theirs', 'a control uses own Actions only, also below the first one');
 	});
 
 	await t.test('an app data press on the own page is a run from its content', async () => {

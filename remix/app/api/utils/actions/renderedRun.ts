@@ -5,7 +5,8 @@ import { getThingsCollection } from '../mongodb/collections';
 import { mongoDataPlane } from '../mongodb/dataPlane';
 import { approvalHash, approvalKind, readApproval, readApprovals, reviewNeeded, type ReviewNeeded } from '../things/contentApproval';
 import { signingKey } from '../things/discussionCursor';
-import { fail, type Fail, type PublicThing, type ThingDoc, type Viewer } from '../things/things';
+import { writtenByProgram } from '../timeline/mutationContext';
+import { fail, getThing, isFail, type Fail, type PublicThing, type ThingDoc, type Viewer } from '../things/things';
 import { pageDocuments } from '../webpages/webpages';
 import { RENDERED_RUN_VERSION } from '~/schemas/browserActions';
 
@@ -87,7 +88,12 @@ export const renderedRunRefusal = async (viewer: NonNullable<Viewer>, body: { so
 	if (sent.has(root)) return null;
 	// Two roots hold no drawing: the Action that calls this one, and data that a schema draws.
 	const holder = await (await getThingsCollection()).findOne({ shareId: root } as any) as unknown as ThingDoc | null;
-	if (holder?.thingtime?.includes('action')) return holder.ownerId !== viewer.id || (await readApproval(await getThingsCollection(), holder, viewer.id)).approved ? null : reviewNeeded(`/actions/${encodeURIComponent(root)}`, [root], 'This Action has changes that you have not approved.');
+	if (holder?.thingtime?.includes('action')) {
+		// Only the host of a browser Action names one. An Action that this person may not read answers like one that is not there.
+		if (!writtenByProgram()) return waits(root, [root]);
+		if (holder.ownerId !== viewer.id) { const read = await getThing(viewer, root); return !isFail(read) && read.thing.id === root ? null : waits(root, [root]); }
+		return (await readApproval(await getThingsCollection(), holder, viewer.id)).approved ? null : reviewNeeded(`/actions/${encodeURIComponent(root)}`, [root], 'This Action has changes that you have not approved.');
+	}
 	const schemas = holder && [viewer.id, 'system'].includes(holder.ownerId) && !approvalKind(holder) ? await documentsOf(viewer, holder, own) : null;
 	return schemas?.every((doc) => sent.has(doc.shareId)) ? null : waits(root, [root]);
 };
