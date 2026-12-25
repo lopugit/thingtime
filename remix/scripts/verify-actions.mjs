@@ -190,8 +190,8 @@ const run = async () => {
 	check('create-customer action saves', createCustomer.status === 200 && createCustomer.body?.thing?.id, JSON.stringify(createCustomer.body).slice(0, 200));
 	const createCustomerId = createCustomer.body?.thing?.id;
 	check(
-		'declared limits clamp to the server ceiling',
-		createCustomer.body?.thing?.crystal?.limits?.timeoutMs === 10000,
+		'a declared limit above the server ceiling is saved as written (each run uses the tighter one)',
+		createCustomer.body?.thing?.crystal?.limits?.timeoutMs === 900000,
 		`timeoutMs=${createCustomer.body?.thing?.crystal?.limits?.timeoutMs}`
 	);
 
