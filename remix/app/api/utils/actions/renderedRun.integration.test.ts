@@ -291,7 +291,11 @@ test('a run from drawn content', { skip: !(base && mongoUrl) && 'Set TT_SHARED_T
 		// An Action of Thingtime needs no approval.
 		const seeded = `action-${word()}`;
 		await things.insertOne({ ...(await things.findOne({ shareId: deepest.id }, { projection: { _id: 0 } })), shareId: seeded, ownerId: 'system', 'crystal.actionKey': undefined });
-		await runs((await action('', undefined, calls(seeded))).id, direct, 'changed');
+		try {
+			await runs((await action('', undefined, calls(seeded))).id, direct, 'changed');
+		} finally {
+			await things.deleteOne({ shareId: seeded });
+		}
 	});
 
 	await t.test('a run for another person, from the page that names it', async () => {
