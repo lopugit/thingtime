@@ -1275,6 +1275,13 @@ and the appearance settings.
   Component is expanded into blocks, and `sharedCompositionCore.ts` /
   `forkCompositionCore.ts` treat its Action as a stored dependency when a page
   is shared or copied. Tests: `Builder/templateReorder.test.ts`.
+- **Dragging an element between sizes (`ttSnap`).** `ttSnap: { edge, at,
+  handle?, disabled?, stops: [{ name, size, run }] }` on a sheet or drawer.
+  `componentTemplate.ts` checks the spec (`isSnapSpec`, `$ui` steps only) and
+  resolves it to the inert `data-tt-snap`; `Kinds/TemplateSnap.tsx` moves the
+  element with a transform and no React state; `templateBlocks.ts` keeps it on
+  an expanded block. It holds no Action, so sharing and copying need nothing.
+  Tests: `Builder/templateSnap.test.ts` and `test:builder-snap:browser`.
 - **`$ui` on a link.** An `a[href]` with a `$ui` action runs the action on a
   plain click or Enter; a modified or middle click follows the `href`
   (`Actions/useTtActionClicks.tsx`, `linkOpensNatively` in `localUiAction.ts`).

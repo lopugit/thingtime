@@ -172,6 +172,46 @@ export const fastListRecipeExample = {
 	]
 };
 
+const snapRun = (key: string, value: string) => ({ op: 'set', scope: 'page', key, value });
+/** ttSnap: a bottom sheet with three sizes. Its button works without the drag. */
+export const snapSheetExample = {
+	tag: 'div',
+	props: { style: { position: 'relative', height: '100dvh', overflow: 'hidden' } },
+	children: [{
+		tag: 'section',
+		props: { 'aria-label': 'Places', style: { position: 'absolute', left: 0, right: 0, bottom: 0, height: { ttMap: { arg: 'query.sheet', values: { peek: '56px', full: '90%' }, default: '45%' } }, display: 'flex', flexDirection: 'column', background: 'var(--tt-card)', borderRadius: '16px 16px 0 0' } },
+		ttSnap: {
+			edge: 'bottom', at: { ttExpr: ['coalesce', '{query.sheet}', 'half'] }, handle: '.sheet-grab',
+			stops: [{ name: 'peek', size: '56px', run: snapRun('sheet', 'peek') }, { name: 'half', size: '45%', run: snapRun('sheet', 'half') }, { name: 'full', size: '90%', run: snapRun('sheet', 'full') }]
+		},
+		children: [
+			{ tag: 'div', props: { className: 'sheet-grab', style: { flex: 'none', height: 56, display: 'flex', alignItems: 'center', padding: '0 16px' } }, children: [
+				{ tag: 'button', props: { type: 'button', 'aria-label': 'Places: change size' }, ttAction: '$ui', ttActionInputs: { op: 'cycle', scope: 'page', key: 'sheet', values: ['full', 'peek', 'half'] }, children: ['Places'] }
+			] },
+			{ tag: 'ul', props: { style: { flex: '1 1 0', minHeight: 0, overflow: 'auto', margin: 0, padding: '0 16px', listStyle: 'none' } }, children: [{ ttEach: { arg: 'result.items', keyField: 'id', node: { tag: 'li', props: { style: { padding: '12px 0' } }, children: ['{item.title}'] } } }] }
+		]
+	}]
+};
+/** ttSnap: a side drawer with two sizes. The page turns the drag off with query.wide. */
+export const snapDrawerExample = {
+	tag: 'div',
+	props: { style: { position: 'relative', height: '100dvh', overflow: 'hidden' } },
+	children: [{
+		tag: 'aside',
+		props: { 'aria-label': 'Folders', style: { position: 'absolute', left: 0, top: 0, bottom: 0, width: { ttMap: { arg: 'query.drawer', values: { open: '280px' }, default: '64px' } }, display: 'flex', background: 'var(--tt-card)' } },
+		ttSnap: {
+			edge: 'left', at: { ttExpr: ['coalesce', '{query.drawer}', 'narrow'] }, handle: '.drawer-grab', disabled: '{query.wide}',
+			stops: [{ name: 'narrow', size: '64px', run: snapRun('drawer', 'narrow') }, { name: 'open', size: '280px', run: snapRun('drawer', 'open') }]
+		},
+		children: [
+			{ tag: 'ul', props: { style: { flex: '1 1 0', minWidth: 0, overflow: 'auto', margin: 0, padding: 0, listStyle: 'none' } }, children: [{ ttEach: { arg: 'result.items', keyField: 'id', node: { tag: 'li', props: { style: { padding: '12px 16px', whiteSpace: 'nowrap' } }, children: ['{item.title}'] } } }] },
+			{ tag: 'div', props: { className: 'drawer-grab', style: { flex: 'none', width: 64, display: 'flex', alignItems: 'center', justifyContent: 'center' } }, children: [
+				{ tag: 'button', props: { type: 'button', 'aria-label': 'Folders: change size' }, ttAction: '$ui', ttActionInputs: { op: 'cycle', scope: 'page', key: 'drawer', values: ['open', 'narrow'] }, children: ['Size'] }
+			] }
+		]
+	}]
+};
+
 /** The page: filters, presets and the list are separate Components, so typing a preset
  * name or changing a filter never redraws more than it must. */
 export const fastPageBlocksExample = [
@@ -287,6 +327,7 @@ export const builderGuideSections = [
 			'5. Fast lists and pagination. Use one keyed ttEach with keyField, max, maxArg "query.lim" and pageArg "query.pg" instead of copying the card into ttMap branches per page. Put a pager in before that changes only pg or lim with { op: "query", scope: "page", merge: true, params: { pg: "{list.nextPage}" } } and does not scroll, and a pager in after that runs a $ui batch of the same query merge and { op: "scroll", target: "<list heading id>" }, so paging from the bottom lands at the top of the list. Keep text inputs such as a preset or profile name in their own Component (or a fieldset outside the list Component): a plain named input changes nothing until its button runs, and a list Component that reads only exact {query.key} paths is not redrawn while someone types.',
 			'6. Props that are off while you edit. In the Builder canvas, autoFocus, autoPlay, disabled, inert and draggable stay saved and appear in block settings with an "Off while you edit here" note, but are not applied, so a field cannot take focus from the settings panel, media cannot start playing, and a disabled, inert or draggable block can still be selected, moved and text-edited. They apply in View and on the live page; autoFocus and autoPlay never act in previews, cards or display-only embeds. To check one, switch to View. (api.webpages-resolve 1.28.0.)',
 			'7. Default words. In { ttArg: "item.title", fallback: "item.address" } fallback is a second path to read when the first is missing, never text to show: fallback: "Map point" draws nothing. For default words use { ttExpr: ["coalesce", "{item.title}", "Map point"] }, which also replaces an empty value.',
+			'8. A list inside a draggable sheet. Without a handle, ttSnap starts a drag from anywhere in the element, so a finger that wants to scroll the list moves the sheet instead. When anything inside the element scrolls, give ttSnap a handle such as ".sheet-grab" that does not contain the list.',
 			'Checklist before saving: every select has a readable default for "" and missing (an All/Any option with value "", or defaultValue); every independent form and every ttEach row with controls is its own fieldset; destructive Actions refuse a missing id; the controls and the display of the same Thing share a Component or a source; persist sits only on filter steps; one keyed ttEach pages with maxArg/pageArg; and the page passes a 360px check with a 4–6× CPU slowdown (see Keep pages fast).'
 		],
 		example: fastListRecipeExample,
@@ -696,7 +737,14 @@ export const builderGuideSections = [
 			'For autocomplete, use tt-change queryKey with an automatic source bound to query.<key>. Typing immediately clears that page-local key to retire stale suggestions, then commits the latest value after debounceMs. This presentation-only path does not submit or retry Actions. Keep the input draft separate with stateKey. The source owns cancellation and rejects older responses; page-local controls remain usable while an Action is busy.',
 			'Wrap a movable item in tt-drag (Chakra Drag), with a group and scalar inputs. A tt-drop (Chakra Drop) in the same page and group combines its own ttActionInputs with the explicitly named sourceInputs, then runs its saved ttAction. Inputs remain inside the app; external drags cannot provide record data. Account and page changes clear the drag. Supply buttons or date fields for keyboard and touch access to the same Action.',
 			'Collection rows expose collection.previous, collection.next and collection.afterNext from the source list, including adjacent pages. Use these references for ordering controls and pass the displayed record revision to the Action so concurrent edits are refused.',
-			'Reordering a list (schema 1.11.0). Put ttReorder: { action, inputs?, handle? } on the element that holds a keyed ttEach, one element per row. On a live page a visitor holds a row for a moment (or presses its handle, a CSS selector inside the row), drags it and lets go; the list’s action then runs once, like a ttAction click, with inputs plus ids (the row keys in the new order), id (the moved row), from and to. Nothing runs when the order did not change, and the click that ends a drag never reaches the row. Save the new order in the Action (or a $ui command) and draw the list sorted by it. The held row has data-tt-reorder-dragging="true" for styling. A drag in a list inside a row moves the inner row unless the inner list’s handle excludes the press. Previews and the Builder canvas do not drag; expanding the Component into blocks keeps ttReorder.'
+			'Reordering a list (schema 1.11.0). Put ttReorder: { action, inputs?, handle? } on the element that holds a keyed ttEach, one element per row. On a live page a visitor holds a row for a moment (or presses its handle, a CSS selector inside the row), drags it and lets go; the list’s action then runs once, like a ttAction click, with inputs plus ids (the row keys in the new order), id (the moved row), from and to. Nothing runs when the order did not change, and the click that ends a drag never reaches the row. Save the new order in the Action (or a $ui command) and draw the list sorted by it. The held row has data-tt-reorder-dragging="true" for styling. A drag in a list inside a row moves the inner row unless the inner list’s handle excludes the press. Previews and the Builder canvas do not drag; expanding the Component into blocks keeps ttReorder.',
+			'Dragging a sheet or drawer between sizes. Put ttSnap: { edge, at, handle?, disabled?, stops } on the element that moves. edge (bottom, top, left or right) is the side it is fixed to, stops lists two or more { name, size, run } from the smallest to the largest, and at names the stop it has now. size is any CSS length as the element would use it: px, a percentage of the parent, var() or calc(). On a live page a drag follows the pointer; past the first and last stop it follows a third of the way. A quick flick goes one stop further, a slow release goes to the nearest, and the element can be caught while it settles. When the stop changed, its run happens once, at rest.',
+			'run holds $ui steps only: one step, a list or a batch, usually { op: "set", scope: "page", key } with persist when the page should remember the size. Actions, command and native are refused. Your own styles hold the size at rest, so set the height or width from the same key and use the same sizes as in stops. Always let at name a stop: for a first visit, write { ttExpr: ["coalesce", "{query.sheet}", "half"] }. When at changes for another reason, such as a button or a tab, the element slides to that stop.',
+			'handle is a CSS selector inside the element. A drag starts only there and only after 8 px, so a button in the handle still gets its tap, and ttSnap sets touch-action on the handle for you. Position the element absolutely: it has its largest size while it moves, with a transform hiding the rest, and data-tt-snap-moving is on it for styling. disabled turns the drag and the slide off, for example on a wide screen. There is no keyboard control or accessible name in ttSnap, so always keep a button that changes the same key. With reduced motion it jumps. Previews and the Builder canvas do not drag; the setting stays on the element, and expanding the Component into blocks keeps it.'
+		],
+		examples: [
+			{ title: 'A bottom sheet with three sizes', value: snapSheetExample },
+			{ title: 'A side drawer with two sizes', value: snapDrawerExample }
 		],
 		example: { tag: 'ul', ttReorder: { action: 'reorder-tasks', inputs: { project: '{query.project}' } }, children: [{ ttEach: { arg: 'result.items', keyField: 'id', node: { tag: 'li', children: ['{item.title}'] } } }] }
 	},

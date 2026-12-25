@@ -115,7 +115,7 @@ export const settledShift = (session: ReorderSession, order: string[], id: strin
 
 // Swallow the click that follows a drag release, wherever it lands, before any
 // handler (a link, a ttAction surface) sees it.
-const swallowNextClick = () => {
+export const swallowNextClick = () => {
 	const swallow = (event: MouseEvent) => {
 		event.preventDefault();
 		event.stopPropagation();

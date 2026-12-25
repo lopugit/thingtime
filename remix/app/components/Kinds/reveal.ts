@@ -7,7 +7,7 @@ import React from 'react';
 export type ScrollBehaviorChoice = 'smooth' | 'auto';
 export type ScrollBlock = 'start' | 'center' | 'end' | 'nearest';
 
-const prefersReducedMotion = (): boolean => {
+export const prefersReducedMotion = (): boolean => {
 	try {
 		return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 	} catch {

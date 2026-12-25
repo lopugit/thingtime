@@ -37,6 +37,7 @@ import {
 import { deferredListOf, mapParts, markerTemplateOf, overlapTemplateOf, rowItemKeyOf, rowKeyOf, type DeferredList, type MarkerTemplate } from '../ComponentsLibrary/componentTemplate';
 import { sameDrawing } from '../ComponentsLibrary/templateRows';
 import { REORDER_SKIP_TAGS, TemplateReorder } from './TemplateReorder';
+import { TemplateSnap } from './TemplateSnap';
 import { VirtualRows } from './VirtualRows';
 import { scrollToTarget, targetId, useReveal } from './reveal';
 import { ComponentCarousel } from '../Builder/ComponentCarousel';
@@ -496,7 +497,7 @@ const renderNode = (node: HtmlThingNode, key: React.Key, depth: number, state: R
 	// A keyed ttEach row's element is that row's form scope (useTtActionClicks);
 	// in a live ttReorder list it also names the row's item.
 	if (rowKeyOf(node) !== undefined) props[TEMPLATE_ROW_ATTRIBUTE] = (state.reorderRows && rowItemKeyOf(node)) || '';
-	if (state.displayOnly) { delete props['data-tt-action']; delete props['data-tt-action-inputs']; delete props[MODIFIER_ACTION_INPUTS]; delete props[ACTION_BATCH_ATTRIBUTE]; for (const name of REORDER_PROPS) delete props[name]; }
+	if (state.displayOnly) { delete props['data-tt-action']; delete props['data-tt-action-inputs']; delete props[MODIFIER_ACTION_INPUTS]; delete props[ACTION_BATCH_ATTRIBUTE]; for (const name of REORDER_PROPS) delete props[name]; delete props['data-tt-snap']; }
 	const runsFor = state.runsFor?.get(String(props['data-tt-action'] ?? ''));
 	if (runsFor) { props['aria-description'] = runsFor; props.title ??= runsFor; }
 	applyRenderMode(props, state.editing ? 'edit' : state.live && !state.displayOnly ? 'live' : 'static');
@@ -537,6 +538,12 @@ const renderNode = (node: HtmlThingNode, key: React.Key, depth: number, state: R
 			<TemplateReorder key={key} tag={tag} props={props} rootRef={rootRef}>
 				{slotted(props, renderChildren(node.children, depth + 1, { ...state, reorderRows: true }))}
 			</TemplateReorder>
+		);
+	if (props['data-tt-snap'] && state.live && !state.displayOnly && !state.editing && !VOID_TAGS.has(tag))
+		return (
+			<TemplateSnap key={key} tag={tag} props={props} rootRef={rootRef}>
+				{slotted(props, renderChildren(node.children, depth + 1, state))}
+			</TemplateSnap>
 		);
 	if (reveal !== undefined && !VOID_TAGS.has(tag))
 		return (
@@ -750,6 +757,8 @@ export function HtmlBlockElement({ tag, attributes, editorProps, children, marke
  if (safeTag === 'a') return <ComponentLink {...merged}>{slotted(props, children)}</ComponentLink>;
  if (merged['data-tt-reorder'] && mode === 'live' && !editing && !VOID_TAGS.has(safeTag) && !REORDER_SKIP_TAGS.has(safeTag))
   return <TemplateReorder tag={safeTag} props={merged}>{slotted(props, children)}</TemplateReorder>;
+ if (merged['data-tt-snap'] && mode === 'live' && !editing && !VOID_TAGS.has(safeTag))
+  return <TemplateSnap tag={safeTag} props={merged}>{slotted(props, children)}</TemplateSnap>;
  const fallback = attributes?.['data-tt-image-fallback'];
  if (safeTag === 'img' && typeof fallback === 'string' && /^\/[a-zA-Z0-9_/-]+\.(?:png|svg|webp)$/.test(fallback) && !fallback.startsWith('//')) {
   return <HtmlBlockImage key={String(props.src ?? '')} elementProps={merged} fallback={fallback} />;

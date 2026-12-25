@@ -116,6 +116,30 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 						handle: { type: 'string', description: 'A CSS selector inside a row. When set, a drag starts only from a matching element; a click without a hold still reaches the row\'s controls, and the click that ends a drag never activates the row.' }
 					},
 					examples: [{ action: '$ui', inputs: { op: 'command', name: 'drawer.reorder', list: 'sections' }, handle: '.ttd-group' }, { action: 'reorder-tasks', inputs: { project: '{query.project}' } }]
+				},
+				ttSnap: {
+					type: 'object',
+					required: ['edge', 'at', 'stops'],
+					additionalProperties: false,
+					description: 'On an element fixed to one side of its parent, such as a bottom sheet or a side drawer: a visitor drags it between named sizes. It follows the pointer (a third of the way past the end stops), can be caught while it settles, and on release goes to the nearest stop, or one stop further after a quick flick. When the stop changed, its run happens once, at rest. When at changes for another reason the element slides there. The page\'s own styles hold the size at rest. Position the element absolutely: while it moves it has its largest size and carries data-tt-snap-moving. Keep a button that changes the same key, because ttSnap has no keyboard control. Reduced motion jumps. Live pages only: inert in previews and while editing in the Builder. Expanding the Component into blocks keeps it.',
+					properties: {
+						edge: { enum: ['bottom', 'top', 'left', 'right'], description: 'The side the element is fixed to. bottom and top change its height, left and right its width.' },
+						at: { description: 'The name of the stop it has now, from page state: "{query.sheet}", or { ttExpr: ["coalesce", "{query.sheet}", "half"] } for a first visit.', anyOf: [{ type: 'string' }, { type: 'object' }] },
+						handle: { type: 'string', description: 'A CSS selector inside the element. A drag starts only from a matching element, after 8 px, so its buttons keep their taps; touch-action is set for you. Without it a drag starts anywhere in the element, so set it whenever something inside scrolls.' },
+						disabled: { description: 'An expression. True turns the drag and the slide off, for example on a wide screen.' },
+						stops: {
+							type: 'array', minItems: 2, description: 'From the smallest to the largest.',
+							items: {
+								type: 'object', required: ['name', 'size', 'run'], additionalProperties: false,
+								properties: {
+									name: { type: 'string', minLength: 1, description: 'Your own name for the stop, once in the list.' },
+									size: { type: 'string', minLength: 1, description: 'Any CSS length as the element would use it: "56px", "45%", "calc(100% - var(--top))".' },
+									run: { description: '$ui steps only: one step, a list, or a batch. An Action, command and native are refused.', anyOf: [{ $ref: '#/$defs/uiOperation' }, { type: 'array', minItems: 1, items: { $ref: '#/$defs/uiOperation' } }] }
+								}
+							}
+						}
+					},
+					examples: [{ edge: 'bottom', at: '{query.sheet}', handle: '.sheet-grab', stops: [{ name: 'half', size: '45%', run: { op: 'set', scope: 'page', key: 'sheet', value: 'half' } }, { name: 'full', size: '90%', run: { op: 'set', scope: 'page', key: 'sheet', value: 'full' } }] }]
 				}
 			}
 		},

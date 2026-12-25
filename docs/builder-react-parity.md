@@ -64,6 +64,7 @@ Legend: ✅ available · 🟡 partial · ❌ missing · 🆕 shipped with PR #16
 | `onKeyDown` with key matching | ✨ `tt-effect` `on: "key"` with chords (`mod+k`, `shift+?`, `Escape`), page-wide or `target: "self"`, field-aware | ✨ |
 | `onFocus` / `onBlur` / `onScroll` | ✨ `tt-effect` `on: "focus" | "blur" | "scroll"` (`api.webpages-resolve` 1.32.0). Scroll `threshold` is a fraction of the range; `0` runs as it scrolls, at most once a frame; `target: "self"` watches the scrolling elements inside it. Automatic, so gesture-only steps are skipped | ✨ |
 | Drag and drop | `tt-drag` / `tt-drop` with grouped inputs | ✅ |
+| Bottom sheet or drawer with snap points (Vaul, Motion `drag`) | ✨ `ttSnap` `{ edge, at, handle, disabled, stops }` on the element that moves; each stop's `run` is `$ui` steps. A free position without stops is not there yet | ✨ |
 | `IntersectionObserver` triggers | ✨ `tt-effect` `on: "visible" \| "hidden"` (`rootMargin`, `threshold`, `once`) | ✨ |
 | Forms, identity, retries | `tt-form` (identity, revision, resetKey, completion), native constraints, server validation | ✅ |
 | Form scope per row (each row its own `<form>`) | `fieldset` per form and per row; since webpages-resolve 1.25.0 a keyed `ttEach` row is also its own form scope (row fields > `ttActionInputs` > same-named fields elsewhere), in Chakra-style templates too since 1.26.0 | ✅ |

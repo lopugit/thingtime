@@ -13,6 +13,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-25: **A Builder sheet or drawer can be dragged between sizes.** Put
+  `ttSnap` on the element: name the side it is fixed to and two or more sizes.
+  It follows the finger, goes to the nearest size or one further after a flick,
+  and then runs that size's `$ui` steps once. A button in the handle keeps its
+  tap. See `/docs/builder/change-and-drag`. **Claude (AI)**
 - 2026-12-25: **Health checks for unknown addresses no longer start a function.**
   On Thingtime's own hosts the CDN now answers `400` for a `targetOrigin` that
   the server does not know. The status panel works as before. Linked deployments

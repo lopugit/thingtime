@@ -623,6 +623,30 @@ export const isReorderSpec = (value: unknown): value is { action: string; inputs
 	(value.handle === undefined || typeof value.handle === 'string') &&
 	(value.ttActionRefs === undefined || Array.isArray(value.ttActionRefs));
 
+/** The $ui operations a ttSnap stop may run: all but the app-shell commands and
+ * native tools, some of which save to the account. Never an Action. */
+export const SNAP_RUN_OPS = new Set(['set', 'toggle', 'increment', 'cycle', 'patch', 'reset', 'query', 'back', 'slide', 'copy', 'search', 'toggle-member', 'set-members', 'clear-selection', 'scroll', 'scrollTo', 'focus', 'blur', 'media', 'dialog', 'download', 'toast']);
+/** The steps of a stop's `run` (one step, a list or a batch), or null when any may not run. */
+export const snapSteps = (run: unknown): Record<string, unknown>[] | null => {
+	const steps = Array.isArray(run) ? run : isPlainObject(run) && run.op === 'batch' ? run.steps : [run];
+	return Array.isArray(steps) && steps.length > 0 && steps.every((step) => isPlainObject(step) && typeof step.op === 'string' && SNAP_RUN_OPS.has(step.op)) ? steps : null;
+};
+/** A well-formed ttSnap: { edge, at, handle?, disabled?, stops }. Anything else
+ * draws the element without a drag, and cannot be expanded into Builder blocks. */
+const SNAP_KEYS = new Set(['edge', 'at', 'handle', 'disabled', 'stops']);
+const SNAP_STOP_KEYS = new Set(['name', 'size', 'run']);
+export type SnapSpec = { edge: 'bottom' | 'top' | 'left' | 'right'; at: unknown; handle?: string; disabled?: unknown; stops: { name: string; size: string; run: unknown }[] };
+export const isSnapSpec = (value: unknown): value is SnapSpec =>
+	isPlainObject(value) &&
+	Object.keys(value).every((key) => SNAP_KEYS.has(key)) &&
+	['bottom', 'top', 'left', 'right'].includes(value.edge as string) &&
+	(typeof value.at === 'string' || isPlainObject(value.at)) &&
+	(value.handle === undefined || typeof value.handle === 'string') &&
+	Array.isArray(value.stops) &&
+	value.stops.length > 1 &&
+	value.stops.every((stop) => isPlainObject(stop) && Object.keys(stop).every((key) => SNAP_STOP_KEYS.has(key)) && [stop.name, stop.size].every((text) => typeof text === 'string' && !!text.trim()) && !!snapSteps(stop.run)) &&
+	new Set(value.stops.map((stop) => stop.name)).size === value.stops.length;
+
 // Forks retain the original argument/template program. Only executable action
 // references are rebound, after interpolation; labels and input data are not.
 const actionReference = (node: Record<string, unknown>, raw: string): string => {
@@ -1148,7 +1172,7 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 		if (spent(budget)) break;
 		// ttAction/ttActionInputs are interactive-intent markers, folded into
 		// allowlisted data-* props below — never copied through as node keys
-		if (key === 'ttAction' || key === 'ttActionInputs' || key === 'ttActionRefs' || key === 'ttMediaRefs' || key === 'ttReorder') continue;
+		if (key === 'ttAction' || key === 'ttActionInputs' || key === 'ttActionRefs' || key === 'ttMediaRefs' || key === 'ttReorder' || key === 'ttSnap') continue;
 		// An exact binding to a missing value leaves a boolean attribute out, as
 		// Webpage blocks do: "" would read as present (checked, disabled, hidden).
 		if (typeof value === 'string' && !budget.preserveUnboundTokens && isBooleanHtmlProp(key) && unboundExactToken(value, scope)) continue;
@@ -1246,6 +1270,20 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 			out.props = props;
 		}
 	}
+	// ttSnap: a drag between named sizes. It holds $ui steps only, never an Action,
+	// and resolves to one inert data-* prop for Kinds/TemplateSnap.tsx.
+	if (isSnapSpec(template.ttSnap)) {
+		const spec = template.ttSnap;
+		const snap = asSent(budget, () => resolveNode(spec, scope, budget));
+		if (isPlainObject(snap)) {
+			const props: Record<string, unknown> = isPlainObject(out.props) ? { ...out.props } : {};
+			AUTHORED.add(props);
+			try {
+				props['data-tt-snap'] = JSON.stringify({ ...snap, at: snap.at === undefined || snap.at === null ? '' : String(snap.at), disabled: truthy(snap.disabled) });
+			} catch {}
+			out.props = props;
+		}
+	}
 	// A repeated image waits until it is near the screen unless its author says
 	// otherwise. Single images keep the browser default.
 	if (budget.slice !== null && budget.rows && (tag === 'img' || tag === 'chakra:Image') && isPlainObject(out.props) && out.props.loading === undefined)
@@ -1324,10 +1362,11 @@ export const resolveLetScope = (spec: unknown, scope: ComponentScope = {}): Comp
 const QUERY_REFERENCE = /(?:^|[^A-Za-z0-9_$.])query(?![A-Za-z0-9_$])(?:\.([A-Za-z_][A-Za-z0-9_-]*))?/g;
 const QUERY_SCAN_NODES = 200_000;
 
-/** The `$ui` steps written on one node: its control's inputs or its tt-effect's
- * `run`, with the steps of a batch. Each step's `op` names an operation. */
+/** The `$ui` steps written on one node: its control's inputs, its tt-effect's
+ * `run` or its ttSnap stops' runs, with the steps of a batch. Each step's `op` names an operation. */
 export const uiStepsOf = (node: Record<string, unknown>): Record<string, unknown>[] =>
-	[node.ttActionInputs, node['data-tt-action-inputs'], node.tag === 'tt-effect' && isPlainObject(node.props) ? node.props.run : undefined]
+	[node.ttActionInputs, node['data-tt-action-inputs'], node.tag === 'tt-effect' && isPlainObject(node.props) ? node.props.run : undefined,
+		...[node.ttSnap, node['data-tt-snap']].flatMap((spec) => (isSnapSpec(spec) ? spec.stops.flatMap((stop) => stop.run) : []))]
 		.flat().filter(isPlainObject)
 		.flatMap((step) => (step.op === 'batch' && Array.isArray(step.steps) ? step.steps.filter(isPlainObject) : [step]));
 
@@ -1459,7 +1498,7 @@ export type StoredTemplateAction = { action: string; raw: string; node: Record<s
 const MARKER_DATA = new Set(['points', 'transientRoute', 'markerGroupPath', ...MAP_SOURCES]);
 const literalAction = (raw: string): boolean => !!raw && raw.length <= 128 && !/[{}$\s]/.test(raw);
 // Data a control sends or a condition compares, never something it draws.
-const DATA_KEYS = new Set(['ttActionInputs', 'ttActionRefs', 'ttMediaRefs', 'data-tt-action-inputs', 'data-tt-reorder-inputs']);
+const DATA_KEYS = new Set(['ttSnap', 'data-tt-snap', 'ttActionInputs', 'ttActionRefs', 'ttMediaRefs', 'data-tt-action-inputs', 'data-tt-reorder-inputs']);
 
 /** Action keys the walk below meets that saved arguments do not settle, and the
  * values that can settle them when the page is drawn, by name. */
