@@ -161,7 +161,9 @@ returned as an error and never switches to `straight`.
 ### Working days (api.maps 1.5.0)
 
 An optional `days` object on `optimize` splits the route into days. Each day
-leaves from the start point. It also selects Thingtime's own solver.
+leaves from the start point, unless the day before it
+[stays where it ended](#going-on-from-the-last-stop-apimaps-1100). It also selects
+Thingtime's own solver.
 
 | `days` field | Meaning |
 | --- | --- |
@@ -173,6 +175,7 @@ leaves from the start point. It also selects Thingtime's own solver.
 | `returnToStart` | Drive back each day, inside the hours. Defaults to `roundtrip`. |
 | `maxDays` | Most days to use. Absent means no limit. |
 | `fill` | `driving`, the default, or `front`: see [full days first](#full-days-first-apimaps-180) (1.8.0). |
+| `continueFromLastStop` | `true`, or a list of day numbers: see [going on from the last stop](#going-on-from-the-last-stop-apimaps-1100) (1.10.0). |
 | `startDate`, `skipWeekdays` | `YYYY-MM-DD` and weekday numbers, 0 (Sunday) to 6. They only label days with dates; `skipWeekdays` does nothing without `startDate`. |
 
 The reply adds:
@@ -311,6 +314,53 @@ stop begin the next.
 - A client must negotiate `api.maps` 1.9.0 before it sends `windows`. An older
   server ignores them, and returns 400 when there are no other hours.
 
+### Going on from the last stop (api.maps 1.10.0)
+
+`days.continueFromLastStop` is for a trip: somebody sleeps near the last stop of a
+day and goes on from there. It is `true` for every day, or a list of day numbers
+counted from 0, the `index` of a day in the reply.
+
+```json
+{ "dayStart": "08:00", "dayEnd": "18:00", "continueFromLastStop": [0, 1] }
+```
+
+With this list, days 0 and 1 end at their last stop, day 1 starts at the last stop of
+day 0 and day 2 at the last stop of day 1. Day 2 is not listed, so it drives back,
+and day 3 leaves from the start point again.
+
+- A listed day only stays when a later day has stops. The last day with stops ends as
+  `returnToStart` says, also when it is listed. Listing it is no error.
+- A day that is not listed ends as `returnToStart` says, and the next one leaves from
+  the start point.
+- A listed day without stops passes its own start on. A day without stops that is not
+  listed drives home from where the day before it ended, inside its hours, when
+  `returnToStart` is on. It then has a leg, but no break.
+- Numbers of days that are not used are ignored. `false`, an empty list or no field
+  is the reply of 1.9.0. Anything else returns 400.
+- It works with `fill`, `windows`, `startDate`, `dates`, priorities, dates on stops,
+  `rules` and a fixed end. One combination returns 400: a list, dates on stops, and
+  no `days.dates`. List the free days there, or send `true`.
+- With a list, every day up to the last used one is in `days`, also a day without
+  stops, so `index` always is the number in the list.
+- A stop can be reached that is too far away for a day of its own from the start
+  point. It is still `too-long` when no day of the plan comes close enough. The
+  search does not look at every plan: against every possible plan of five stops,
+  none of 3,000 left a stop out that had a place, 10 had one day more than needed and
+  the others drove 0.01% more.
+- As few days as possible still comes first, and then as little driving.
+
+The reply adds one field: `days[].from`, the ID of the stop where the day starts, only
+on a day that does not start at the start point. Beside that:
+
+- A day that stays has no `legs` entry back to the start point, and `days[].end` is
+  when its last stop is done. Its `geometry` ends there.
+- The first `legs` entry of the next day leaves from that stop, and so do
+  `travelMinutesFromPrevious` and `distanceMetersFromPrevious` of its first
+  `schedule` entry and the `geometry` of the day.
+
+A client must negotiate `api.maps` 1.10.0 before it sends the field: an older server
+ignores it, and every day starts at the start point.
+
 ### Free days, must-do dates and priority levels (api.maps 1.6.0)
 
 All of these fields are optional additions to `optimize`. A request without them
@@ -421,7 +471,7 @@ and when there can only be one day, because then the order of the whole route
 decides more. The levels of a `tiered` plan share that time. Working out the
 travel times and giving every stop its first place come on top. `days.fill:'front'`
 searches the days a second time: up to 2.85 seconds more with a schedule field and
-1.5 without. When the clock ends that second search before it has a complete
+1.5 without. `days.continueFromLastStop` counts as a schedule field here. When the clock ends that second search before it has a complete
 plan, the reply is the plan without `fill`, with `budgetReached: true`. When it
 ends later, a stop may still fit into an earlier day.
 
@@ -701,7 +751,7 @@ syntax is in the Builder guide (`/docs/builder/map-marker-overlap`).
 - `placeOverlapGrids` then looks for a place for each grid of `ceil(sqrt(n))`
   columns: right, left, above, then below. The whole grid must keep 4 px from
   every marker, fixed marker and placed grid, and lie inside the map, or inside
-  `fitPadding` when the page sets it. The selected set chooses first, then the
+  `overlayPadding`, else `fitPadding`, when the page sets it. The selected set chooses first, then the
   smaller sets, then point order. Without a place only the fixed marker shows
   (`data-side="none"`): the members stay in the hidden grid, so they keep their
   state and size, and focus goes to the fixed marker.
@@ -763,7 +813,7 @@ syntax is in the Builder guide (`/docs/builder/map-marker-overlap`).
 
 Known limits: a marker behind the globe at a very low zoom counts like a visible
 one. Elements a page lays over the map from outside the map's element are not
-measured; keep them clear with `fitPadding`. A label in an open grid that scrolls
+measured; keep them clear with `overlayPadding` or `fitPadding`. A label in an open grid that scrolls
 is cut at the edge of that grid. A label may still cross the edge of the map. While a pan runs, a grid moves with the map and
 gets a new place when the pan ends. Tests: `Maps/mapboxOverlap.test.ts` (in `test:maps`) and
 `test:map-marker-overlap:browser`.
@@ -785,6 +835,13 @@ camera, so nobody loses their own view. `focusPoint` lands in the middle of the
 part that the padding leaves clear, at the zoom of `focusZoom`, at once and without
 leaving a padding on the SDK's map. So a page with uneven `fitPadding` in pixels now
 gets its chosen point centred in the uncovered area instead of the box's middle.
+
+`overlayPadding` (1.48.0) takes the same forms and limits, and alone decides the
+area for the grids of `markerOverlap`, placed or opened by a press. The camera
+never reads it: it is not in the bounds key, so a new value fits nothing and only
+places the grids again on the next frame. A sheet dragged over a map of one size
+keeps one `fitPadding` and changes `overlayPadding`. Without it the grids use
+`fitPadding`, or the whole map.
 
 `onMapClick` takes one `$ui` step or a list of steps, run when the visitor taps
 the map itself. A tap on a marker or a map control does not run it, and it never

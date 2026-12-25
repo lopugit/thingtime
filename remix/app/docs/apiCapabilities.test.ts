@@ -139,7 +139,7 @@ test('editable map uploads and numeric summaries require their deployed contract
   for (const [feature, minimum, previous] of [
     ['api.things', '1.93.0', '1.46.3'],
     ['api.things-update', '1.48.0', '1.15.1'],
-    ['api.webpages-resolve', '1.47.0', '1.8.1'],
+    ['api.webpages-resolve', '1.49.0', '1.8.1'],
 
 
     ['api.actions-run', '1.56.0', '1.38.0'],
@@ -190,9 +190,9 @@ test('maps runtime and both manifests expose the negotiated owner provider contr
   assert.equal(legacy.features[MAPS_FEATURE], MAPS_FEATURE_VERSION);
   assert.equal(manifest.features[MAPS_FEATURE].version, MAPS_FEATURE_VERSION);
   assert.ok(manifest.operations.some(op => op.path === '/api/v1/maps' && op.feature === MAPS_FEATURE && op.methods.includes('POST')));
-  assert.equal(capabilitySatisfies('1.9.0', MAPS_FEATURE_VERSION), true);
+  assert.equal(capabilitySatisfies('1.10.0', MAPS_FEATURE_VERSION), true);
   assert.equal(capabilitySatisfies(MAPS_FEATURE_VERSION, '1.2.0'), true);
-  for (const version of [undefined, '1.0.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.7.1', '1.7.2', '1.8.0', '0.9.0', '2.0.0']) assert.equal(capabilitySatisfies(version, MAPS_FEATURE_VERSION), false);
+  for (const version of [undefined, '1.0.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.7.1', '1.7.2', '1.8.0', '1.9.0', '0.9.0', '2.0.0']) assert.equal(capabilitySatisfies(version, MAPS_FEATURE_VERSION), false);
 });
 
 test('Timeline synchronization is registered and versioned on both capability manifests', () => {
@@ -222,8 +222,8 @@ test('JSON Action inputs and draft-saving suites negotiate both origin manifests
 		['api.things', '1.38.0', '1.32.0'], ['api.things-update', '1.12.0', '1.9.0'],
 		['api.actions-run', '1.56.0', '1.35.0'], ['api.webpages-suites-install', '1.8.1', '1.4.0']
 	]) {
-		assert.equal(route[feature], feature === 'api.things' ? '1.93.0' : feature === 'api.things-update' ? '1.48.0' : feature === 'api.webpages-resolve' ? '1.47.0' : minimum);
-		assert.equal(wellKnown[feature].version, feature === 'api.things' ? '1.93.0' : feature === 'api.things-update' ? '1.48.0' : feature === 'api.webpages-resolve' ? '1.47.0' : minimum);
+		assert.equal(route[feature], feature === 'api.things' ? '1.93.0' : feature === 'api.things-update' ? '1.48.0' : feature === 'api.webpages-resolve' ? '1.49.0' : minimum);
+		assert.equal(wellKnown[feature].version, feature === 'api.things' ? '1.93.0' : feature === 'api.things-update' ? '1.48.0' : feature === 'api.webpages-resolve' ? '1.49.0' : minimum);
 
 
 
@@ -897,7 +897,7 @@ test('native aggregate chat activities have origin-scoped capability coverage', 
 test('service workspace clients negotiate the native builder contract', () => {
  const manifest = createApiCapabilitiesManifest();
  assert.equal(manifest.features['api.builder-workspaces'], '1.1.1');
- assert.equal(manifest.features['api.webpages-resolve'], '1.47.0');
+ assert.equal(manifest.features['api.webpages-resolve'], '1.49.0');
 
  for (const actual of [undefined, '1.0.0', '2.0.0']) assert.equal(capabilitySatisfies(actual, '1.0.1'), false);
  for (const actual of ['1.0.1', '1.0.2', '1.1.0']) assert.equal(capabilitySatisfies(actual, '1.0.1'), true);
@@ -1039,8 +1039,8 @@ test('live overview and saved source contracts exist on both origin manifests', 
   const route = createApiCapabilitiesManifest().features;
   const origin = thingtimeCapabilityManifest('https://thingtime.test').features;
   for (const [feature, minimum] of [['api.agent-overview', '2.3.0'], ['api.things', '1.38.0'], ['api.things-update', '1.13.0'], ['api.webpages-resolve', '1.18.0']]) {
-    assert.equal(route[feature], feature === 'api.things' ? '1.93.0' : feature === 'api.things-update' ? '1.48.0' : feature === 'api.webpages-resolve' ? '1.47.0' : '2.6.0');
-    assert.equal(origin[feature].version, feature === 'api.things' ? '1.93.0' : feature === 'api.things-update' ? '1.48.0' : feature === 'api.webpages-resolve' ? '1.47.0' : '2.6.0');
+    assert.equal(route[feature], feature === 'api.things' ? '1.93.0' : feature === 'api.things-update' ? '1.48.0' : feature === 'api.webpages-resolve' ? '1.49.0' : '2.6.0');
+    assert.equal(origin[feature].version, feature === 'api.things' ? '1.93.0' : feature === 'api.things-update' ? '1.48.0' : feature === 'api.webpages-resolve' ? '1.49.0' : '2.6.0');
 
 
 

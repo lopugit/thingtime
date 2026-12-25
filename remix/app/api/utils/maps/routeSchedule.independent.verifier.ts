@@ -1,7 +1,7 @@
 // Checks a schedule reply against its request, from the written contract alone. It must never
 // import the solver: a shared mistake would hide itself. Used by tests only.
 
-export type FreeDay = { date: string; dayStart?: string; dayEnd?: string; maxMinutesPerDay?: number; breakMinutes?: number };
+export type FreeDay = { date: string; windows?: { start: string; end: string }[]; dayStart?: string; dayEnd?: string; maxMinutesPerDay?: number; breakMinutes?: number };
 export type ScheduleStop = {
 	id: string;
 	coordinates: [number, number];
@@ -22,15 +22,16 @@ export type ScheduleInput = {
 	fixedEnd?: boolean;
 	priorityMode?: 'prefer' | 'strict' | 'tiered';
 	priorityTolerance?: { days?: number; minutes?: number };
-	days?: Omit<FreeDay, 'date'> & { dates?: (string | FreeDay)[]; startDate?: string; skipWeekdays?: number[]; maxDays?: number; returnToStart?: boolean; fill?: 'driving' | 'front' };
+	days?: Omit<FreeDay, 'date'> & { dates?: (string | FreeDay)[]; startDate?: string; skipWeekdays?: number[]; maxDays?: number; returnToStart?: boolean; fill?: 'driving' | 'front'; continueFromLastStop?: boolean | number[] };
 };
 export type SchedulePlan = {
 	orderedStopIds: string[];
 	schedule: { id: string; day?: number; date?: string; arrive: string; start: string; depart: string; lateMinutes?: number; priorityDelay?: { days: number; minutes: number } }[];
-	days?: { index: number; date?: string; stopIds: string[]; start: string; end: string; break?: { start: string; end: string }; freeMinutes?: number }[];
+	legs?: { from: string; to: string; day?: number; travelMinutes: number }[];
+	days?: { index: number; date?: string; from?: string; stopIds: string[]; start: string; end: string; break?: { start: string; end: string }; freeMinutes?: number }[];
 	unassigned?: { stopId: string; reason: string }[];
 };
-export type Constraint = 'coverage' | 'reason' | 'free-days' | 'dates' | 'hours' | 'break' | 'window' | 'times' | 'rule' | 'endpoint' | 'tier-days' | 'tier-minutes' | 'tier-dropped' | 'date-dropped';
+export type Constraint = 'coverage' | 'reason' | 'start-point' | 'free-days' | 'dates' | 'hours' | 'break' | 'window' | 'times' | 'rule' | 'endpoint' | 'tier-days' | 'tier-minutes' | 'tier-dropped' | 'date-dropped';
 export type Violation = { stopId: string; constraint: Constraint; detail: string };
 /**
  * Per level, the plans its stops are held against. `around` has every dated stop and the undated ones down to this level:
@@ -60,7 +61,7 @@ export const straightSeconds: Travel = ([lngA, latA], [lngB, latB]) => {
 };
 
 /** What the request allows on day `index`, or null when the plan may not have that day. */
-export function workingDay({ days, departAt = '08:00' }: ScheduleInput, index: number): { date?: string; start: number; end: number; rest: number } | null {
+export function workingDay({ days, departAt = '08:00' }: ScheduleInput, index: number): { date?: string; start: number; end: number; rest: number; windows?: { start: number; end: number }[] } | null {
 	if (!days) return index ? null : { start: toSeconds(departAt), end: Infinity, rest: 0 };
 	if (index >= (days.maxDays ?? Infinity)) return null;
 	let own: Partial<FreeDay> = {};
@@ -74,6 +75,14 @@ export function workingDay({ days, departAt = '08:00' }: ScheduleInput, index: n
 		own = { date: date.toISOString().slice(0, 10) };
 	}
 	const { date, dayStart = departAt, dayEnd, maxMinutesPerDay = Infinity, breakMinutes = 0 } = { ...days, ...own };
+	// Hours of one date replace the windows of all days.
+	const listed = own.windows ?? (own.dayStart || own.dayEnd || own.maxMinutesPerDay ? undefined : days.windows);
+	if (listed) {
+		const windows = listed.map(window => ({ start: toSeconds(window.start), end: toSeconds(window.end) })).sort((a, b) => a.start - b.start);
+		// Time off that is long enough is the break.
+		const rested = windows.some((window, at) => at && window.start - windows[at - 1].end >= breakMinutes * 60);
+		return { date, start: windows[0].start, end: windows.at(-1)!.end, rest: rested ? 0 : breakMinutes * 60, windows };
+	}
 	const start = toSeconds(dayStart);
 	return { date, start, end: Math.min(dayEnd ? toSeconds(dayEnd) : Infinity, start + maxMinutesPerDay * 60), rest: breakMinutes * 60 };
 }
@@ -87,24 +96,41 @@ function replay(input: ScheduleInput, plan: SchedulePlan, travel: Travel) {
 	const runs = runsOf(plan);
 	const home = input.fixedStart === false ? stops.get(runs.flatMap(run => run.stopIds)[0]) ?? input.stops[0] : input.stops[0];
 	const returns = input.days?.returnToStart ?? input.roundtrip ?? true;
+	const { continueFromLastStop: continued } = input.days ?? {};
+	const lastUsed = runs.reduce((last, run, day) => run.stopIds.length ? day : last, 0);
+	let from = home;
 	return runs.map((run, day) => {
 		const allowed = workingDay(input, day);
 		let clock = run.start ? toSeconds(run.start) : allowed?.start ?? 0;
-		let at = home.coordinates;
+		const leaves = from;
+		// The last day with visits always ends as `returnToStart` says.
+		const stays = day < lastUsed && (continued === true || (Array.isArray(continued) && continued.includes(day)));
+		let at = from.coordinates;
+		/** When something of this length begins: in the first working window with room for it. */
+		const begin = (needed: number) => {
+			const window = allowed?.windows?.find(({ start, end }) => Math.max(clock, start) + needed <= end + 1e-3);
+			return window ? Math.max(clock, window.start) : clock;
+		};
 		let restAt: number | undefined;
 		const rest = allowed?.rest ?? 0;
 		const visits = run.stopIds.filter(id => stops.has(id)).map(id => {
 			const stop = stops.get(id)!;
-			let arrive = clock + travel(at, stop.coordinates);
+			const way = travel(at, stop.coordinates);
+			let arrive = begin(way) + way;
 			const said = toSeconds(reported.get(id)?.arrive ?? toClock(arrive));
 			if (rest && restAt === undefined && Math.abs(said - arrive - rest) < Math.abs(said - arrive)) { restAt = clock; arrive += rest; }
-			const start = Math.max(arrive, stop.window?.start ? toSeconds(stop.window.start) : 0);
-			clock = start + ((stop.serviceMinutes ?? 0) + (stop.bufferMinutes ?? 0)) * 60;
+			const work = ((stop.serviceMinutes ?? 0) + (stop.bufferMinutes ?? 0)) * 60;
+			clock = Math.max(arrive, stop.window?.start ? toSeconds(stop.window.start) : 0);
+			const start = begin(work);
+			clock = start + work;
 			at = stop.coordinates;
 			return { stop, day, arrive, start, depart: clock };
 		});
-		if (rest && restAt === undefined) { restAt = clock; clock += rest; }
-		return { run, allowed, visits, restAt, finish: clock + (returns ? travel(at, home.coordinates) : 0) };
+		// A day without stops that only drives home needs no break.
+		if (rest && restAt === undefined && visits.length) { restAt = clock; clock += rest; }
+		const back = returns && !stays ? travel(at, home.coordinates) : 0;
+		from = stays ? visits.at(-1)?.stop ?? from : home;
+		return { run, allowed, visits, restAt, leaves, home, stays, returns, finish: begin(back) + back };
 	});
 }
 
@@ -178,8 +204,17 @@ export function verifySchedulePlanIndependently(input: ScheduleInput, plan: Sche
 	}
 
 	const entries = new Map(plan.schedule.map(entry => [entry.id, entry]));
-	runs.forEach(({ run, allowed, visits, restAt, finish }, day) => {
-		if (!visits.length) return;
+	runs.forEach(({ run, allowed, visits, restAt, leaves, home, stays, returns, finish }, day) => {
+		if (input.days && run.from !== (leaves === home ? undefined : leaves.id)) report(leaves.id, 'start-point', `day ${day} starts at ${leaves.id}, reply says ${run.from}`);
+		if (input.days && plan.legs) {
+			const [path, legs] = [[...new Set([leaves.id, ...run.stopIds])], plan.legs.filter(leg => leg.day === day)];
+			if (returns && !stays && (path.length > 1 || leaves !== home)) path.push(home.id);
+			if (legs.map(leg => `${leg.from} ${leg.to}`).join() !== path.slice(1).map((id, at) => `${path[at]} ${id}`).join()) report(leaves.id, 'start-point', `day ${day} drives ${path.join(' ')}, legs say ${legs.map(leg => `${leg.from} to ${leg.to}`).join(', ')}`);
+		}
+		if (!visits.length) {
+			if (allowed && (finish > allowed.end + SLACK || Math.abs(toSeconds(run.end) - finish) > ROUNDING)) report(leaves.id, 'hours', `day ${day} without stops says it ends ${run.end}, it ends ${toClock(finish)}`);
+			return;
+		}
 		const last = visits.at(-1)!.stop.id;
 		for (const { stop, arrive, start, depart } of visits) {
 			const said = entries.get(stop.id);
@@ -191,7 +226,7 @@ export function verifySchedulePlanIndependently(input: ScheduleInput, plan: Sche
 			// 'windows are met when feasible, reported late when not, and early arrivals wait' in routeOrder.test.ts pins for 1.5.0.
 			const lateBy = Math.max(0, arrive - (stop.window?.end ? toSeconds(stop.window.end) : Infinity)) / 60;
 			if (!input.days && said?.lateMinutes !== undefined && Math.abs(said.lateMinutes - lateBy) > 0.1) report(stop.id, 'window', `reply says ${said.lateMinutes} minutes late, travel and service give ${Math.round(lateBy * 10) / 10}`);
-			if (input.days && stop.window?.end && arrive > toSeconds(stop.window.end) + SLACK) report(stop.id, 'window', `arrives ${toClock(arrive)}, window ends ${stop.window.end}`);
+			if (input.days && stop.window?.end && start > toSeconds(stop.window.end) + SLACK) report(stop.id, 'window', `starts ${toClock(start)}, window ends ${stop.window.end}`);
 			if (said && [[said.arrive, arrive], [said.start, start], [said.depart, depart]].some(([text, real]) => Math.abs(toSeconds(text as string) - (real as number)) > ROUNDING))
 				report(stop.id, 'times', `reply says ${said.arrive}/${said.start}/${said.depart}, travel and service give ${[arrive, start, depart].map(toClock).join('/')}`);
 		}

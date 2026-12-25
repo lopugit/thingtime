@@ -150,6 +150,9 @@ export function boundMapboxPadding(fit: MapboxFitPadding, width: number, height:
 	return { top: padding.top * y, right: padding.right * x, bottom: padding.bottom * y, left: padding.left * x };
 }
 
+/** Where the grids of markerOverlap may lie: overlayPadding, else fitPadding, else the whole map. */
+export const mapboxOverlayArea = (overlayPadding: unknown, fitPadding: unknown, width: number, height: number) => boundMapboxPadding(mapboxFitPadding(overlayPadding ?? fitPadding ?? 0), width, height);
+
 /** From the middle of the map to the middle of what the padding leaves free. */
 export const mapboxPaddingOffset = ({ top, right, bottom, left }: MapboxPadding): [number, number] => [(left - right) / 2, (top - bottom) / 2];
 

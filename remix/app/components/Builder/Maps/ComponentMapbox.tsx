@@ -15,7 +15,7 @@ import { MARKER_MEMO, resolveTemplate, templateQueryKeys, writtenRecord, type Ma
 import { sameDrawing } from '~/components/ComponentsLibrary/templateRows';
 import { loadMapbox } from './mapboxSdk';
 import { mapboxPointsSource } from './mapboxSource';
-import { activeMapboxNavigation, boundMapboxPadding, mapboxFavouritePoints, mapboxFitPadding, mapboxHeight, markerSelection, mapboxOrderedRoutePoints, mapboxPaddingOffset, mapboxPoints, mapboxRoute, mapboxRouteSegments, mapboxStyle, publicMapboxToken, validCoordinates, type LngLat, type MapboxPoint } from './mapboxData';
+import { activeMapboxNavigation, boundMapboxPadding, mapboxFavouritePoints, mapboxFitPadding, mapboxHeight, markerSelection, mapboxOrderedRoutePoints, mapboxOverlayArea, mapboxPaddingOffset, mapboxPoints, mapboxRoute, mapboxRouteSegments, mapboxStyle, publicMapboxToken, validCoordinates, type LngLat, type MapboxPoint } from './mapboxData';
 import { mapboxPointKey, mapboxMarkerVisual, scaleMapboxMarker, updateMapboxOverlay, type MapboxOverlayData } from './mapboxOverlay';
 import { groupMapboxMarkers, mapboxMarkerOrder, orderOverlapMarkers, overlapMemberOrder } from './mapboxGrouping';
 import { createMapboxOverlap, overlapLabelStyles, overlapStyles, type MapboxOverlap, type ShownOverlap } from './mapboxOverlap';
@@ -48,6 +48,8 @@ type MapProps = {
 	routeSegments?: unknown;
 	fitBounds?: unknown;
 	fitPadding?: unknown;
+	/** Kept clear by marker grids alone; the camera never reads it. */
+	overlayPadding?: unknown;
 	onMapClick?: unknown;
 	height?: unknown;
 	title?: unknown;
@@ -122,7 +124,7 @@ export function ComponentMapbox(props: MapProps) {
 	return <MapboxViewport key={user?.id || 'anonymous'} {...props} />;
 }
 
-function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource, route, routeColor, routeSegments, fitBounds, fitPadding, onMapClick, height, title, markerContent, overlapContent, markerOverlap, markerOverlapOrderPath, markerOverlapLabels, markerReads, markerGroupPath, markerOrderPath, markerScale, markerScaleWithZoom, markerScaleReferenceZoom,
+function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource, route, routeColor, routeSegments, fitBounds, fitPadding, overlayPadding, onMapClick, height, title, markerContent, overlapContent, markerOverlap, markerOverlapOrderPath, markerOverlapLabels, markerReads, markerGroupPath, markerOrderPath, markerScale, markerScaleWithZoom, markerScaleReferenceZoom,
 	favouritesSource, routeSource, showFavourites, selectedFavouriteId, selectedRoutePointId,
 	onSelectQuery, onRouteSelectQuery, onSelectQueryParams, onRouteSelectQueryParams, onSelectState, onRouteSelectState, queryScope, focusPoint, focusZoom, transientRoute, routeId }: MapProps) {
 	const enabled = React.useContext(NativeControlsEnabled);
@@ -179,8 +181,8 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 	const hidesLabels = groupsOverlaps && markerOverlapLabels === 'hide';
 	const hidesLabelsRef = React.useRef(hidesLabels);
 	hidesLabelsRef.current = hidesLabels;
-	const paddedRef = React.useRef(false);
-	paddedRef.current = fitPadding !== undefined && fitPadding !== null;
+	const areaRef = React.useRef([overlayPadding, fitPadding]);
+	areaRef.current = [overlayPadding, fitPadding];
 	const slottedRef = React.useRef(slotted);
 	slottedRef.current = slotted;
 	const overlapRef = React.useRef<MapboxOverlap | null>(null);
@@ -262,7 +264,7 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 			overlapRef.current ??= createMapboxOverlap({
 				map, gl: glRef.current, scale: (at = map.getZoom?.() ?? zoomRef.current) => scaleAtRef.current(at),
 				padding,
-				area: () => (paddedRef.current ? padding() : { top: 0, right: 0, bottom: 0, left: 0 }),
+				area: () => mapboxOverlayArea(areaRef.current[0], areaRef.current[1], element.clientWidth, element.clientHeight),
 				slotted: () => slottedRef.current,
 				labels: () => hidesLabelsRef.current,
 				// At once, so a fixed marker is measured with its own content. The empty
@@ -379,6 +381,8 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 	React.useEffect(() => { applyDataRef.current(); }, [dataKey, segmentsKey, composedMarkers, groupsOverlaps, hidesLabels]);
 	// eslint-disable-next-line react-hooks/exhaustive-deps -- the camera itself calls scalePins
 	React.useLayoutEffect(scalePins, [markerScale, markerScaleWithZoom, markerScaleReferenceZoom]);
+	const overlayKey = JSON.stringify(overlayPadding);
+	React.useEffect(() => { overlapRef.current?.refresh(); }, [overlayKey]);
 	// The fixed markers' template or the page state it reads changed.
 	React.useEffect(() => { overlapRef.current?.remeasure(); }, [overlapContent, markerScope]);
 	// Markers that start to read the camera begin where it is now.

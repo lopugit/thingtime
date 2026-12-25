@@ -74,7 +74,7 @@ Legend: ✅ available · 🟡 partial · ❌ missing · 🆕 shipped with PR #16
 | Multi-field rules with inline messages | Native constraint validation only | 🟡 → P2 |
 | File inputs | `tt-upload`, `tt-attachments` | ✅ |
 | `ref.focus()` / `scrollIntoView` | 🆕 `$ui focus`, 🆕 `$ui scroll`, 🆕 `data-tt-reveal` on any node | 🆕 |
-| Scroll restoration when a view is shown again (`<Activity>`, a scroll-position ref) | ✨ `data-tt-keep-scroll: "<name>"` on the element that scrolls (`api.webpages-resolve` 1.47.0): the position comes back when the element is drawn again, waits up to 3 seconds for rows and never moves a list the person is scrolling. Keeping a hidden view mounted is not offered: it would redraw on every page-state change | ✨ |
+| Scroll restoration when a view is shown again (`<Activity>`, a scroll-position ref) | ✨ `data-tt-keep-scroll: "<name>"` on the element that scrolls (`api.webpages-resolve` 1.49.0): the position comes back when the element is drawn again, waits up to 3 seconds for rows and never moves a list the person is scrolling. Keeping a hidden view mounted is not offered: it would redraw on every page-state change | ✨ |
 | `<dialog>` open/close | `tt-dialog` (`autoOpen`, `closeQuery`, `closeOnAction`); ✨ `$ui dialog` open/close/toggle by id, `tt-dialog` `id` and `trigger: false` | ✨ |
 | Media control, measure, download | ✨ `$ui media` (play, pause, toggle, restart, seek, mute), ✨ `$ui download` of text the page has (six text types); `$ui copy`; measuring is not offered yet | 🟡 → P2 (measure) |
 
