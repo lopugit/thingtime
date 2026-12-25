@@ -117,9 +117,11 @@ const publicEntry = (doc: StoredVaultDoc): PublicVaultEntry => ({
 const ownVaultDoc = async (ownerId: string, id: unknown): Promise<StoredVaultDoc | null> => {
 	const shareId = safeVaultId(id);
 	if (!shareId) return null;
-	return (await (
+	const doc = (await (
 		await getThingsCollection()
 	).findOne({ shareId, ownerId, thingtime: 'data', ...trustedOwnData(), 'crystal.systemType': LOPU_USER_VAULT_SYSTEM_TYPE } as any)) as StoredVaultDoc | null;
+	// The value is bound to its owner and id, and the filter runs in a database the caller may have selected.
+	return doc?.ownerId === ownerId && doc.shareId === shareId ? doc : null;
 };
 
 const assertGroup = async (ownerId: string, groupId: unknown): Promise<string | null> => {
