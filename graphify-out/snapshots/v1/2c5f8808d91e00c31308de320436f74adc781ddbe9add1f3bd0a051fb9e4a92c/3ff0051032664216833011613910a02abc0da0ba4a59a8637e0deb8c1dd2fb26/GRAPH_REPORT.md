@@ -1,7 +1,7 @@
 # Graph Report - source  (2026-12-25)
 
 ## Corpus Check
-- 6786 files · ~12,367,839 words
+- 6786 files · ~12,367,895 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 129 file(s) not represented in the graph (top: (none) 37, .css 18, .plist 11)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `12bd1b1a`
+- Built from commit: `b379b51c`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -8072,8 +8072,6 @@ Nodes (4): Social Card Renderer, Social Card Endpoint, Social Preview Model, Soc
   PRs/1397-codex-device-location-history-private-device-location-and-alerts.md · relation: conceptually_related_to
 - `Environment Gateway and Index Lifecycle` → `Commander.app`  [AMBIGUOUS]
   TESTING.md · relation: conceptually_related_to
-- `/api/v1/ai/connections endpoint` → `Canonical Thingtime Timeline history`  [AMBIGUOUS]
-  MCP/README.md · relation: conceptually_related_to
 - `Bundled Page Design Mockup` → `Flashy SaaS Theme Design Image`  [AMBIGUOUS]
   docs/design/claude-design-mockup-v1/index.html · relation: semantically_similar_to
 - `Library Examples Catalog` → `Thingtime Isolated Map SDK Page`  [AMBIGUOUS]
@@ -8082,6 +8080,8 @@ Nodes (4): Social Card Renderer, Social Card Endpoint, Social Preview Model, Soc
   NOTES/device-location-history.md · relation: conceptually_related_to
 - `Graphify Knowledge Graph Workflow` → `Mobile File Sync Changelog Entries`  [AMBIGUOUS]
   remix/CHANGELOG.md · relation: conceptually_related_to
+- `/api/v1/ai/connections endpoint` → `Canonical Thingtime Timeline history`  [AMBIGUOUS]
+  MCP/README.md · relation: conceptually_related_to
 - `Local object storage 1.1.0 signs HTTPS download ranges with a 60-second version- and Range-bound HMAC GET scope` → `Upload-start diagnostic uses the same connection and capabilities with an empty cloud folder`  [AMBIGUOUS]
   docs/feature-map/attachments-and-media.md · relation: conceptually_related_to
 - `Thingtime Commander Raycast Extension` → `Command Icon Image`  [AMBIGUOUS]
@@ -8100,13 +8100,13 @@ Nodes (4): Social Card Renderer, Social Card Endpoint, Social Preview Model, Soc
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Password Manager` connect `ref_react` to `vaultEnvelope.ts`, `API endpoints and capabilities`, `FileSyncOwnerScope`, `.performFolderRequest`, `useThingtime`, `things-and-folders.md`, `PhotoLibrary`, `passwords/passwords.ts`, `.store`, `MobileSyncConnections.tsx`, `MobileFolderReader`, `auth/users.ts`, `org.json.JSONObject`, `MobileSyncStaging`?**
-  _High betweenness centrality (0.090) - this node is a cross-community bridge._
+  _High betweenness centrality (0.089) - this node is a cross-community bridge._
 - **What connects `next/core-web-vitals`, `@commander/protocol`, `esbuild` to the rest of the system?**
   _3692 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `RemoteDeviceSync.tsx` be split into smaller, more focused modules?**
   _Cohesion score 0.024810939604268105 - nodes in this community are weakly interconnected._
 - **Why does `FileSyncOwnerScope` connect `FileSyncOwnerScope` to `.performFolderRequest`, `NativeBackgroundPhotoUpload`, `Sendable`, `MobileFolderReader`, `NativeFileUpload`, `ManagedFileReplica`, `NativePhotoBackupSummaries`, `NativeDeferredUploadClient`, `MobileDeviceDiagnosticOutboxTests`, `Foundation`, `LiDARUploadOutbox`, `Mac download staging stream (2026-10-17)`, `MobileFolderInventory`, `MobileSyncStaging`, `NativeDeferredUpload`, `MobileFolderStore`, `XCTestCase`, `ref_react`, `Error`, `MobileDeviceDiagnostics`?**
-  _High betweenness centrality (0.060) - this node is a cross-community bridge._
+  _High betweenness centrality (0.059) - this node is a cross-community bridge._
 - **Should `json` be split into smaller, more focused modules?**
   _Cohesion score 0.010193529324863348 - nodes in this community are weakly interconnected._
 
