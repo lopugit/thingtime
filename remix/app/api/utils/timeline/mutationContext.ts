@@ -23,3 +23,10 @@ export function timelineMutationContext(actorId: string): MutationContext | null
 	const context = contexts.getStore();
 	return context?.actorId === actorId ? context : null;
 }
+
+const programRequests = new AsyncLocalStorage<true>();
+
+/** A request that a browser Action sends, named by its host (ACTION_REQUEST_HEADER).
+ * It only takes something away: the save is not the owner's own. */
+export const withProgramRequest = <T>(work: () => T): T => programRequests.run(true, work);
+export const writtenByProgram = (): boolean => programRequests.getStore() === true;

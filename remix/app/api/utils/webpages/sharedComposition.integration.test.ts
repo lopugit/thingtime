@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { OWNER_EDIT_HEADER, usedPartsHash } from '../../../utils/ownerEdit';
 import { resolveTemplate } from '../../../components/ComponentsLibrary/componentTemplate';
 import { storedComponentScope } from '../actions/sharedCompositionCore';
 
@@ -12,10 +13,10 @@ import { storedComponentScope } from '../actions/sharedCompositionCore';
 const base = process.env.TT_SHARED_TEST_URL;
 test('shared page audience includes its author components, never a foreign private component', { skip: !base }, async () => {
 	assert.ok(['localhost', '127.0.0.1'].includes(new URL(base!).hostname));
-	const request = async (path: string, method = 'GET', body?: unknown, cookie = '') => {
+	const request = async (path: string, method = 'GET', body?: unknown, cookie = '', extra: Record<string, string> = {}) => {
 		for (let attempt = 0; ; attempt += 1) {
 			const response = await fetch(new URL(path, base), {
-				method, headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) },
+				method, headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}), ...extra },
 				...(body === undefined ? {} : { body: JSON.stringify(body) })
 			});
 			const data = await response.json();
@@ -113,7 +114,11 @@ test('shared page audience includes its author components, never a foreign priva
 		const copiedForeignRender: any = resolveTemplate(copiedForeignComponent.crystal.render, storedComponentScope(copiedForeignComponent.crystal));
 		const copiedForeignAction = copiedForeignRender.children[0].props['data-tt-action'];
 		assert.notEqual(copiedForeignAction, foreignAction.id);
-		assert.equal((await request('/api/v1/actions/run', 'POST', { action: copiedForeignAction, source: 'component' }, owner)).data.result, 'Foreign authored action');
+		const runCopied = async () => (await request('/api/v1/actions/run', 'POST', { action: copiedForeignAction }, owner)).data;
+		assert.equal((await runCopied()).reason, 'review_needed', 'A copy from an own page waits, as its original does');
+		const waiting = [{ id: copiedForeignAction, hash: (await request(`/api/v1/things/review?ids=${copiedForeignAction}`, 'GET', undefined, owner)).data.documents[0].hash }];
+		assert.equal((await request('/api/v1/things/review', 'POST', { documents: waiting }, owner, { Origin: new URL(base!).origin, [OWNER_EDIT_HEADER]: await usedPartsHash(waiting) })).response.status, 200);
+		assert.equal((await runCopied()).result, 'Foreign authored action');
 		for (const guessed of [foreignSecret.id, unrelatedAction.id]) {
 			assert.equal((await request('/api/v1/things', 'PATCH', { id: foreignPage.id, crystal: { blocks: [{ id: 'foreign-public', type: 'component', component: publicForeign.id, args: { action: guessed } }] } }, owner)).response.status, 200);
 			assert.equal((await foreignRun(guessed)).response.status, 404, 'A page override cannot borrow either author private authority through a foreign template');
@@ -122,7 +127,7 @@ test('shared page audience includes its author components, never a foreign priva
 		assert.equal((await request('/api/v1/things', 'PATCH', { id: foreignPage.id, crystal: { blocks: [{ id: 'foreign-public', type: 'component', component: publicForeign.id }] } }, owner)).response.status, 200);
 		assert.equal((await request('/api/v1/things', 'PATCH', { id: publicForeign.id, acl: ['tt:user'] }, stranger)).response.status, 200);
 		assert.equal((await foreignRun()).response.status, 404, 'Revoking the foreign public boundary revokes its descendants');
-		assert.equal((await request('/api/v1/actions/run', 'POST', { action: copiedForeignAction, source: 'component' }, owner)).data.result, 'Foreign authored action', 'Independent copy survives source revocation');
+		assert.equal((await request('/api/v1/actions/run', 'POST', { action: copiedForeignAction }, owner)).data.result, 'Foreign authored action', 'Independent copy survives source revocation');
 		assert.equal((await request('/api/v1/things', 'PATCH', { id: publicForeign.id, acl: ['tt:all'] }, stranger)).response.status, 200);
 		const moonAction = await create(owner, ['action'], { name: 'Saved argument Moon', actionKey: `${key}-moon`, version: 1, capabilities: [], steps: [{ op: 'return', value: 'The Moon' }] });
 		const sunAction = await create(owner, ['action'], { name: 'Saved argument Sun', actionKey: `${key}-sun`, version: 1, capabilities: [], steps: [{ op: 'return', value: 'The Sun' }] });
@@ -152,7 +157,7 @@ test('shared page audience includes its author components, never a foreign priva
 			const rendered: any = resolveTemplate(copiedArgumentComponent.crystal.render, storedComponentScope(copiedArgumentComponent.crystal, copiedArgumentPage.crystal.blocks[index].args));
 			const copiedAction = rendered.children[0].props['data-tt-action'];
 			assert.ok(argumentCopy.data.ids.includes(copiedAction));
-			assert.equal((await request('/api/v1/actions/run', 'POST', { action: copiedAction, source: 'component' }, stranger)).data.result, expected);
+			assert.equal((await request('/api/v1/actions/run', 'POST', { action: copiedAction }, stranger)).data.result, expected);
 		}
 		const sourceData = await create(owner, ['data'], { schema: 'sharing-regression', value: 'unchanged' });
 		const schemaTemplate = { tag: 'div', children: [
@@ -206,7 +211,7 @@ test('shared page audience includes its author components, never a foreign priva
 		const copiedSchemaAction = copiedSchema.crystal.render.children[1].ttAction;
 		assert.notEqual(copiedSchemaAction, childAction.id);
 		assert.ok(dataCopy.data.ids.includes(copiedSchemaAction));
-		const copiedSchemaRun = await request('/api/v1/actions/run', 'POST', { action: copiedSchemaAction, source: 'component' }, stranger);
+		const copiedSchemaRun = await request('/api/v1/actions/run', 'POST', { action: copiedSchemaAction }, stranger);
 		assert.equal(copiedSchemaRun.data.result, 'The Star', copiedSchemaRun.data.error);
 		assert.equal((await request(`/api/v1/things?id=${dataCopy.data.id}`)).response.status, 404);
 		assert.equal((await request('/api/v1/things', 'PATCH', { id: dataCopy.data.id, crystal: { value: 'My changed copy' } }, stranger)).response.status, 200);
@@ -517,7 +522,7 @@ test('shared page audience includes its author components, never a foreign priva
 		assert.equal(!!copy.data.thing.linkKey, false);
 		const copiedActionId = copy.data.thing.crystal.render.children[0].ttAction;
 		assert.notEqual(copiedActionId, sharedAction.id);
-		const ownRun = await request('/api/v1/actions/run', 'POST', { action: copiedActionId, source: 'component' }, stranger);
+		const ownRun = await request('/api/v1/actions/run', 'POST', { action: copiedActionId }, stranger);
 		assert.equal(ownRun.data.status, 'ok', ownRun.data.error);
 		assert.equal(ownRun.data.result, 'The Star');
 		assert.equal((await request('/api/v1/things', 'PATCH', { id: copied.data.id, crystal: { name: 'My independent card' } }, stranger)).response.status, 200);

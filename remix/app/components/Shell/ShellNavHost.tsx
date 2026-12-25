@@ -9,6 +9,7 @@ import { navVariantPageKey, type BuilderNavVariant } from '../Nav/navVariant';
 import { ShellTrustContext, useShellCommand } from './shellContext';
 import { applyShellInsets, isDrawerToggleInput, isShellCommandInput, measureShellInsets, writeShellInsetCache } from './shellInsets';
 import { defaultNavDocument, navDocumentCacheKey, type ShellNavDocument } from './shellNavDocument';
+import { ShellDrawn } from './ShellDrawn';
 import { useShellDocument } from './useShellDocument';
 
 // The app-shell navbar: a Builder page drawn in one fixed, viewport-sized
@@ -167,9 +168,11 @@ export default function ShellNavHost({ variant }: { variant: BuilderNavVariant }
 			>
 				{/* The code-defined navbar and the viewer's own saved page may change preferences. */}
 				<ShellTrustContext.Provider value={true}>
-					<PageActionSurface actionEnabled className="ttShellNavSurface" height="100%" minHeight={0} pointerEvents="none">
-						<WebpageBlocksRenderer blocks={navDocument.blocks} componentsByRef={navDocument.componentsByRef} interactive chrome={null} bare />
-					</PageActionSurface>
+					<ShellDrawn document={navDocument} pageKey={navVariantPageKey(variant)} notice="dialog">
+						<PageActionSurface actionEnabled className="ttShellNavSurface" height="100%" minHeight={0} pointerEvents="none">
+							<WebpageBlocksRenderer blocks={navDocument.blocks} componentsByRef={navDocument.componentsByRef} interactive chrome={null} bare />
+						</PageActionSurface>
+					</ShellDrawn>
 				</ShellTrustContext.Provider>
 			</Box>
 			{/* Outside the layer, whose fill rules would reach the drawer's own blocks. */}

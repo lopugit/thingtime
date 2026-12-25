@@ -248,7 +248,7 @@ export async function executeOrdinaryRestoreTransaction(
 				...(record.sharedPartIds ? { sharedPartIds: record.sharedPartIds } : {}),
 				transaction: { session, afterCommit: effect => effects.push(effect) },
 				timelineCapture: { id: 'restore-created-' + hash([review.operationId, record.sourceId]), operationId: review.operationId,
-					actorId: ownerId, source: 'api', now, label: 'Restored selected content' }
+					actorId: ownerId, source: 'api', now, label: 'Restored selected content', restored: 'copy' }
 			});
 			if (isFail(created)) throw new StorageMutationError(created.status, 'storage_conflict', created.error);
 		}
@@ -410,7 +410,7 @@ export async function openReviewedOrdinaryRestoreWriter(request: Request, input:
 					...(record.sharedPartIds ? { sharedPartIds: record.sharedPartIds } : {}),
 					transaction: { session, afterCommit: effect => effects.push(effect) }, executionHold: hold,
 					timelineCapture: { id: 'restore-created-' + hash([review.operationId, record.sourceId]), operationId: review.operationId,
-						actorId: ownerId, source: 'api', now: new Date(), label: 'Restored selected content' }
+						actorId: ownerId, source: 'api', now: new Date(), label: 'Restored selected content', restored: 'copy' }
 				});
 				if (isFail(result)) throw new StorageMutationError(result.status, 'storage_conflict', result.error);
 				await append(id, 'reviewed-creation-effect', value, session);

@@ -382,6 +382,7 @@ export function createVersionService(overrides: Partial<typeof dependencies> = {
 			// hashed mode keep it distinct from a restore of the same version.
 			operation: recovery ? ('create' as const) : request.mode === 'undo' ? ('restore' as const) : request.mode,
 			parentIds: [...new Set([headId, source.event.id])],
+			restored: 'version' as const,
 			label: recovery ? 'Recovered deleted Thing' : undo ? TIMELINE_UNDO_LABEL : request.mode === 'merge' ? 'Merged branch into current version' : 'Restored earlier version'
 		};
 		const plan =
@@ -394,7 +395,8 @@ export function createVersionService(overrides: Partial<typeof dependencies> = {
 				...newThingMutationCapture(ownerId, 'api'),
 				id: 'version-copy-' + copy.shareId,
 				operationId: signature,
-				label: 'Copied recorded component for restored page'
+				label: 'Copied recorded component for restored page',
+				restored: 'copy' as const
 			}
 		}));
 		const beforeCommit = async (transaction: ThingWriteTransaction) => {

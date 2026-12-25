@@ -479,11 +479,13 @@ export const ComponentDetailPage = ({ docsFocus = false }: { docsFocus?: boolean
         const resp = (await apiRef.current.v1.components.browse({ family: candidate })) as BrowseComponentsResponse;
         if (seq !== requestSeqRef.current) return;
         if (resp?.ok && resp.components.length) {
-          setEntries(resp.components);
+          // The statement of each design is kept with its content, also in the cache.
+          const read = resp.components.map((entry) => ({ ...entry, statement: resp.drawn?.documents[entry.id] ?? null }));
+          setEntries(read);
           setNotFound(false);
           if (familyCacheKeyRef.current) {
             pruneCacheNamespace(FAMILY_CACHE_PREFIX, familyCacheKeyRef.current, MAX_CACHED_FAMILIES);
-            writeStampedCache(familyCacheKeyRef.current, resp.components);
+            writeStampedCache(familyCacheKeyRef.current, read);
           }
           return;
         }
@@ -522,6 +524,8 @@ export const ComponentDetailPage = ({ docsFocus = false }: { docsFocus?: boolean
     () => (active ? componentTrustFor(active, viewerId, suiteKeyOfComponent) : { trust: 'stranger' as ComponentTrust, suiteKey: null }),
     [active, viewerId]
   );
+  const statement = active?.entry.statement ?? null;
+  const drawnDocuments = React.useMemo(() => (active?.id ? { [active.id]: statement } : undefined), [active?.id, statement]);
   const isOwner = trust === 'owner';
   const seeded = trust === 'seeded';
   const executionHeld = useContentExecutionHeld(active?.entry.executionHeld);
@@ -908,6 +912,7 @@ export const ComponentDetailPage = ({ docsFocus = false }: { docsFocus?: boolean
                 enabled={!executionHeld}
                 onInstall={!executionHeld && seeded ? onInstall : undefined}
                 pageId={active.id}
+                drawn={{ documents: drawnDocuments, refresh: loadFamily }}
                 pageKey={null}
                 source={isOwner ? 'user' : seeded ? 'system' : null}
                 suiteKey={suiteKey}

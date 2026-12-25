@@ -10,7 +10,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { useLidarScanActivation } from '../NativeBridge/LidarScanProvider';
 import { isLidarScanInput } from '../NativeBridge/lidarScanBridge';
 
-import { useApi } from '~/hooks/useApi';
+import { useDrawn } from './drawn';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { gatherFormFields, useWebpageRuntime } from '~/components/Builder/webpageRuntime';
@@ -146,9 +146,7 @@ export const useTtActionClicks = (options?: {
 	const held = useContentExecutionHeld(options?.executionHeld);
 	const heldRef = React.useRef(held);
 	heldRef.current = held;
-	const api = useApi();
-	const apiRef = React.useRef(api);
-	apiRef.current = api;
+	const { run: runDrawn } = useDrawn();
 	const lopu = useLopu();
 	const lopuRef = React.useRef(lopu);
 	lopuRef.current = lopu;
@@ -328,7 +326,6 @@ export const useTtActionClicks = (options?: {
 			busy.active = true;
 			const identity = identityRef.current;
 			const runRuntime = runtimeRef.current;
-			const runApi = apiRef.current;
 			const reportResult = resultRef.current;
 			const reportPending = pendingRef.current;
 			const onUnowned = onUnownedRef.current;
@@ -356,7 +353,7 @@ export const useTtActionClicks = (options?: {
 					if (!mountedRef.current || identity !== identityRef.current) return;
 					const run = (values: Record<string, unknown>) => {
 						if (!mountedRef.current || identity !== identityRef.current) throw new Error('Account or page changed.');
-						return runRuntime.sharedRun ? runRuntime.sharedRun(action, values, { click: true }) : runApi.v1.actions.run({ action, inputs: values, source: 'component', page: runRuntime.pageId });
+						return runRuntime.sharedRun ? runRuntime.sharedRun(action, values, { click: true }) : runDrawn({ action, inputs: values, page: runRuntime.pageId, press: true });
 					};
 					notifyComponentControlActivation(control);
 					// source: 'component' NARROWS server-side resolution to actions
@@ -421,6 +418,6 @@ export const useTtActionClicks = (options?: {
 				}
 			})();
 		},
-		[activateLidar, navigate, signedIn, user?.id]
+		[activateLidar, navigate, signedIn, user?.id, runDrawn]
 	);
 };

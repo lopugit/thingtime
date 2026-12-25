@@ -31,9 +31,10 @@ if (!emotionCacheFactory) {
   );
 }
 
-export const createEmotionCache = () => {
+export const createEmotionCache = (container?: Node) => {
   return emotionCacheFactory({
-    key: 'cha'
+    key: 'cha',
+    ...(container ? { container } : {})
   });
 };
 

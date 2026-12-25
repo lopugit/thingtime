@@ -60,6 +60,14 @@ for migration, concurrency, reporting recovery and verification.
 - Running another person's Action with their authority: `runDelegatedAction`
   only. The executor's viewer is then the owner, so every Thing must pass
   `delegatedPolicy`; never add an operation without a check there.
+- What an owner approved: `app/api/utils/things/contentApproval.ts`. Every writer of
+  a page, Component, Action, app folder or schema drawing goes through
+  `keepApproval`, in the same transaction. A new writer says who saves with
+  `approvalSaveOf` (`things.ts`); when that is not the owner on Thingtime, the content waits.
+  `readApproval` answers for one document and `readApprovals` for many.
+- A run from drawn content: `renderedRunRefusal` in `actions/renderedRun.ts`. In
+  the client `components/Actions/drawn.tsx` is the only sender; a new surface that
+  draws controls goes inside `DrawnContent`.
 - Engagement on `tt:custom` Things needs the comment capability; shared editing
   needs write. Saves are private bookmarks and exempt.
 
@@ -86,10 +94,16 @@ for migration, concurrency, reporting recovery and verification.
 - Post menu privacy submenu and hidden-link toast: `app/components/Feed/PostThingMenu.tsx`, `PostCard.tsx` (`handleVisibilityChange`).
 - `/things` share dialog (folder audience, optional recursive apply): `app/components/Things/ThingsDialogs.tsx` `ShareDialog`.
 - "Who can run this" on one owned Action (Action page and `ShareDialog`): `app/components/Actions/RunAccess.tsx`, `runAccessCore.ts`. Its label comes from the `share` column of the permissions table.
+- The notice and its review: `app/components/Actions/ContentReview.tsx` and `ReviewLayer.tsx`. The review is in the browser's top layer.
 - Audience chip text: `audienceDescription` in `audienceCore.ts`.
 
 ## Tests
 
+- `contentApproval`, `contentReview` (`app/api/utils/things`), `renderedRun`
+  (`app/api/utils/actions`) and `pressContext` (`app/api/utils/webpages`), all
+  `.integration.test.ts`, check approvals and runs through the real API (setup as for
+  `sharedReferencePositions` below). `test:content-review:browser` checks the notice
+  and the review.
 - `test:run-grants:integration` runs grants, scopes, refusals and the
   no-change table through the real API on the disposable `timeline-rs` replica
   set (setup in TESTING.md, "Run grants").

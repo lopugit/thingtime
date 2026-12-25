@@ -47,6 +47,7 @@ import { rootIdentity } from '~/utils/rootIdentity';
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useDataPlane } from '~/hooks/useDataPlane';
+import type { DrawnDocuments } from '~/utils/contentReview';
 import { isDataPlane, scopedThingCacheKey } from '~/utils/dataPlane';
 import type * as InstallSuite from '~/components/Builder/installSuite';
 import type { BehaviourSuite } from '~/schemas/behaviourSuites';
@@ -154,7 +155,7 @@ type MigrationDiagnostic = {
 
 type ThingViewData =
 	| { kind: 'diagnostic'; diagnostic: MigrationDiagnostic }
-	| { kind: 'thing'; thing: Record<string, any>; post: PublicPost | null; discussion?: PublicPost | null; parent: PublicPost | null };
+	| { kind: 'thing'; thing: Record<string, any>; drawn?: DrawnDocuments; post: PublicPost | null; discussion?: PublicPost | null; parent: PublicPost | null };
 
 type ThingLoadState = {
 	key: string;
@@ -413,6 +414,7 @@ function GenericThingPage() {
 			: loadThing({ id, ...(linkKey ? { key: linkKey } : {}) }, { signal: controller.signal }).then((response: any) => ({
 					kind: 'thing' as const,
 					thing: thingFromResponse(response),
+					...(response?.drawn ? { drawn: response.drawn.documents as DrawnDocuments } : {}),
 					post: response?.post ? mergeReactionOverlay(startedAt, response.post as PublicPost) : null,
 					discussion: response?.discussion ? mergeReactionOverlay(startedAt, response.discussion as PublicPost) : null,
 					parent: response?.parent ? mergeReactionOverlay(startedAt, response.parent as PublicPost) : null
@@ -675,7 +677,7 @@ function GenericThingPage() {
 	// it instantly, the schema fetch reconciles (null = fetched, has none)
 	const schemaId = thing && isData && !thing.appData ? schemaIdOf({ thingtime: kinds, crystal: thing.crystal || {} }) : null;
 	const schemaContext = schemaId && thing && !identity.pending ? JSON.stringify([window.location.origin, requestKey, schemaId, identity.generation]) : null;
-	const [schemaRender, setSchemaRender] = React.useState<{ context: string; generation: number; template: Record<string, unknown> | null; owned: boolean; verified: boolean; executionHeld: boolean } | null>(null);
+	const [schemaRender, setSchemaRender] = React.useState<{ context: string; generation: number; template: Record<string, unknown> | null; owned: boolean; verified: boolean; executionHeld: boolean; drawn?: DrawnDocuments } | null>(null);
 	React.useEffect(() => {
 		if (!schemaId || !schemaContext || !thing?.id) return;
 		const controller = new AbortController();
@@ -690,7 +692,7 @@ function GenericThingPage() {
 		void requireThingtimeCapability('api.things', CONTENT_EXECUTION_READ_REQUIREMENTS['api.things'])
 			.then(() => cancelled ? null : apiRef.current.v1.things.get({ id: schemaId, sharedRoot: thing.id, ...(linkKey ? { key: linkKey } : {}) }, { signal: controller.signal }))
 			.then((response: any) => {
-				if (!cancelled) setSchemaRender({ context: schemaContext, generation: historyRefresh, template: schemaRenderOf(response?.thing), verified: true, executionHeld: response?.thing?.executionHeld === true, owned: !!currentUser?.id && response?.thing?.author?.id === currentUser.id });
+				if (!cancelled) setSchemaRender({ context: schemaContext, generation: historyRefresh, template: schemaRenderOf(response?.thing), verified: true, executionHeld: response?.thing?.executionHeld === true, drawn: response?.drawn?.documents, owned: !!currentUser?.id && response?.thing?.author?.id === currentUser.id });
 			})
 			.catch((failure) => {
 				if (!cancelled) setSchemaRender((current) => current?.context === schemaContext && canKeepThingAfterReadFailure(failure) ? { ...current, generation: historyRefresh, verified: false } : { context: schemaContext, generation: historyRefresh, template: null, owned: false, verified: false, executionHeld: false });
@@ -959,6 +961,11 @@ function GenericThingPage() {
 			enabled={!previewHeld}
 			key={`${thing.id}:${currentUser?.id || ''}:${linkKey}`}
 			pageId={thing.id}
+			drawn={{
+				documents: isWebpage ? webpage.drawn : isData ? (schemaRender?.context === schemaContext ? schemaRender?.drawn : undefined) : visibleState.data?.kind === 'thing' ? visibleState.data.drawn : undefined,
+				needsSave: isWebpage && webpage.needsSave,
+				refresh: isWebpage ? webpage.refresh : refreshThing
+			}}
 			shared={shared || (isData && !(isThingOwner && schemaRender?.context === schemaContext && schemaRender.owned))}
 			linkKey={linkKey}
 			pageKey={isWebpage && typeof thing.crystal?.pageKey === 'string' ? thing.crystal.pageKey : null}

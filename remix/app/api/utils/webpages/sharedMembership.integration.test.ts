@@ -275,8 +275,8 @@ test('what a shared page includes', { skip: !base && 'Set TT_SHARED_TEST_URL to 
 	});
 
 	await t.test('a visitor on their own page', async () => {
-		const own = await reads(visitor, mine.id, nobody);
-		const { status, data } = await request('/api/v1/actions/run', 'POST', { action: own.id, inputs: {}, source: 'component' }, visitor);
+		const own = await reads(visitor, mine.id, nobody), home = await save(visitor, 'webpage', { name: 'Home', blocks: [] }, nobody);
+		const { status, data } = await request('/api/v1/actions/run', 'POST', { action: own.id, inputs: {}, source: 'component', page: home.id }, visitor);
 		assert.deepEqual([status, data.result], [200, 'mine']);
 	});
 });

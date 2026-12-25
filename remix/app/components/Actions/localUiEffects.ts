@@ -1,5 +1,6 @@
 import { PAGE_SELECTION_OPS, isPageStateInput } from './localUiAction';
 import { focusTarget, scrollToTarget } from '../Kinds/reveal';
+import { topLayerHeld } from '../Kinds/topLayer';
 import { blurTarget, controlDialog, controlMedia, saveDownload } from '../Kinds/domEffects';
 
 // $ui operations that act on the page itself rather than on state, and the
@@ -72,7 +73,7 @@ export const runLocalEffect = (input: Record<string, unknown>, origin?: Element 
 						: focusTarget(target, { preventScroll: input.preventScroll, select: input.select });
 	let frames = 0;
 	const tick = () => {
-		if (attempt() || ++frames > 45) return;
+		if (topLayerHeld() || attempt() || ++frames > 45) return;
 		nextFrame(tick);
 	};
 	nextFrame(tick);

@@ -1,3 +1,4 @@
+import { drawnThings } from '~/api/utils/actions/renderedRun';
 import { JSON_BODY_WITHOUT_APPLICATION_LIMIT, json } from '~/api/http';
 
 import { actorCors, actorPat, actorUser, resolveActor } from '~/api/utils/auth/resolveActor';
@@ -56,6 +57,7 @@ export const action = async ({ request }: { request: Request }) => {
     {
       ownerPostWrite: actor.kind === 'user',
       ownProgramEdit: ownProgramEdit(request, actor, user),
+      needsReview: !!body?.needsReview,
       replaceCrystal: body?.replaceCrystal === true,
       expectedAclRevision: body?.expectedAclRevision,
       expectedUpdatedAt: body?.expectedUpdatedAt
@@ -66,5 +68,5 @@ export const action = async ({ request }: { request: Request }) => {
   if (result.ok === false) {
     return json({ ok: false, error: result.error }, { status: result.status, headers: cors });
   }
-  return json({ ok: true, thing: result.thing, post: result.post }, { headers: cors });
+  return json({ ok: true, thing: result.thing, post: result.post, ...(actor.kind === 'user' ? await drawnThings(user.id, [result.thing]) : {}) }, { headers: cors });
 };
