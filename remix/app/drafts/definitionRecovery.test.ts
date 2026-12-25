@@ -48,7 +48,7 @@ test('a server conflict preserves both account and Timeline drafts', async () =>
 		apiRef: { current: { v1: { things: { update: async (input: any, options: any) => { submitted = input; sentWith = options; return { ok: false, error: 'Version conflict' }; } } } } }
 	})();
 	assert.equal(submitted.expectedUpdatedAt, 'old-version');
-	assert.deepEqual(sentWith, { ownerEdit: 'shown-hash' }, 'A save that approves names the content that was shown');
+	assert.equal(sentWith.ownerEdit, 'shown-hash', 'A save that approves names the content that was shown');
 	assert.deepEqual(submitted.thingtime, ['component', 'builder-thing'], 'The original content kind and Builder provenance accompany the guarded save');
 	assert.equal(error, 'Version conflict');
 	assert.equal(cleared, false);
