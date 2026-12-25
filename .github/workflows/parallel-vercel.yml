@@ -113,6 +113,7 @@ jobs:
           npm install --global --prefix "$RUNNER_TEMP/vercel-cli" vercel@59.10.0
       - run: node .github/scripts/publish-parallel.mjs
         env:
+          GH_TOKEN: ${{ github.token }}
           THINGTIME_CI_ROUTER_SECRET: ${{ secrets.THINGTIME_CI_ROUTER_SECRET }}
           VERCEL_DEPLOY_TOKEN: ${{ secrets.VERCEL_DEPLOY_TOKEN }}
           VERCEL_TEAM_ID: ${{ vars.VERCEL_TEAM_ID }}

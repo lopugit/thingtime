@@ -1,3 +1,9 @@
+## 2026-12-26 — Vercel copies no longer fail for two false reasons
+
+- `publish-parallel.mjs` reads the head of `main` with the job's token. Before, the read had no token and shared GitHub's small hourly limit with other jobs on the runner's address. A refused read now names its HTTP status instead of "Source no longer matches main".
+- `pilot-deployment-plan.mjs` skips a pull request from `develop` or `main`, such as the promotion of `develop`: the branch has its own deployment. Before, each push to `develop` left a failed run with "Unsupported pilot source".
+- Control-plane CI now runs the tests of both scripts.
+
 ## 2026-12-24 — Lopu refreshes the Graphify snapshot only on a PR that is about to land
 
 - `lopu-graphify-freshness.mjs` chooses only PRs with auto-merge on, or the one named by `pr_number`. Before, every open PR got a new snapshot in place of the old one. `main` replaces the same snapshot on each merge, so every other open PR then had a rename/rename conflict in `graphify-out/snapshots/v1`.

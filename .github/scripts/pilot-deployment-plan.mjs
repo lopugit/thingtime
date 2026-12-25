@@ -132,6 +132,8 @@ export async function pilotPlan(env = process.env, { fetcher = fetch, profileRea
   if (env.GITHUB_REPOSITORY !== repository || env.GITHUB_REF !== 'refs/heads/main' || !env.GH_TOKEN) throw new Error('Pilot planner requires trusted main controller');
   const ref = env.SOURCE_REF || 'main';
   const prNumber = Number(env.PR_NUMBER || 0), retirePrNumber = Number(env.RETIRE_PR_NUMBER || 0);
+  // A pull request from main or develop (such as develop -> main) has no preview: the branch has its own lane.
+  if (prNumber && !retirePrNumber && protectedBranches.has(ref)) return { targets: [], sourceSha: '', sourceRef: ref, lane: 'none', shouldBuild: false };
   const lane = pilotLaneFor(ref, prNumber, retirePrNumber);
   const rows = await profileReader(env, fetcher);
   const selected = rows.filter(p => (lane === 'retire' || p.enabled) && p.mode === 'parallel' && p.pilotLanes?.includes(lane === 'retire' ? 'preview' : lane));
