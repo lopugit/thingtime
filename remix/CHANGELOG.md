@@ -862,6 +862,9 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-25: **A page now says where the controls of a Component run.**
+  The quick look of your own Component in Things runs its controls as before.
+  Previews are for looking only. **Claude (AI)**
 - 2026-12-25: **Send to Lopu uses a transcript as you saw it last.** A recording
   goes to Lopu with its transcript as it was transcribed, or as you saved it in
   the comment editor. When a part differs, Recording activity names the part,

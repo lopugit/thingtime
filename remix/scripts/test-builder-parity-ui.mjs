@@ -220,6 +220,17 @@ try {
 	assert.equal(await count('runaway')(), 50, 'and stays stopped');
 	assert.equal(warnings.filter((warning) => warning.includes('scrolling kept firing')).length, 1, 'one console warning');
 
+	// The kind registry runs a control only where its caller asks for it, by mouse or keyboard.
+	const runs = () => page.evaluate(() => window.parityFixture.runs);
+	const before = await runs();
+	const preview = page.locator('#kind-preview [data-tt-action="save-card"]');
+	await preview.click();
+	await preview.press('Enter');
+	await page.waitForTimeout(300);
+	assert.equal(await runs(), before, 'a preview draws the control and runs nothing');
+	await page.locator('#kind-controls [data-tt-action="save-card"]').click();
+	await settled(runs, before + 1, 'the quick look of an own Component runs it once');
+
 	assert.deepEqual(errors, []);
 	console.log(JSON.stringify({ ok: true, apple, csvLines: csv.split('\n').length }));
 } finally {
