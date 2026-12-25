@@ -204,3 +204,76 @@ export function hiddenOverlapLabels(labels: readonly {
 		return false;
 	});
 }
+
+/** How much of the box left..bottom lies in `other` grown by `gap`, as an area. */
+const covered = (left: number, top: number, right: number, bottom: number, other: OverlapBox, gap: number) => Math.max(0, Math.min(right, other.right + gap) - Math.max(left, other.left - gap)) * Math.max(0, Math.min(bottom, other.bottom + gap) - Math.max(top, other.top - gap));
+
+/** The tries go around the marker in rings of eight, each ring further out by
+ * the label's shorter side. */
+const LABEL_RINGS = 3;
+/** What a square pixel costs where no try is free. A marker is never covered
+ * when a try avoids it; a part cut off by the area counts more than a part on
+ * another label. */
+const ON_BOX = 1e6, OUTSIDE = 4, FREE = 1e-3;
+
+export type PlacedOverlapLabel = {
+	/** How far it moves from where the page drew it. */
+	x: number; y: number;
+	/** No try was free: it lies where it covers least. */
+	crowded: boolean;
+};
+
+/** Gives every label a place, so that all of them show (markerOverlapLabels
+ * "place"). A label takes the first try where it covers no box and no label
+ * placed before it and lies in the area: the place it had, where the page drew
+ * it, then below, right, left and above its marker, the four corners, and the
+ * same eight further out. Labels marked `first` choose first, then the order
+ * given. Null: it has no place of its own. */
+export function placeOverlapLabels(labels: readonly {
+	/** Where the page drew it. Null while it has no place of its own, as in a grid. */
+	box: OverlapBox | null;
+	/** The box of its own marker. */
+	own: number;
+	/** Chooses before the others, as the selected marker's label. */
+	first?: boolean;
+	/** The move it had; it stays there while that is free, so a pan never makes it jump. */
+	last?: { x: number; y: number };
+}[], boxes: readonly OverlapBox[], { area, gap }: {
+	/** The part of the map a label may use. */
+	area: OverlapBox;
+	/** The clear space around a label. */
+	gap: number;
+}): (PlacedOverlapLabel | null)[] {
+	const placed: (PlacedOverlapLabel | null)[] = labels.map(() => null), kept: OverlapBox[] = [];
+	const order = labels.map((_, index) => index).sort((a, b) => Number(!!labels[b].first) - Number(!!labels[a].first) || a - b);
+	for (const index of order) {
+		const { box, own, last } = labels[index], marker = boxes[own];
+		if (!box) continue;
+		// Its marker is outside the part that shows: it stays as drawn and takes no room.
+		if (!touches(marker, area, 0)) { placed[index] = { x: 0, y: 0, crowded: false }; continue; }
+		const width = box.right - box.left, height = box.bottom - box.top, step = Math.min(width, height);
+		const x = (marker.left + marker.right - width) / 2 - box.left, y = (marker.top + marker.bottom - height) / 2 - box.top;
+		const tries = [...(last ? [last] : []), { x: 0, y: 0 }];
+		for (let ring = 0; ring < LABEL_RINGS; ring++) {
+			const out = gap + ring * step;
+			const right = marker.right + out - box.left, left = marker.left - out - width - box.left, below = marker.bottom + out - box.top, above = marker.top - out - height - box.top;
+			tries.push({ x, y: below }, { x: right, y }, { x: left, y }, { x, y: above }, { x: right, y: below }, { x: left, y: below }, { x: right, y: above }, { x: left, y: above });
+		}
+		// Only what a try can reach is compared with each try.
+		const reach = { ...box };
+		for (const move of tries) { reach.left = Math.min(reach.left, box.left + move.x); reach.right = Math.max(reach.right, box.right + move.x); reach.top = Math.min(reach.top, box.top + move.y); reach.bottom = Math.max(reach.bottom, box.bottom + move.y); }
+		const near = boxes.filter((other, which) => which !== own && touches(other, reach, gap)), names = kept.filter((other) => touches(other, reach, gap));
+		let best = tries[0], least = Infinity;
+		for (const move of tries) {
+			const left = box.left + move.x, top = box.top + move.y, right = left + width, bottom = top + height;
+			let cost = (width * height - covered(left, top, right, bottom, area, 0)) * OUTSIDE;
+			for (let which = 0; which < near.length && cost < least; which++) cost += covered(left, top, right, bottom, near[which], gap) * ON_BOX;
+			for (let which = 0; which < names.length && cost < least; which++) cost += covered(left, top, right, bottom, names[which], gap);
+			if (cost < least) { best = move; least = cost; }
+			if (least <= FREE) break;
+		}
+		placed[index] = { x: best.x, y: best.y, crowded: least > FREE };
+		kept.push({ left: box.left + best.x, top: box.top + best.y, right: box.right + best.x, bottom: box.bottom + best.y });
+	}
+	return placed;
+}

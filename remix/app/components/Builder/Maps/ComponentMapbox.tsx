@@ -178,9 +178,9 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 	const pinScaleRef = React.useRef(markerMap.markerScale);
 	const groupsOverlaps = markerOverlap === 'group';
 	const slotted = groupsOverlaps && overlapContent !== undefined && overlapContent !== null;
-	const hidesLabels = groupsOverlaps && markerOverlapLabels === 'hide';
-	const hidesLabelsRef = React.useRef(hidesLabels);
-	hidesLabelsRef.current = hidesLabels;
+	const labelMode = groupsOverlaps && (markerOverlapLabels === 'hide' || markerOverlapLabels === 'place') ? markerOverlapLabels : null;
+	const labelModeRef = React.useRef(labelMode);
+	labelModeRef.current = labelMode;
 	const areaRef = React.useRef([overlayPadding, fitPadding]);
 	areaRef.current = [overlayPadding, fitPadding];
 	const slottedRef = React.useRef(slotted);
@@ -266,7 +266,7 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 				padding,
 				area: () => mapboxOverlayArea(areaRef.current[0], areaRef.current[1], element.clientWidth, element.clientHeight),
 				slotted: () => slottedRef.current,
-				labels: () => hidesLabelsRef.current,
+				labels: () => labelModeRef.current,
 				// At once, so a fixed marker is measured with its own content. The empty
 				// list also comes from an effect's cleanup, where React cannot flush.
 				onChange: (sets) => { overlapSets.current = sets; if (sets.length) flushSync(() => overlapSets.show(sets)); else overlapSets.show(sets); }
@@ -378,7 +378,7 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 		};
 	}, [enabled, id, style, characterId, composedMarkers]);
 
-	React.useEffect(() => { applyDataRef.current(); }, [dataKey, segmentsKey, composedMarkers, groupsOverlaps, hidesLabels]);
+	React.useEffect(() => { applyDataRef.current(); }, [dataKey, segmentsKey, composedMarkers, groupsOverlaps, labelMode]);
 	// eslint-disable-next-line react-hooks/exhaustive-deps -- the camera itself calls scalePins
 	React.useLayoutEffect(scalePins, [markerScale, markerScaleWithZoom, markerScaleReferenceZoom]);
 	const overlayKey = JSON.stringify(overlayPadding);
@@ -415,7 +415,7 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 	const sourceError = favouriteConfig.error || routeConfig.error || pointConfig.error || favourites.scope.error || selectedRoute.scope.error ||
 		(pointConfig.binding?.showError !== false && extraPoints.scope.error);
 	return <div style={{ width: '100%', minWidth: 0, ...(height === '100%' ? { height: '100%' } : {}) }}>
-		<style>{markerHitTargets}{groupsOverlaps ? overlapStyles : null}{hidesLabels ? overlapLabelStyles : null}</style>
+		<style>{markerHitTargets}{groupsOverlaps ? overlapStyles : null}{labelMode ? overlapLabelStyles : null}</style>
 		{error ? <p role="alert" style={{ color: 'var(--tt-muted, #5a5a66)' }}>{error}</p> : null}
 		{sourceError ? <p role="alert">Map records could not refresh. {sourceError}</p> : null}
 		<div ref={host} role="region" aria-label={label} tabIndex={0}
