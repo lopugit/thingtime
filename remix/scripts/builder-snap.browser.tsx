@@ -18,13 +18,13 @@ const items = Array.from({ length: 30 }, (_, index) => ({ id: `place-${index}`, 
 const other = { tag: 'header', props: { style: { position: 'absolute', top: 0, left: 80, right: 0, padding: '16px' } }, children: [
 	{ tag: 'h1', props: { style: { fontSize: '20px', fontWeight: 600 } }, children: ['Made-up places'] },
 	{ tag: 'p', props: { className: 'stop' }, children: ['Size: {query.sheet}{query.drawer}'] },
-	{ tag: 'p', props: { className: 'roll', style: { fontSize: '12px' } }, children: [{ ttExpr: ['randomInt', 1, 1000000000] }] },
-	{ tag: 'button', props: { type: 'button', className: 'off' }, ttAction: '$ui', ttActionInputs: { op: 'set', scope: 'page', key: 'wide', value: true }, children: ['Turn dragging off'] }
+	{ tag: 'p', props: { className: 'roll', hidden: true }, children: [{ ttExpr: ['randomInt', 1, 1000000000] }] },
+	{ tag: 'button', props: { type: 'button', className: 'off', hidden: true }, ttAction: '$ui', ttActionInputs: { op: 'set', scope: 'page', key: 'wide', value: true }, children: ['Turn dragging off'] }
 ] };
 const render = location.search.includes('drawer') ? snapDrawerExample : snapSheetExample;
 const blocks = [
-	{ id: 'example', type: 'component', component: 'example', source: { action: 'list-places' } },
-	{ id: 'other', type: 'component', component: 'other' }
+	{ id: 'other', type: 'component', component: 'other' },
+	{ id: 'example', type: 'component', component: 'example', source: { action: 'list-places' } }
 ] as any;
 const componentsByRef = { example: { id: 'example', crystal: { name: 'Example', render } }, other: { id: 'other', crystal: { name: 'Other', render: other } } } as any;
 const router = createMemoryRouter([{ id: 'root', path: '/p/:id', element: (

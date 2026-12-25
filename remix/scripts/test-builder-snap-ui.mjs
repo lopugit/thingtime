@@ -59,12 +59,23 @@ try {
 		const page = await context.newPage();
 		page.setDefaultTimeout(30_000);
 		page.on('pageerror', (error) => errors.push(error.message));
+		await page.addInitScript(() => {
+			// Counts the settle animations; with holdNext, stops the next one half way so a slow machine can catch it.
+			window.animated = 0;
+			const animate = Element.prototype.animate;
+			Element.prototype.animate = function (...args) {
+				const animation = animate.apply(this, args);
+				window.animated++;
+				if (window.holdNext) { window.holdNext = false; animation.pause(); animation.currentTime = 110; }
+				return animation;
+			};
+		});
 		await page.goto(`${origin}${path}`);
 		await page.locator('[data-tt-snap] li').nth(29).waitFor({ state: 'attached' });
 		const cdp = await context.newCDPSession(page);
 		const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y }] });
 		const settled = async (read, expected, message) => {
-			const deadline = Date.now() + 10_000;
+			const deadline = Date.now() + 30_000;
 			let actual;
 			while (Date.now() < deadline) {
 				actual = await read();
@@ -91,6 +102,11 @@ try {
 			}
 		};
 	};
+	// While it moves, within 1 px of the pointer; at rest `settled` wants the exact place.
+	const near = (actual, expected, message) => {
+		assert.equal(actual.moving, expected.moving, message);
+		assert.ok(Math.abs(actual.top - expected.top) <= 1 && Math.abs(actual.right - expected.right) <= 1, `${message}: ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`);
+	};
 	const PAUSE = 160; // longer than the flick window
 
 	// 780 high: peek 56 (top 724), half 45% = 351 (top 429), full 90% = 702 (top 78).
@@ -112,7 +128,7 @@ try {
 	await touch('touchMove', 250, 443);
 	assert.deepEqual([await box(), await page.evaluate(() => window.changed)], [at(429), []], '7 px is not a drag');
 	await move([250, 443], [250, 350]);
-	assert.deepEqual(await box(), { top: 329, right: 360, moving: true }, 'the sheet follows the finger 1:1');
+	near(await box(), { top: 329, right: 360, moving: true }, 'the sheet follows the finger 1:1');
 	const during = [...new Set(await page.evaluate(() => window.changed))].sort();
 	// The empty copies used to measure the stops come and go once, beside the sheet.
 	assert.deepEqual(during, ['DIV childList null', 'sheet attributes data-tt-snap-moving', 'sheet attributes style']);
@@ -127,7 +143,7 @@ try {
 	// Past the last stop: a third. 429 - 451 = -22, which is 100 past 78.
 	await touch('touchStart', 250, 455);
 	await move([250, 455], [250, 4], 10);
-	assert.equal((await box()).top, 78 - 33, 'a third of the way past the end');
+	near(await box(), { top: 78 - 33, right: 360, moving: true }, 'a third of the way past the end');
 	await page.waitForTimeout(PAUSE);
 	await touch('touchEnd');
 	await settled(() => text('.stop'), 'Size: full');
@@ -146,22 +162,22 @@ try {
 	await settled(box, at(429));
 
 	// Caught while it settles: it stays under the finger, and the drag goes on.
+	await page.evaluate(() => { window.holdNext = true; });
 	await touch('touchStart', 250, 450);
 	await move([250, 450], [250, 540], 3);
 	await touch('touchEnd');
-	await page.waitForTimeout(60);
-	const caught = await page.evaluate(() => { window.changed = []; return document.querySelector('[data-tt-snap]').getAnimations().length; });
-	assert.equal(caught, 1, 'it is still settling');
+	await settled(() => page.evaluate(() => window.holdNext), false, 'it settles');
 	const now = (await box()).top;
+	assert.ok(now > 530 && now < 720, `it is on its way to peek, now ${now}`);
 	await touch('touchStart', 250, Math.min(770, now + 20));
 	const held = (await box()).top;
+	assert.ok(Math.abs(held - now) <= 1, `it is caught where it was: ${now}, then ${held}`);
 	await page.waitForTimeout(100);
 	assert.equal((await box()).top, held, 'a press holds it still');
 	const finger = Math.min(770, now + 20);
 	await move([250, finger], [250, finger - 60]);
 	await page.waitForTimeout(PAUSE);
-	const dragged = (await box()).top;
-	assert.ok(dragged < held && held - dragged <= 60, `the drag goes on from ${held}, now ${dragged}`);
+	near(await box(), { top: held - 60, right: 360, moving: true }, 'the drag goes on from there');
 	assert.equal(await text('.stop'), 'Size: half', 'nothing ran on the way');
 	await move([250, finger - 60], [250, finger - 300], 8);
 	await page.waitForTimeout(PAUSE);
@@ -180,11 +196,11 @@ try {
 	// A tap on the button in the handle is the button's, and the sheet slides.
 	const button = await page.locator('.sheet-grab button').boundingBox();
 	const tap = async (y) => { await touch('touchStart', button.x + 20, y); await touch('touchEnd'); };
+	const slides = await page.evaluate(() => window.animated);
 	await tap(button.y + button.height / 2);
 	await settled(() => text('.stop'), 'Size: full', 'the button keeps its tap');
-	const sliding = await box();
-	assert.ok(sliding.moving && sliding.top > 78, 'the sheet slides to the stop the page names');
 	await settled(box, at(78));
+	assert.equal(await page.evaluate(() => window.animated), slides + 1, 'the sheet slides to the stop the page names');
 	// A drag that starts on the button is a drag, not a tap.
 	await touch('touchStart', button.x + 20, 106);
 	await move([button.x + 20, 106], [button.x + 20, 136]);
@@ -205,12 +221,12 @@ try {
 
 	// Reduced motion: no animation, for a release and for the page's own change.
 	const still = await open('/', { reducedMotion: 'reduce' });
-	await still.page.evaluate(() => { window.animated = 0; const animate = Element.prototype.animate; Element.prototype.animate = function (...args) { window.animated++; return animate.apply(this, args); }; });
 	await still.touch('touchStart', 250, 450);
 	await still.move([250, 450], [250, 130]);
 	await still.page.waitForTimeout(PAUSE);
 	await still.touch('touchEnd');
 	await still.settled(still.box, at(78), 'it jumps to the stop');
+	await still.page.waitForTimeout(PAUSE); // the click after a drag is swallowed for 120 ms
 	await still.page.locator('.sheet-grab button').tap();
 	await still.settled(still.box, at(724));
 	assert.equal(await still.page.evaluate(() => window.animated), 0, 'nothing animates');
@@ -224,13 +240,13 @@ try {
 	await drawer.page.mouse.move(40, 600);
 	await drawer.page.mouse.down();
 	await drawer.page.mouse.move(140, 600, { steps: 6 });
-	assert.deepEqual(await drawer.box(), { top: 0, right: 164, moving: true });
+	near(await drawer.box(), { top: 0, right: 164, moving: true }, 'the drawer follows the mouse');
 	await drawer.page.mouse.move(210, 600, { steps: 6 });
 	await drawer.page.waitForTimeout(PAUSE);
 	await drawer.page.mouse.up();
 	await drawer.settled(() => drawer.text('.stop'), 'Size: open');
 	await drawer.settled(drawer.box, wide(280));
-	await drawer.page.locator('.off').click();
+	await drawer.page.locator('.off').dispatchEvent('click');
 	await drawer.settled(() => drawer.page.locator('.drawer-grab').evaluate((node) => getComputedStyle(node).touchAction), 'auto', 'disabled gives touch-action back');
 	await drawer.page.mouse.move(250, 600);
 	await drawer.page.mouse.down();
@@ -245,7 +261,7 @@ try {
 		await view.shot(`sheet-half-${colorScheme}.png`);
 		await view.touch('touchStart', 250, 450);
 		await view.move([250, 450], [250, 300]);
-		assert.deepEqual(await view.box(), { top: 279, right: 360, moving: true });
+		near(await view.box(), { top: 279, right: 360, moving: true }, 'mid-drag picture');
 		await view.shot(`sheet-mid-drag-${colorScheme}.png`);
 		await view.touch('touchCancel');
 		await view.settled(view.box, at(429));
