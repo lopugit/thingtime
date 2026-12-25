@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router';
 
 import { SettingsSection } from './SettingsSection';
 import { NotificationTools } from './NotificationTools';
+import { TurnedOffNotifications } from './TurnedOffNotifications';
+import { NOTIFICATION_MUTES_CHANGED, refreshNotificationMutes } from '~/components/Notifications/notificationMutes.client';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { NOTIFICATION_TYPE_META } from '~/components/Notifications/notificationCore';
 import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
@@ -94,17 +96,22 @@ export const NotificationSettingsSection = (props: { user: NonNullable<CurrentUs
   React.useEffect(() => {
     setPrefs(normalizeNotificationPrefs(readLocalCache<Record<string, any>>(cacheKey)));
     let cancelled = false;
-    api.v1.notifications.settings
-      .get()
-      .then((resp: any) => {
-        if (cancelled || !resp?.prefs) return;
-        const next = normalizeNotificationPrefs(resp.prefs);
-        setPrefs(next);
-        writeLocalCache(cacheKey, next);
-      })
-      .catch(() => {});
+    const load = () =>
+      void api.v1.notifications.settings
+        .get()
+        .then((resp: any) => {
+          if (cancelled || !resp?.prefs) return;
+          const next = normalizeNotificationPrefs(resp.prefs);
+          setPrefs(next);
+          writeLocalCache(cacheKey, next);
+        })
+        .catch(() => {});
+    load();
+    // "Don't show again" on a whole type moves that type's push switch.
+    window.addEventListener(NOTIFICATION_MUTES_CHANGED, load);
     return () => {
       cancelled = true;
+      window.removeEventListener(NOTIFICATION_MUTES_CHANGED, load);
     };
     // api method + cacheKey are both stable per user id
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -126,6 +133,8 @@ export const NotificationSettingsSection = (props: { user: NonNullable<CurrentUs
       const next = normalizeNotificationPrefs(resp?.prefs || optimistic);
       setPrefs(next);
       writeLocalCache(cacheKey, next);
+      // A push switch turned on ends that type's "Don't show again".
+      if (channel === 'push' && enabled) refreshNotificationMutes(user.id).catch(() => {});
     } catch (err: any) {
       setPrefs(previous);
       lopu({
@@ -156,6 +165,7 @@ export const NotificationSettingsSection = (props: { user: NonNullable<CurrentUs
   );
 
   return (
+    <>
     <SettingsSection
       eyebrow="Notifications"
       description="Pick what lands in your bell 🔔 and your inbox 📬. These switches control delivery only — all notifications remain in your history."
@@ -223,5 +233,7 @@ export const NotificationSettingsSection = (props: { user: NonNullable<CurrentUs
         <NotificationTools key={user.id} ownerId={user.id} />
       </Flex>
     </SettingsSection>
+    <TurnedOffNotifications key={user.id} userId={user.id} />
+    </>
   );
 };

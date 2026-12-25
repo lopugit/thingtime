@@ -123,7 +123,7 @@ export function MigrationsPanel() {
         const result = await migrationsRun({ migration: migration.id, dryRun, confirm: !dryRun });
 
         lopu({
-          title: dryRun ? `Dry run: ${migration.id}` : 'Migration complete',
+          type: 'toast:migration', title: dryRun ? `Dry run: ${migration.id}` : 'Migration complete',
           description: reportSummary(result?.report),
           status: 'success'
         });
@@ -137,7 +137,7 @@ export function MigrationsPanel() {
 				const adminDetail = apiAdminErrorDetail(err);
 				const diagnosticThingId = apiDiagnosticThingId(err);
         lopu({
-          title: dryRun ? `Dry run failed: ${migration.id}` : `Migration failed: ${migration.id}`,
+          type: 'toast:migration-failed', title: dryRun ? `Dry run failed: ${migration.id}` : `Migration failed: ${migration.id}`,
 					description:
 						adminDetail || apiErrorMessage(err, dryRun ? 'Thingtime could not preview this migration.' : 'Thingtime could not run this migration.'),
 					status: 'error',

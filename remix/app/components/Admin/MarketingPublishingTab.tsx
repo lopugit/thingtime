@@ -86,7 +86,7 @@ export const MarketingPublishingTab = () => {
 			try {
 				await apply(changesFor(keys, state));
 				const verb = state === 'published' ? 'Published' : state === 'hidden' ? 'Hidden' : keys[0]?.startsWith('section:') ? 'Showing' : 'Unpublished';
-				lopu({ title: `${verb} ${label}`, status: 'success', duration: 3500 });
+				lopu({ type: 'toast:marketing-published', title: `${verb} ${label}`, status: 'success', duration: 3500 });
 			} catch (error) {
 				lopu({ title: 'Publishing did not save', description: apiErrorMessage(error, 'Thingtime could not update the marketing publish state.'), status: 'error' });
 			}

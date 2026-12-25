@@ -117,7 +117,7 @@ if (process.argv[2] === '--server') {
     for (const path of ['/.well-known/thingtime-capabilities.json', '/api/v1/capabilities']) {
       const { data } = await api(path);
       if (path.startsWith('/.well-known')) assert.equal(data.origin, origin);
-      for (const [feature, version] of Object.entries({ 'api.chats-messages': '1.7.0', 'api.notifications-list': '1.9.0', 'api.notifications-settings': '1.9.0' })) {
+      for (const [feature, version] of Object.entries({ 'api.chats-messages': '1.7.0', 'api.notifications-list': '1.11.0', 'api.notifications-settings': '1.11.0' })) {
         const entry = data.features[feature];
         assert.equal(typeof entry === 'string' ? entry : entry?.version, version, feature);
       }

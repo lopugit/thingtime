@@ -97,7 +97,7 @@ const UserFlairCard = ({ subspace, onViewerFlair }: { subspace: PublicSubspace; 
 		try {
 			const resp = (await api.v1.subspaces.setUserFlair({ id: subspace.id, ...request })) as SubspaceMemberResponse;
 			onViewerFlair(resp.member?.userFlair ?? null);
-			lopu({ title: resp.member?.userFlair ? `Flair on — ${resp.member.userFlair.emoji ? `${resp.member.userFlair.emoji} ` : ''}${resp.member.userFlair.label} 🏷️` : 'Flair removed', status: 'success', duration: 3500 });
+			lopu({ type: 'toast:my-flair', title: resp.member?.userFlair ? `Flair on — ${resp.member.userFlair.emoji ? `${resp.member.userFlair.emoji} ` : ''}${resp.member.userFlair.label} 🏷️` : 'Flair removed', status: 'success', duration: 3500 });
 		} catch (err: any) {
 			onViewerFlair(before ?? null);
 			lopu({ title: err?.error || 'Could not change your flair 😞', status: 'error' });

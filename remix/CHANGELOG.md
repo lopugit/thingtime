@@ -18,6 +18,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   day with work still has room for it, so a short day is normally the last one
   instead of the first. It never needs more days. Without the field the plan is
   the same as before (`api.maps` 1.8.0). **Claude (AI)**
+- 2026-12-25: **Every notification has "Don't show again".** Lopu messages, the
+  bell and `/notifications` show a small grey button. A message from the app turns
+  off at once, with Undo. One from a person asks whether to stop that person, that
+  post or conversation, or the whole type. Settings → Notifications → Turned off
+  turns each back on. Turned-off notifications stay in the history, and a reminder
+  or system notification whose push switch is off is now saved there too
+  (`api.notifications-mutes` 1.0.0, `api.notifications-list` and
+  `api.notifications-settings` 1.11.0, `api.notifications-record` 1.1.0).
+  **Claude (AI)**
 - 2026-12-25: **Health checks for unknown addresses no longer start a function.**
   On Thingtime's own hosts the CDN now answers `400` for a `targetOrigin` that
   the server does not know. The status panel works as before. Linked deployments

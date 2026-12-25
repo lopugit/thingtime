@@ -22,7 +22,7 @@ function ExportActions({ doc }: { doc: LegalDocument }) {
 		try {
 			await navigator.clipboard.writeText(text);
 			setManual(null);
-			lopu({ title: `${label} copied`, status: 'success', duration: 3000 });
+			lopu({ type: 'toast:copied', title: `${label} copied`, status: 'success', duration: 3000 });
 		} catch {
 			setManual(text);
 			lopu({ title: 'Select and copy the text below', description: 'Clipboard access is unavailable in this browser.', status: 'info' });

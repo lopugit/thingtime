@@ -98,7 +98,7 @@ export const useBuilderChrome = (draft: UseWebpageDraft, options?: { enabled?: b
 				pendingDropsRef.current.push({ name: file.name, size: file.size, queuedAt: Date.now(), target: targetOf(offset) });
 			});
 			addFiles(unique);
-			lopu({ title: `Uploading ${unique.length === 1 ? unique[0].name : `${unique.length} files`}… ⬆️`, status: 'info' });
+			lopu({ type: 'toast:upload-started', title: `Uploading ${unique.length === 1 ? unique[0].name : `${unique.length} files`}… ⬆️`, status: 'info' });
 		},
 		[addFiles, lopu]
 	);
@@ -201,7 +201,7 @@ export const useBuilderChrome = (draft: UseWebpageDraft, options?: { enabled?: b
 				setSelectedId(block.id);
 			}
 			lopu({
-				title: `${media === 'image' ? '🖼' : media === 'video' ? '🎬' : '🎵'} ${attachment.name || 'media'} added to the page`,
+				type: 'toast:media-added', title: `${media === 'image' ? '🖼' : media === 'video' ? '🎬' : '🎵'} ${attachment.name || 'media'} added to the page`,
 				status: 'success'
 			});
 			// retire the consumed upload from the session list — otherwise the

@@ -2,6 +2,7 @@ import { json, readJsonBody } from '~/api/http';
 
 import { getCurrentUser } from '~/api/utils/auth/getCurrentUser';
 import { getUserNotificationPrefs, setUserNotificationPrefs } from '~/api/utils/auth/users';
+import { removeWholeTypeMutes } from '~/api/utils/notifications/mutes';
 import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
 import { EMAIL_NOTIFICATION_TYPES, NOTIFICATION_TYPES, normalizeNotificationPrefs } from '~/schemas/registry';
 
@@ -115,5 +116,7 @@ export const action = async ({ request }: { request: Request }) => {
   }
 
   await setUserNotificationPrefs(user.id, patch);
+  // A push switch turned on here ends that type's "Don't show again".
+  await removeWholeTypeMutes(user.id, NOTIFICATION_TYPES.filter((type) => patch[type] === true));
   return json({ ok: true, prefs: fullPrefs(await getUserNotificationPrefs(user.id)) });
 };

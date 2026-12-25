@@ -328,7 +328,7 @@ export const AlgorithmMenu = (props: AlgorithmMenuProps) => {
         await apiRef.current.v1.algorithms.setActive({ algorithmId: created.id });
         onChange(created.id);
         lopu({
-          title: `${created.emoji} ${created.name} is curating your feed ✨`,
+          type: 'toast:feed-algorithm', title: `${created.emoji} ${created.name} is curating your feed ✨`,
           status: 'success',
           duration: 6000
         });

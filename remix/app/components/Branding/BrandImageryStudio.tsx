@@ -147,7 +147,7 @@ export const BrandImageryStudio = ({
     setBusy('svg');
     try {
       downloadBlob(new Blob([sceneToSvg(built)], { type: 'image/svg+xml' }), filename('svg'));
-      lopu({ title: `${filename('svg')} downloaded 🎉`, status: 'success' });
+      lopu({ type: 'toast:image-downloaded', title: `${filename('svg')} downloaded 🎉`, status: 'success' });
     } catch {
       lopu({ title: 'SVG export failed', description: 'Your browser could not save the file 🥺', status: 'error' });
     } finally {
@@ -167,7 +167,7 @@ export const BrandImageryStudio = ({
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
       if (!blob) throw new Error('The PNG could not be rendered');
       downloadBlob(blob, filename('png'));
-      lopu({ title: `${filename('png')} downloaded 🎉`, status: 'success' });
+      lopu({ type: 'toast:image-downloaded', title: `${filename('png')} downloaded 🎉`, status: 'success' });
     } catch {
       // Browsers cap how many pixels one canvas may hold; the SVG has no such cap.
       lopu({

@@ -249,7 +249,7 @@ const RequestsPanel = ({ subspace, onCounts }: { subspace: PublicSubspace; onCou
 			const resp = (await api.v1.subspaces.mutateMember({ slug, userId: member.userId, action })) as SubspaceMemberResponse;
 			const name = memberName(resp.member || member);
 			lopu({
-				title:
+				type: 'toast:join-request-answered', title:
 					decision === 'deny'
 						? queue === 'join'
 							? `Denied ${name}’s request to join`
@@ -608,7 +608,7 @@ const MembersPanel = ({ slug, banned, isOwner, subspace }: { slug: string; banne
 				// list, kicked/banned in the member list) drops out
 				return next.filter((entry) => (banned ? entry.banned : !entry.banned && !entry.left));
 			});
-			lopu({ title: act === 'userFlair' ? (member.userFlair ? `${memberName(member)} now wears ${member.userFlair.emoji ? `${member.userFlair.emoji} ` : ''}${member.userFlair.label} 🏷️` : `Flair removed from ${memberName(member)}`) : `${act} → ${memberName(member)} ✓`, status: 'success', duration: 4000 });
+			lopu({ type: 'toast:member-flair', title: act === 'userFlair' ? (member.userFlair ? `${memberName(member)} now wears ${member.userFlair.emoji ? `${member.userFlair.emoji} ` : ''}${member.userFlair.label} 🏷️` : `Flair removed from ${memberName(member)}`) : `${act} → ${memberName(member)} ✓`, status: 'success', duration: 4000 });
 			return member;
 		} catch (err: any) {
 			lopu({ title: err?.error || 'Member action failed 😞', status: 'error' });

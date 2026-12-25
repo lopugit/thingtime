@@ -6,6 +6,8 @@ import { Link, useNavigate } from 'react-router';
 
 import { NotificationRow } from '~/components/Notifications/NotificationRow';
 import { notificationHref, type NotificationItem } from '~/components/Notifications/notificationCore';
+import { useNotificationMutes } from '~/components/Notifications/notificationMutes.client';
+import { isMuted, isPersonNotification, notificationIdentity } from '~/schemas/notificationMutes';
 import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
@@ -193,7 +195,11 @@ const PANEL_SURFACE = {
   background: 'var(--tt-card, #ffffff)'
 } as const;
 
-const NotificationsList = ({ state }: { state: NotificationsState }) => (
+const NotificationsList = ({ state }: { state: NotificationsState }) => {
+  // What the viewer just turned off leaves the list at once; Undo brings it back.
+  const mutes = useNotificationMutes(useCurrentUser()?.id);
+  const items = state.items && state.items.filter((item) => !isMuted(mutes, notificationIdentity(item)));
+  return (
   <Flex flexDirection="column" padding={2}>
     <Flex alignItems="center" paddingX={2} paddingY={1.5}>
       <Text
@@ -214,13 +220,13 @@ const NotificationsList = ({ state }: { state: NotificationsState }) => (
       </Link>
     </Flex>
 
-    {state.items === null && (
+    {items === null && (
       <Center paddingY={8}>
         <Spinner size="sm" color={MUTED} />
       </Center>
     )}
 
-    {state.items !== null && state.items.length === 0 && (
+    {items !== null && items.length === 0 && (
       <Flex flexDirection="column" alignItems="center" rowGap={1} paddingY={8}>
         <Text fontSize="2xl">🕊️</Text>
         <Text fontSize="xs" color={MUTED}>
@@ -229,11 +235,12 @@ const NotificationsList = ({ state }: { state: NotificationsState }) => (
       </Flex>
     )}
 
-    {state.items?.map((item) => (
-      <NotificationRow key={item.id} item={item} dense onClick={state.select} />
+    {items?.map((item) => (
+      <NotificationRow key={item.id} item={item} dense onClick={state.select} onTurnOff={isPersonNotification(item.type) ? state.close : undefined} />
     ))}
   </Flex>
-);
+  );
+};
 
 // The list opened from an app-shell navbar control: fixed beside that control,
 // below it when it sits in the top half of the screen and above it otherwise,

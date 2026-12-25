@@ -13,8 +13,8 @@ import { thingtimeNotificationsPageComponent } from './notificationsPageComponen
 // What a person can do on the native notification history
 // (Notifications/NotificationsPage.tsx) outside its native parts: pick a
 // category, Unread only, reset the filters, mark all read, retry, load older,
-// open Settings, and log in.
-const NATIVE_COMMANDS = ['notifications.category', 'notifications.unread', 'notifications.reset', 'notifications.read-all', 'notifications.retry', 'notifications.more', 'notifications.open', 'notifications.settings', 'notifications.login'];
+// open a notification or turn its kind off, open Settings, and log in.
+const NATIVE_COMMANDS = ['notifications.category', 'notifications.unread', 'notifications.reset', 'notifications.read-all', 'notifications.retry', 'notifications.more', 'notifications.open', 'notifications.turn-off', 'notifications.settings', 'notifications.login'];
 
 const root = thingtimeNotificationsPageComponent.render as Record<string, any>;
 
@@ -111,10 +111,16 @@ test('Notifications page: each notification is a row template that draws every f
 	})();
 	assert.ok(each, 'no row template');
 	assert.equal(each.keyField, 'id');
-	// The row is one button that opens (and marks read) its own notification.
-	assert.equal(each.node.tag, 'button');
-	assert.deepEqual(each.node.ttActionInputs, { op: 'command', name: 'notifications.open', id: '{item.id}' });
-	assert.equal(each.node.props['aria-label'], '{item.label}');
+	// One button opens (and marks read) the notification; "Don't show again" sits
+	// beside it, because a button cannot hold a button.
+	assert.equal(each.node.tag, 'div');
+	const [open, turnOff, turnedOff] = each.node.children;
+	assert.equal(open.tag, 'button');
+	assert.deepEqual(open.ttActionInputs, { op: 'command', name: 'notifications.open', id: '{item.id}' });
+	assert.equal(open.props['aria-label'], '{item.label}');
+	assert.equal(turnOff.ttIf.arg, 'item.canTurnOff');
+	assert.deepEqual(turnOff.ttIf.then.ttActionInputs, { op: 'command', name: 'notifications.turn-off', id: '{item.id}' });
+	assert.equal(turnedOff.ttIf.arg, 'item.turnedOff');
 	// Every field the page fills is drawn (createdAt only dates the native <time>).
 	const json = JSON.stringify(each.node);
 	for (const field of Object.keys(EXAMPLE_SHELL_NOTIFICATIONS_PAGE.rows[0])) {

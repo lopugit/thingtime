@@ -2,8 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { getHomeThingsCollection } from '../mongodb/collections';
 import { createThing, getThing } from '../things/things';
 import { emitSystemNotificationOnce } from '../notifications/notifications';
-import { getUserNotificationPrefs } from '../auth/users';
-import { ACL_OWNER, COLLECTION_SCHEMA_VERSIONS, normalizeNotificationPrefs } from '~/schemas/registry';
+import { ACL_OWNER, COLLECTION_SCHEMA_VERSIONS } from '~/schemas/registry';
 import { LOPU_REMINDER_KIND, nextReminderTime, parseReminderInput } from './remindersCore';
 import { accountTierAllowances } from '../subscriptions/tierAllowances';
 import { checkTierAllowances, TIER_ALLOWANCE_CODE, type TierAllowances } from '../subscriptions/tierCatalog';
@@ -103,10 +102,6 @@ export const runLopuReminders = async () => {
 				if (delivered) { await things.updateOne({ _id: row._id, lease, 'crystal.enabled': true }, { $set: advance }); sent++; }
 				else failed++;
 				continue;
-			}
-			const prefs = normalizeNotificationPrefs(await getUserNotificationPrefs(row.ownerId));
-			if (!prefs.masters.push || prefs.push['lopu-reminder'] === false) {
-				await things.updateOne({ _id: row._id, lease }, { $set: advance }); continue;
 			}
 			const notificationId = `lopu-recording-notification-${createHash('sha256').update(`${row.shareId}:${row.nextRunAt.toISOString()}`).digest('hex')}`;
 			const emitted = await emitSystemNotificationOnce({ recipientId: row.ownerId, type: 'lopu-reminder', title: row.crystal.title,

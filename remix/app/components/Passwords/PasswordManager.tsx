@@ -460,7 +460,7 @@ function PasswordManagerScope({ ownerId }: { ownerId: string }) {
         setDraft(current => current?.id === record.id ? { ...current, revision: record.revision, placement: placementOf(merged) } : current);
         setRecords(previous => inScope(merged) ? [...previous.filter(item => item.id !== record.id), merged] : previous.filter(item => item.id !== record.id));
         changed(); void loadVaults();
-        lopu({ title: `Moved to ${vaults.find(vault => vault.id === record.vaultId)?.name || 'Personal'}`, status: 'success' });
+        lopu({ type: 'toast:password-moved', title: `Moved to ${vaults.find(vault => vault.id === record.vaultId)?.name || 'Personal'}`, status: 'success' });
       }}
       onAccessChanged={shared => {
         setDraft(current => current?.id === draft.id ? { ...current, placement: placementOf({ ...current.placement, shared }) } : current);

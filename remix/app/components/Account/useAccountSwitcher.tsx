@@ -82,7 +82,7 @@ export const useAccountSwitcher = () => {
       if (resp?.ok) {
         commitRef.current(resp.accounts || []);
         lopuRef.current({
-          title: `Switched to ${getUserMention(resp.user || target)} ✨`,
+          type: 'toast:account-switched', title: `Switched to ${getUserMention(resp.user || target)} ✨`,
           status: 'success',
           duration: 5000
         });
@@ -114,7 +114,7 @@ export const useAccountSwitcher = () => {
       if (resp?.ok) {
         commitRef.current(resp.accounts || []);
         lopuRef.current({
-          title: `Signed ${getUserMention(target)} out 👋`,
+          type: 'toast:logged-out', title: `Signed ${getUserMention(target)} out 👋`,
           description: resp.user ? `Now on ${getUserMention(resp.user)}.` : undefined,
           status: 'success',
           duration: 5000
@@ -151,7 +151,7 @@ export const useAccountSwitcher = () => {
       if (resp?.ok) {
         if (Array.isArray(resp.accounts)) commitRef.current(resp.accounts);
         lopuRef.current({
-          title: resp.user ? `Logged out — switched to ${getUserMention(resp.user)} ✨` : 'Logged out',
+          type: 'toast:account-switched', title: resp.user ? `Logged out — switched to ${getUserMention(resp.user)} ✨` : 'Logged out',
           status: 'success',
           duration: 6000
         });
