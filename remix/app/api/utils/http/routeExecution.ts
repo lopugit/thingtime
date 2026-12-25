@@ -16,6 +16,8 @@ import { enforceExpectedDataPlane } from '../mongodb/dataPlane';
 import { getRequestMongoEndpoint, runWithMongoEndpoint } from '../mongodb/endpoint';
 import { StorageMutationError } from '../storage/storageCore';
 import { scheduleUserStorageRecovery } from '../storage/userStorageRecovery';
+import { withProgramRequest } from '../timeline/mutationContext';
+import { ACTION_REQUEST_HEADER } from '~/schemas/browserActions';
 
 export type ApiRouteModule = {
   loader?: (args: { request: Request; params?: Record<string, string> }) => Promise<unknown> | unknown;
@@ -115,7 +117,8 @@ export async function executeApiRoute({ request, path, method, loadModule, signa
   const mongoEndpoint = path.startsWith('v1/admin/') ? null : selectedEndpoint;
 
   try {
-		const response = await runWithMongoEndpoint(mongoEndpoint, async () => {
+		const asSent = <T>(work: () => T): T => (request.headers.has(ACTION_REQUEST_HEADER) ? withProgramRequest(work) : work());
+		const response = await asSent(() => runWithMongoEndpoint(mongoEndpoint, async () => {
       const identityFailure = await enforceExpectedActor(request, getCurrentUser);
       if (identityFailure) return identityFailure;
       if (request.headers.has('X-Thingtime-Background-Id')) {
@@ -136,7 +139,7 @@ export async function executeApiRoute({ request, path, method, loadModule, signa
           } catch { /* Scheduler discovery remains the durable fallback. */ }
         }
       }
-    });
+    }));
     if (!signal.aborted && response.status >= 500 && path !== 'v1/admin/error-logs') {
       const code = await storageFailureFromResponse(response);
       await recordErrorLog(new Error(code ? 'Storage accounting requires recovery' : 'HTTP request returned a server error'), { source: code ? 'storage-accounting' : 'http-response', status: response.status, code });

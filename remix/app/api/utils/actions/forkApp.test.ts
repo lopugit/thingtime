@@ -32,7 +32,7 @@ const fixture = () => {
 	const created: any[] = [], removed: string[] = [], copied: any[] = [], asked: string[] = [];
 	let serial = 0;
 	const deps: ForkDependencies = {
-		uuid: () => `new-${++serial}`, revalidate: async () => assert.fail('an app is checked as an app'), listBoundFiles: async () => [],
+		uuid: () => `new-${++serial}`, waits: async () => false, revalidate: async () => assert.fail('an app is checked as an app'), listBoundFiles: async () => [],
 		inspect: async (_owner, ids) => ({ ok: true, hasAny: !!ids.length, hasVisual: !!ids.length }) as any, inspectComment: async () => assert.fail(),
 		bind: () => async () => {}, bindComment: () => async () => {},
 		copyFile: async (viewer, id) => { assert.deepEqual([...viewer!.linkThingIds!], [viewer!.sharedRoot], 'a file is read by the link to its page'); copied.push([viewer!.sharedRoot, id]); return { ok: true, id: `copy-${id}`, attachment: {} } as any; },

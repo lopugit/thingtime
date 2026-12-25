@@ -18,6 +18,7 @@ import { WebpageBlocksRenderer, type BuilderChrome } from './WebpageBlocksRender
 import { ReleasedBuilderCapability } from './ReleasedBuilderCapability';
 import { installSuite, installSuiteOnServer, suiteKeyFromActionKey, suiteKeyOfPage } from './installSuite';
 import { useWebpageDraft, type UseWebpageDraft } from './useWebpage';
+import { DrawnNotice } from '../Actions/drawn';
 import { PageAppDataNotice } from './pageAppData';
 import { PageDelegationNotice } from './pageDelegation';
 import { WebpageRuntimeProvider } from './webpageRuntime';
@@ -345,6 +346,7 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 			enabled={!executionHeld && !draft.branch && usesPageRuntime(editorMode)}
 			key={`${page?.id || ''}:${user?.id || ''}:${linkKey}`}
 			pageId={page?.id || null}
+			drawn={{ documents: draft.drawn, needsSave: draft.needsSave, refresh: draft.refresh, notice: 'slot' }}
 			shared={shared}
 			linkKey={linkKey}
 			pageKey={typeof page?.crystal?.pageKey === 'string' ? page.crystal.pageKey : null}
@@ -407,7 +409,7 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 							</Button>
 						</Flex>
 					)}
-					{livePage ? <><PageDelegationNotice /><PageAppDataNotice /></> : null}
+					{livePage ? <><DrawnNotice /><PageDelegationNotice /><PageAppDataNotice /></> : null}
 					<ContentExecutionBoundary held={executionHeld}>
 					<BuilderViewport size={editorMode ? viewport : null}>
 						{/* The viewer's own page or a Thingtime app page may change the

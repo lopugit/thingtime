@@ -17,6 +17,7 @@ import { runShellCommand, type ShellCommandHandlers } from './shellCommands';
 import { ShellCommandContext, ShellDrawerScopeContext, ShellSlotContext, ShellTrustContext, type ShellCommandRunner, type ShellSlots } from './shellContext';
 import { buildShellDrawerScope, drawerGroupToggleKey, drawerOpenItemTarget, drawerReorderInput } from './shellDrawerScope';
 import { DRAWER_PAGE_KEY, defaultDrawerDocument, drawerDocumentCacheKey } from './shellNavDocument';
+import { ShellDrawn } from './ShellDrawn';
 import { useShellDocument } from './useShellDocument';
 
 // The Builder drawer body: a Builder page (the code-defined drawer Component,
@@ -164,9 +165,11 @@ export default function ShellDrawerHost({ variant, onNavigate }: { variant: Draw
 				<ShellCommandContext.Provider value={run}>
 					<ShellSlotContext.Provider value={slots}>
 						<ShellDrawerScopeContext.Provider value={scope}>
-							<PageActionSurface actionEnabled className="ttShellDrawerSurface">
-								<WebpageBlocksRenderer blocks={drawerDocument.blocks} componentsByRef={drawerDocument.componentsByRef} interactive chrome={null} bare />
-							</PageActionSurface>
+							<ShellDrawn document={drawerDocument} pageKey={DRAWER_PAGE_KEY} notice="dialog">
+								<PageActionSurface actionEnabled className="ttShellDrawerSurface">
+									<WebpageBlocksRenderer blocks={drawerDocument.blocks} componentsByRef={drawerDocument.componentsByRef} interactive chrome={null} bare />
+								</PageActionSurface>
+							</ShellDrawn>
 						</ShellDrawerScopeContext.Provider>
 					</ShellSlotContext.Provider>
 				</ShellCommandContext.Provider>

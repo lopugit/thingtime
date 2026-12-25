@@ -109,6 +109,7 @@ test('optimize refuses invalid constraints with a readable 400 before any provid
 		[{ stops, days: { maxMinutesPerDay: 60, startDate: '2027-02-30' } }, /start date/],
 		[{ stops, days: { maxMinutesPerDay: 60, skipWeekdays: [7] } }, /Skipped weekdays/],
 		[{ stops, days: { maxMinutesPerDay: 60, skipWeekdays: [0, 1, 2, 3, 4, 5, 6] } }, /At least one weekday/],
+		[{ stops, days: { maxMinutesPerDay: 60, fill: 'back' } }, /days\.fill must be driving or front/],
 		[{ stops, days: { maxMinutesPerDay: 60, dates: '2027-01-04' } }, /days\.dates must be a list/],
 		[{ stops, days: { maxMinutesPerDay: 60, dates: ['2027-01-04', '2027-02-30'] } }, /Every date in days\.dates/],
 		[{ stops, days: { maxMinutesPerDay: 60, dates: [{ dayEnd: '12:00' }] } }, /Every date in days\.dates/],
@@ -331,6 +332,21 @@ test('prefer and strict requests without the 1.6.0 fields answer byte for byte a
 		const { status, text } = await optimize({ stops, ...input });
 		assert.equal(status, 200);
 		assert.equal(createHash('sha256').update(text).digest('hex').slice(0, 16), expected, `${JSON.stringify(input)} now answers ${text}`);
+	}
+});
+
+test('days.fill front fills the days from the first one on, and driving is the reply without it', async () => {
+	// The most important job, then four in a line; a degree is about four and a half hours at 40 km/h.
+	const stops = [0, 0.4, 0.95, 1.5, 2.05].map((east, index) => ({ id: `job ${index}`, coordinates: [east, 0], serviceMinutes: 30, priority: index ? 2 : 1 }));
+	const hours = { dayStart: '07:00', dayEnd: '17:00', breakMinutes: 30, returnToStart: false };
+	for (const days of [hours, { ...hours, startDate: '2027-01-04' }, { ...hours, dates: ['2027-01-04', '2027-01-05', '2027-01-06'] }]) for (const priorityMode of ['strict', 'tiered']) {
+		const ask = async (more: object) => (await optimize({ stops, roundtrip: false, fixedStart: false, fixedEnd: false, priorityMode, days: { ...days, ...more } })).text;
+		const text = await ask({});
+		assert.equal(await ask({ fill: 'driving' }), text);
+		const [driving, front] = [text, await ask({ fill: 'front' })].map(reply => JSON.parse(reply));
+		assert.deepEqual(driving.days.map((day: any) => [day.start, day.end, day.break.start, day.stopIds.length]).at(0), ['07:00', '08:00', '07:30', 1]);
+		assert.ok(front.days.length === driving.days.length && front.days[0].stopIds.length > 1, JSON.stringify(front.days));
+		assert.deepEqual([Object.keys(front), Object.keys(front.days[0])], [Object.keys(driving), Object.keys(driving.days[0])]);
 	}
 });
 

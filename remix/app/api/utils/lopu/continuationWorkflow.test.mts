@@ -3,6 +3,9 @@ import { beforeEach, mock, test } from 'node:test';
 import { createRequire } from 'node:module';
 import { Binary } from 'mongodb';
 import { AI_TASK_KIND } from './backgroundTaskCore';
+import { writtenByProgram } from '../timeline/mutationContext';
+
+let marked: boolean[] = [];
 
 let refuseChildAdmission = false;
 let gatewayOwnsDatabase = true;
@@ -58,7 +61,7 @@ mock.module('../auth/getCurrentUser', {
 			liveSession && session === 'session' && owner === 'owner' ? { id: owner, accountKind: 'user' } : null
 	}
 });
-mock.module('~/routes/api/v1/lopu/chats/reply/_reply', { namedExports: { replyAsUser: async () => new Response() } });
+mock.module('~/routes/api/v1/lopu/chats/reply/_reply', { namedExports: { replyAsUser: async () => { marked.push(writtenByProgram()); return new Response(); } } });
 mock.module('./liveActivity', { namedExports: { refreshLopuLiveActivitiesForOwner: async () => {} } });
 const workflowExports = {
 	RetryableError: class extends Error {},
@@ -70,11 +73,13 @@ mock.module('workflow', { namedExports: workflowExports });
 mock.module(createRequire(import.meta.url).resolve('workflow'), { namedExports: workflowExports });
 mock.module('./backgroundTasks', {
 	namedExports: {
-		executeBackgroundTask: async (_request: Request, _execute: any, row: any) => {
+		executeBackgroundTask: async (request: Request, execute: any, row: any) => {
 			executions++;
+			await execute(request);
 			done(row, 'checkpoint');
 		},
-		startBackgroundTask: async (request: Request, _execute: any, internal: any) => {
+		startBackgroundTask: async (request: Request, execute: any, internal: any) => {
+			await execute(request.clone());
 			const input = await request.json();
    if (refuseChildAdmission) return Response.json({ok:false,error:'Rate limited'},{status:429});
    const existing=rows.find(row=>row.crystal.requestId===input.requestId);
@@ -146,6 +151,19 @@ test('durable workflow continues without any browser and clears its private gran
 	assert.equal(rows[0].crystal.workflowStatus, 'completed');
 	assert.equal(rows[0].workflowInput, undefined);
 	assert.equal(rows[0].uniqueKeys, undefined);
+});
+test('every part of a task says who started it', async () => {
+	for (const program of [false, true]) {
+		marked = [];
+		if (program) {
+			const grant = JSON.parse(Buffer.from(rows[0].workflowInput.value()).toString('utf8'));
+			rows[0].workflowInput = new Binary(Buffer.from(JSON.stringify({ ...grant, program })));
+		}
+		const first = structuredClone({ ...rows[0], workflowInput: null }), input = rows[0].workflowInput;
+		await runLopuContinuation('root');
+		assert.deepEqual(marked, [program, program]);
+		rows = [{ ...first, workflowInput: input }];
+	}
 });
 test('Stop between checkpoints prevents the next turn', async () => {
 	stopDuringSleep = true;

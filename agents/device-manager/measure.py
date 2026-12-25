@@ -39,9 +39,13 @@ def suspects(rows):
     """Find busy loops and servers whose parent is gone."""
     found = []
     for pid, parent, elapsed, cpu, command in rows:
+        age = seconds(elapsed)
+        # A watch build in a slot never ends, and then every other command waits.
+        if "/heavy_queue.py " in command and age > 1200:
+            found.append(f"slow queue? {pid} age {elapsed} {command.split('/heavy_queue.py ')[1][:120]}")
+            continue
         if EXPECTED.search(command):
             continue
-        age = seconds(elapsed)
         if age > 3600 and seconds(cpu) / age > 0.8:
             found.append(f"busy loop? {pid} age {elapsed} cpu {cpu} {command[:120]}")
             continue
@@ -94,5 +98,6 @@ if __name__ == "__main__":
     loop = ["29414", "1", "16:25:58", "910:15.05", "/Library/Frameworks/Python.framework/Resources/Python.app/Contents/MacOS/Python pc.py"]
     idle = ["1", "0", "20-12:44:51", "0:10.00", "/Applications/Some.app/Contents/MacOS/Some"]
     server = ["1", "1", "45:00", "0:03.00", "node /repo/remix/.output/server/index.mjs"]
-    assert len(suspects([loop, idle, server])) == 2
+    slot = ["1", "2", "33:08", "0:00.04", "/Applications/Xcode.app/Python /repo/heavy_queue.py build npm run build:x -- --watch"]
+    assert len(suspects([loop, idle, server, slot])) == 3
     main()

@@ -13,6 +13,7 @@ import { runShellCommand, type ShellCommandHandlers } from './shellCommands';
 import { COMPONENTS_PAGE_SLOT_NAMES, FEED_PAGE_SLOT_NAMES, FIELDS_SLOT_NAMES, NESTED_SLOT_NAMES, LEGACY_ROW_SLOT_NAMES, LOPU_PAGE_SLOT_NAMES, MESSAGES_PAGE_SLOT_NAMES, NOTIFICATIONS_PAGE_SLOT_NAMES, PASSWORDS_PAGE_SLOT_NAMES, PROFILE_PAGE_SLOT_NAMES, SCHEMAS_PAGE_SLOT_NAMES, SEARCH_PAGE_SLOT_NAMES, ShellCommandContext, ShellPageScopeContext, ShellSlotContext, ShellTrustContext, THING_PAGE_SLOT_NAMES, THINGS_PAGE_SLOT_NAMES, type ShellCommandRunner, type ShellPageScope, type ShellSlots } from './shellContext';
 import { COMPONENTS_PAGE_KEY, componentsPageDocumentCacheKey, defaultComponentsPageDocument, defaultFieldsDocument, defaultNestedDocument, fieldsDocumentCacheKey, nestedDocumentCacheKey, FIELDS_PAGE_KEY, NESTED_PAGE_KEY, DOCS_PAGE_KEY, FEED_PAGE_KEY, LOPU_PAGE_KEY, MESSAGES_PAGE_KEY, NOTIFICATIONS_PAGE_KEY, PASSWORDS_PAGE_KEY, PROFILE_PAGE_KEY, SCHEMAS_PAGE_KEY, SEARCH_PAGE_KEY, THINGS_PAGE_KEY, THING_PAGE_KEY, defaultDocsPageDocument, defaultFeedPageDocument, defaultLopuPageDocument, defaultMessagesPageDocument, defaultNotificationsPageDocument, defaultPasswordsPageDocument, defaultProfilePageDocument, defaultSchemasPageDocument, defaultSearchPageDocument, defaultSettingsPageDocument, defaultThingPageDocument, defaultThingsPageDocument, docsPageDocumentCacheKey, feedPageDocumentCacheKey, lopuPageDocumentCacheKey, messagesPageDocumentCacheKey, notificationsPageDocumentCacheKey, passwordsPageDocumentCacheKey, schemasPageDocumentCacheKey, searchPageDocumentCacheKey, profilePageDocumentCacheKey, settingsPageDocumentCacheKey, settingsPageKeyFor, thingPageDocumentCacheKey, thingsPageDocumentCacheKey, type ShellNavDocument } from './shellNavDocument';
 import { rememberShellPage } from './shellPageMemory';
+import { ShellDrawn } from './ShellDrawn';
 import { useShellDocument } from './useShellDocument';
 import type { FeatureLimits } from '~/api/utils/subscriptions/featureLimits';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
@@ -218,7 +219,7 @@ export default function ShellPageHost({ page, scope, parts, keyedParts, handlers
 										{pageBlocks}
 									</WebpageRuntimeProvider>
 								) : (
-									pageBlocks
+									<ShellDrawn document={pageDocument} pageKey={pageKey}>{pageBlocks}</ShellDrawn>
 								)}
 							</ShellPageScopeContext.Provider>
 						</ShellSlotContext.Provider>

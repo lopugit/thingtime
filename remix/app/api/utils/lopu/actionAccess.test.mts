@@ -8,9 +8,10 @@ const run = async () => withTimelineMutationContext('owner', 'action', async () 
 let readable = true;
 let inputs: Record<string, unknown>[] = [];
 const inspected: any[] = [];
+let programHash = 'one';
 mock.module('../actions/execute', { namedExports: { runAction: run, inspectActionProgram: async (viewer: any, reference: string) => {
   inspected.push({ viewer, reference });
-  return readable ? { ok: true, id: 'action', name: 'Read workspace', actionKey: 'read', runtime: 'browser', inputs, effects: { reads: ['data'] } } : { ok: false, status: 404, error: 'No runnable action matches' };
+  return readable ? { ok: true, id: 'action', name: 'Read workspace', actionKey: 'read', runtime: 'browser', inputs, effects: { reads: ['data'] }, hash: programHash } : { ok: false, status: 404, error: 'No runnable action matches' };
 } } });
 mock.module('../things/things', { namedExports: {
   createThing: async (ownerId: string, input: any) => { provenance.push(timelineMutationContext(ownerId)); writes.push(input); return { ok: true, doc: input }; },
@@ -26,9 +27,15 @@ test('Ask blocks every Action, including reads, and consumes exactly one approva
   const call = { id: 'one', name: 'run_action', input: { action: 'read', inputs: {} } };
   assert.equal((await runLopuTool(call, ctx)).needsConfirmation, true);
   assert.equal(writes.length, 0);
-  const approved = createLopuToolContext(viewer, {}, () => {}, { approved: [{ key: `run_action:action:${stableInputHash({})}`, tool: 'run_action', summary: 'Read' }] });
+  const approved = createLopuToolContext(viewer, {}, () => {}, { approved: [{ key: `run_action:action:one:${stableInputHash({})}`, tool: 'run_action', summary: 'Read' }] });
   assert.equal((await runLopuTool(call, approved)).ok, true);
   assert.equal((await runLopuTool(call, approved)).needsConfirmation, true);
+  assert.equal(writes.length, 1);
+  // The confirmation was for the program as it was then.
+  const earlier = createLopuToolContext(viewer, {}, () => {}, { approved: [{ key: `run_action:action:one:${stableInputHash({})}`, tool: 'run_action', summary: 'Read' }] });
+  programHash = 'two';
+  assert.equal((await runLopuTool(call, earlier)).needsConfirmation, true);
+  programHash = 'one';
   assert.equal(writes.length, 1);
 });
 test('Full access executes writes without cards; switching to Ask affects the next tool', async () => {

@@ -62,8 +62,8 @@ manifests derive registered routes. `api.auth-me` 1.3 adds non-failing provision
 Things 1.68/Things-update 1.30 retain private managed-folder boundaries. See
 [the contract](../private-device-diagnostics.md); run diagnostic, schema, owner
 query, capability suites and the built API diagnostics fixture.
-Run scopes use `api.actions-run-scope` 1.0.0 at `/api/v1/actions/run-scope`
-(owner GET review; POST approve).
+Run scopes use `api.actions-run-scope` 2.0.0 at `/api/v1/actions/run-scope`
+(owner GET review; POST approve, with the `X-Thingtime-Owner-Edit` header).
 Relational access uses `api.things-acl` 1.1.0 at
 `/api/v1/things/acl` (owner GET pages; POST add/remove). `api.things` 1.65.0
 and `api.things-update` 1.29.0 add ACL revision metadata and optional
@@ -1268,6 +1268,11 @@ solver, run `benchmark:route-quality` with the seeds of
 tune on. 1.7.2 gives the long route its full search again where its order decides
 the plan: with priorities in `prefer` mode, and when there can only be one day.
 
+`api.maps` 1.8.0 adds `days.fill`: with `front` no stop waits for a later day while
+an earlier one has room for it. In `routeDays.ts` the usual plan is made first, and
+`fillDays()` and a second `explore()` go on from there. `benchmark:route-quality
+-- --fill` compares both. Without the field nothing changes.
+
 `api.things` 1.49.0 also adds ordered authenticated `ids` JSON-array exact reads
 on the existing GET endpoint. Missing/denied/protected positions are null;
 canonical ACLs and projections are shared with single reads. This remains a
@@ -1582,6 +1587,18 @@ use the id again (`returnsTo`): the one that made the Thing, and the one that
 deleted it and may also change it (`credential` of the capture). The id of
 what is deleted with a Thing goes back to its maker alone. Test:
 `things/chosenId.integration.test.ts`.
+
+`api.things-review` 1.0.0 (`/api/v1/things/review`) with `api.actions-run` 1.55.0,
+`api.things` 1.92.0, `api.things-update` 1.48.0, `api.webpages-resolve` 1.44.0,
+`api.components-browse` 1.3.0, `api.things-fork` 1.11.4 and `api.things-bulk`
+1.13.1: a run uses content that its owner approved. A read returns `drawn`, a
+statement for each document; a run from drawn content sends it back. A run that
+waits answers 409 `review_needed` with the documents. GET on the route shows their
+content and who saved last, and POST approves exactly the hashes that were shown.
+A new read that a client draws controls from returns `drawnThings` or
+`drawnContent` (`actions/renderedRun.ts`). From `NAMED_FROM` (5 January 2027,
+00:00 UTC) a run from drawn content names its page or what was drawn, also from an
+older client. Tests: see [sharing and audiences](sharing-and-audiences.md#tests).
 
 `files/upload` (`api.files-upload` 1.0.0) takes file bytes inside the JSON body,
 so its `-get` twin lets a link-only agent upload. It has no `loader` export on

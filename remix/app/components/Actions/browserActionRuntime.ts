@@ -25,7 +25,8 @@ export type BrowserActionHost = {
 	// The host pins every authenticated request to this identity on the server.
 	assertIdentity: (id: string) => void;
 	request: (step: RequestStep, actorId: string, signal: AbortSignal) => Promise<unknown>;
-	prepare: (action: string, inputs: Record<string, unknown>, actorId: string, signal: AbortSignal) => Promise<PreparedBrowserAction>;
+	// `caller` is the id of the Action whose step names this one.
+	prepare: (action: string, inputs: Record<string, unknown>, actorId: string, signal: AbortSignal, caller: string) => Promise<PreparedBrowserAction>;
 	now?: () => number;
 	recordStep?: (entry: BrowserActionTrace) => void;
 };
@@ -182,7 +183,7 @@ export async function executeBrowserAction(prepared: PreparedBrowserAction, host
 						const pageTrace: BrowserActionTrace = { step: `${trace.step}.page.${page}`, op: step.op, ms: 0, status: 'error' };
 						try {
 							const body = resolve(step.body);
-							const refused = refusedActionRequest(step.path, body);
+							const refused = refusedActionRequest(step.path, body, step.method);
 							if (refused) refuse(refused);
 							const response = await bounded(
 								host.request(
@@ -219,7 +220,7 @@ export async function executeBrowserAction(prepared: PreparedBrowserAction, host
 					const invoke = async (lambda?: ExpressionLambdaScope) => {
 						ensure();
 						spend(shared.frames, 'children', 'The child action budget was exceeded');
-						const child = await bounded(host.prepare(step.action, object(resolve(step.inputs ?? {}, lambda)), prepared.viewer.id, signal), signal);
+						const child = await bounded(host.prepare(step.action, object(resolve(step.inputs ?? {}, lambda)), prepared.viewer.id, signal, prepared.actionId), signal);
 						ensure();
 						if (child.viewer.id !== prepared.viewer.id) refuse('Account changed while preparing the child action');
 						return executeBrowserAction(child, host, { ...shared, signal });

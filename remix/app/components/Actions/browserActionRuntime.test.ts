@@ -143,3 +143,13 @@ test('an Action cannot trust what an app wrote, also when the operation is compu
 	await executeBrowserAction(bulk('move'), recording);
 	assert.deepEqual(sent, ['move'], 'other operations are unchanged');
 });
+
+test('an Action reads what waits for approval and never approves it', async () => {
+	const send = (method: string, path: string, feature: string) => prepared({ ...program([{ op: 'http.request', method, path, feature, minimumVersion: '1.0.0', ...(method === 'GET' ? {} : { body: { documents: [] } }) }]), capabilities: [{ capability: 'http.request', endpoints: [`${method} ${path}`] }] });
+	const sent: string[] = [], recording = host({ request: async (step) => { sent.push(`${step.method} ${step.path}`); return { ok: true }; } });
+	for (const [path, feature] of [['/api/v1/things/review', 'api.things-review'], ['/api/v1/actions/run-scope', 'api.actions-run-scope']]) {
+		await assert.rejects(executeBrowserAction(send('POST', path, feature), recording), /cannot approve something for a person/);
+		await executeBrowserAction(send('GET', path, feature), recording);
+	}
+	assert.deepEqual(sent, ['GET /api/v1/things/review', 'GET /api/v1/actions/run-scope']);
+});

@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { MongoClient } from 'mongodb';
 import { makePng } from '../../../../scripts/seed-fixture.mjs';
 import { waitToRetry } from '../../../tests/waitToRetry';
+import { OWNER_EDIT_HEADER, usedPartsHash } from '../../../utils/ownerEdit';
 
 // Writes by id with an access token. A Thing outside the token's read limit is
 // not found. Without things.read a write works and answers with the id, kind,
@@ -262,6 +263,14 @@ test('changes by id with a limited token', { skip: !base && 'Set TT_SHARED_TEST_
 			assert.equal(text.includes(thing.word), false, 'the answer holds no content');
 			assert.deepEqual([result.id, Object.keys(result).filter((key) => !SHOWN.includes(key))], [thing.id, []]);
 			assert.equal((await stored(thing.id)).includes('changed'), true);
+			// What a token without things.read wrote waits for its owner, except for that token.
+			if (author === auth) {
+				const waits = await run(full, action.id, { id: thing.id });
+				assert.deepEqual([waits.status, waits.data.reason], [409, 'review_needed'], waits.text);
+				const [{ id, hash }] = (await request(`/api/v1/things/review?ids=${action.id}`, 'GET', undefined, owner)).data.documents;
+				const approved = await request('/api/v1/things/review', 'POST', { documents: [{ id, hash }] }, { ...owner, Origin: new URL(base!).origin, [OWNER_EDIT_HEADER]: await usedPartsHash([{ id, hash }]) });
+				assert.equal(approved.data.ok, true, approved.text);
+			}
 			assert.equal((await run(full, action.id, { id: thing.id })).text.includes(thing.word), true, 'with things.read');
 		});
 		await t.test(`${name} without read: update step, a Thing it created`, async () => {

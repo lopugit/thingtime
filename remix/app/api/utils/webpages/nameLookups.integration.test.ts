@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { ALL_SUITES } from '../../../schemas/appSuites/index';
 import { materializeSuite } from '../../../schemas/behaviourSuites';
 import { waitToRetry } from '../../../tests/waitToRetry';
+import { OWNER_EDIT_HEADER, usedPartsHash } from '../../../utils/ownerEdit';
 
 // A stored reference is an id or a name. Which Thing it means: one with that id
 // of the same owner or of Thingtime, then the name, then an id of anybody. Needs a
@@ -95,6 +96,13 @@ test('what a stored reference means', { skip: !base && 'Set TT_SHARED_TEST_URL t
 	await t.test('the id of a Thing of another person', async (t) => {
 		for (const { name, kind, ask } of places) await t.test(name, async () => {
 			const theirs = await save(other, kind, crystal(kind, next(), 'other'), PUBLIC);
+			// Somebody else's Action in an own one runs after the owner approved it.
+			if (name.endsWith('calls')) {
+				assert.equal(await ask(theirs.id), undefined, 'before');
+				const [{ id, hash }] = (await request(`/api/v1/things/review?ids=${theirs.id}`, 'GET', undefined, owner)).data.documents;
+				const { status } = await request('/api/v1/things/review', 'POST', { documents: [{ id, hash }] }, { ...owner, Origin: new URL(base!).origin, [OWNER_EDIT_HEADER]: await usedPartsHash([{ id, hash }]) });
+				assert.equal(status, 200);
+			}
 			// A press runs only one's own Actions.
 			assert.equal(await ask(theirs.id), name.endsWith('presses') ? undefined : answer(kind, theirs, 'other'));
 		});
@@ -198,7 +206,8 @@ test('what a stored reference means', { skip: !base && 'Set TT_SHARED_TEST_URL t
 		assert.equal((await request('/api/v1/things', 'PUT', { id: ref, thingtime: ['action'], crystal: crystal('action', ref), acl: PUBLIC }, owner)).status, 201);
 		const page = await pageWith({ id: 'part', type: 'component', component: part, args: { chosen: ref } });
 		for (const [who, auth] of everybody) assert.equal((await run(auth, ref, { sharedRoot: page.id })).result, 'owner', who);
-		assert.equal((await run(owner, ref, { source: 'component', page: page.id })).result, 'owner');
+		assert.equal((await run(owner, ref, { source: 'component', page: (await pageWith()).id })).result, 'owner');
+		assert.deepEqual((await run(owner, ref, { source: 'component', page: page.id })).review?.documents, [part], 'its owner reviews the part first');
 	});
 
 	await t.test('the id of a page that another person uses as a key', async () => {

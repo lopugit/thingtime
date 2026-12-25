@@ -25,6 +25,7 @@ import {
 	WEBPAGE_ROUTE_PATTERN
 } from '~/schemas/registry';
 import { idComesFirst, selectComponent } from './componentResolutionCore';
+import type { DrawnContent } from '../actions/renderedRun';
 import { contentExecutionHeld } from '../things/contentExecutionGate';
 import { givesWay, nameOrderStages } from '../things/nameOrder';
 import { lendsAudience } from '../things/sharedParts';
@@ -58,6 +59,8 @@ export type ResolveWebpageResult = {
 	refs: Record<string, string | null>;
 	// The page owner's tier limits for drawing this page, never the visitor's.
 	featureLimits: FeatureLimitsWire;
+	/** On the viewer's own page and on Thingtime's: what a run from it sends back. */
+	drawn?: DrawnContent;
 };
 
 const collectComponentRefs = (blocks: unknown, refs: Set<string>): void => { for (const ref of webpageComponentRefs(blocks)) refs.add(ref); };
@@ -158,6 +161,9 @@ const pickComponents = async (
 	return { docs: [...picked.values()], refs: resolved };
 };
 
+/** A stored page and each Component that it draws for this viewer. */
+export const pageDocuments = async (viewer: Viewer, page: ThingDoc): Promise<ThingDoc[]> => [page, ...(await pickComponents(await withFriendIds(viewer), page)).docs];
+
 /** Same resolver and audience boundary as the live page, reading component
  * definitions in the content transaction. Only approved render fields leave. */
 export const resolvePageComponentCapture = async (collection: any, session: any, page: ThingDoc) =>
@@ -193,17 +199,20 @@ export const resolveBlockComponents = async (
 ): Promise<{ components: PublicThing[]; refs: Record<string, string | null> }> =>
 	resolveComponents(viewer, { crystal: { blocks } } as unknown as ThingDoc);
 
-const resultFor = async (
+const resolvedPage = async (
 	viewer: Viewer,
 	doc: ThingDoc | null,
-	source: 'user' | 'system' | null
+	source: 'user' | 'system' | null,
+	asked: boolean
 ): Promise<ResolveWebpageResult | Fail> => {
 	if (doc && !(await canViewInherited(doc, viewer))) return fail(404, 'Webpage not found');
 	const { docs, refs } = await pickComponents(viewer, doc);
 	// One round of database reads for the page and its Components together.
 	const components = await toPublicThings(doc ? [...docs, doc] : docs, viewer);
 	const page = (doc && components.pop()) || null;
-	return { ok: true, page, source: page ? source : null, components, refs, featureLimits: featureLimitsToWire(await accountFeatureLimits({ id: doc?.ownerId })) };
+	// Loaded here because renderedRun reaches this file for the parts of a page.
+	const drawn = asked && viewer?.id && doc && [viewer.id, 'system'].includes(doc.ownerId) ? await (await import('../actions/renderedRun')).drawnContent(viewer.id, doc.shareId, [doc, ...docs]) : undefined;
+	return { ok: true, page, source: page ? source : null, components, refs, featureLimits: featureLimitsToWire(await accountFeatureLimits({ id: doc?.ownerId })), ...(drawn ? { drawn } : {}) };
 };
 
 const ownOrSystemPage = (viewer: Viewer, docs: ThingDoc[]): { doc: ThingDoc | null; source: 'user' | 'system' | null } => {
@@ -281,8 +290,9 @@ const firstPageWithKey = async (ownerId: string, pageKey: string): Promise<Thing
 
 export const resolveWebpage = async (
 	viewer: Viewer,
-	query: { id?: unknown; path?: unknown; global?: unknown }
+	query: { id?: unknown; path?: unknown; global?: unknown; drawn?: true }
 ): Promise<ResolveWebpageResult | Fail> => {
+	const resultFor = (as: Viewer, doc: ThingDoc | null, source: 'user' | 'system' | null) => resolvedPage(as, doc, source, !!query.drawn);
 	viewer = await withFriendIds(viewer);
 	if (query.global === '1' || query.global === 'true' || query.global === true) {
 		const { doc, source } = await findSitePage(viewer, { 'crystal.pageKey': SITE_GLOBAL_PAGE_KEY });

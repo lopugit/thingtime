@@ -3,6 +3,7 @@
 // "Groups inside a group".
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { OWNER_EDIT_HEADER, usedPartsHash } from '../app/utils/ownerEdit';
 
 const base = process.env.NESTED_GROUPS_TEST_BASE;
 if (!base || !['127.0.0.1', 'localhost'].includes(new URL(base).hostname)) throw new Error('Set disposable loopback NESTED_GROUPS_TEST_BASE');
@@ -16,7 +17,7 @@ const call = async (who: Partial<Account>, path: string, body?: unknown, method 
 		method,
 		// A resolution that never ended would hang here.
 		signal: AbortSignal.timeout(20_000),
-		headers: { 'Content-Type': 'application/json', ...(who.cookie ? { Cookie: who.cookie, Origin: base } : {}), ...(who.token ? { Authorization: `Bearer ${who.token}` } : {}) },
+		headers: { 'Content-Type': 'application/json', ...(who.cookie ? { Cookie: who.cookie, Origin: base } : {}), ...(path === '/api/v1/actions/run-scope' && body ? { [OWNER_EDIT_HEADER]: await usedPartsHash([{ id: String((body as any).action), hash: String((body as any).program) }]) } : {}), ...(who.token ? { Authorization: `Bearer ${who.token}` } : {}) },
 		...(body === undefined ? {} : { body: JSON.stringify(body) })
 	});
 	return { status: response.status, data: await response.json().catch(() => null) as any, headers: response.headers };

@@ -70,7 +70,7 @@ export async function queueStoredThingUpdate(scope: Omit<ReplicaScope, 'deviceId
   if (!previous || previous.id !== row.id || typeof previous.updatedAt !== 'string' || !Number.isFinite(Date.parse(previous.updatedAt)))
     throw Error('This Thing cannot safely save offline edits yet. Its cloud copy is unchanged.');
   const patch = structuredClone(input), next = structuredClone(previous);
-  const inputFields = new Set(['thingtime', 'id', 'crystal', 'replaceCrystal', 'expectedUpdatedAt', 'expectedActor']);
+  const inputFields = new Set(['thingtime', 'id', 'crystal', 'replaceCrystal', 'expectedUpdatedAt', 'expectedActor', 'needsReview']);
   if (Object.keys(patch).some(k => patch[k] !== undefined && !inputFields.has(k)))
     throw Error('This edit needs cloud sync. The existing device and cloud copies are unchanged.');
   const base = row.pendingMutation?.expectedUpdatedAt ?? previous.updatedAt;
@@ -95,7 +95,9 @@ export async function queueStoredThingUpdate(scope: Omit<ReplicaScope, 'deviceId
   const mutation: Record<string, unknown> = { ...row.pendingMutation, id: input.id,
     expectedUpdatedAt: base,
     thingtime: next.thingtime,
-    ...(patch.crystal === undefined ? {} : { crystal: next.crystal, replaceCrystal: true }) };
+    ...(patch.crystal === undefined ? {} : { crystal: next.crystal, replaceCrystal: true }),
+    // Kept until the upload, also when a later edit does not say it.
+    ...(patch.needsReview ? { needsReview: true } : {}) };
   const response = { ...(row.response as object), thing: next, localOnly: true };
   check(); await store.queueMutation(row.scope, row.id, response, mutation, row.generation, check); check();
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('thingtime:replica-changed', {
@@ -265,7 +267,7 @@ export function createBrowserThingReplicas(input: ReplicaInput) {
       const matches = (response: unknown) => {
         const thing = thingIn(response);
         if (!thing || thing.id !== id || !expected) return false;
-        return Object.keys(payload).filter(k => !['id', 'expectedUpdatedAt', 'replaceCrystal'].includes(k))
+        return Object.keys(payload).filter(k => !['id', 'expectedUpdatedAt', 'replaceCrystal', 'needsReview'].includes(k))
           .every(k => replicaJsonDigest(thing[k] ?? null).digest === replicaJsonDigest(expected[k] ?? null).digest);
       };
       // Accepted-response loss is reconciled against the same immutable

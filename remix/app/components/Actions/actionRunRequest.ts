@@ -17,6 +17,8 @@
 // verify-actions.mjs POSTs to the endpoint directly, which is why every
 // server-side check passed while the real client sent nothing.
 
+import { RENDERED_RUN_VERSION } from '~/schemas/browserActions';
+
 export type ActionRunArgs = {
 	action?: unknown;
 	inputs?: unknown;
@@ -27,6 +29,9 @@ export type ActionRunArgs = {
 	// The opened page. The server works out the app from it for $app.dataFolderId
 	// and for Actions with appData; it is never an Action input.
 	page?: unknown;
+	// The page or Component that drew the control, and the statements that its
+	// read gave for each document in it (Actions/drawn.tsx).
+	drawn?: unknown;
 	execution?: unknown;
 	activationPageId?: unknown;
 	activationPageRevision?: unknown;
@@ -38,6 +43,7 @@ export const buildActionRunBody = (args?: ActionRunArgs | null): Record<string, 
 	const body: Record<string, unknown> = { action: args?.action, inputs: args?.inputs };
 	if (typeof args?.source === 'string' && args.source) body.source = args.source;
 	if (typeof args?.page === 'string' && args.page && args.source !== 'activation') body.page = args.page;
+	if (args?.drawn !== undefined && args.source !== 'activation') body.drawn = args.drawn;
 	if (args?.source === 'activation') {
 		delete body.inputs;
 		body.activationPageId = args.activationPageId;
@@ -45,6 +51,6 @@ export const buildActionRunBody = (args?: ActionRunArgs | null): Record<string, 
 		if (args.activationScheduleRevision !== undefined) body.activationScheduleRevision = args.activationScheduleRevision;
 		body.activationOnceKey = args.activationOnceKey;
 	}
-	if (args?.execution === 'browser') { body.execution = 'browser'; body.executionVersion = '1.53.0'; }
+	if (args?.execution === 'browser') { body.execution = 'browser'; body.executionVersion = RENDERED_RUN_VERSION; }
 	return body;
 };
