@@ -229,7 +229,11 @@ export const environmentGatewayIngress = async (request: Request): Promise<Respo
       return restored;
     }
     if (!settings) return relayed ? gatewayFailure(403, 'ENVIRONMENT_GATEWAY_RELAY') : null;
-    const authority = await gatewayAuthority.current();
+    let authority = await gatewayAuthority.current();
+    // A request at the gateway's own origin came here through its alias. Right after a
+    // release the remembered owner can still be the previous deployment, so read it again.
+    if (authority && !authority.owner && getMongoConnectionMode() === 'proxy' && new URL(request.url).origin === settings.origin)
+      authority = await gatewayAuthority.current(true);
     if (!authority) return gatewayFailure();
     if (relayed) {
       if (getMongoConnectionMode() === 'dedicated') return gatewayFailure(403, 'ENVIRONMENT_GATEWAY_RELAY');

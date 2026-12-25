@@ -13,6 +13,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-26: **Requests right after a release no longer fail with 508.** For a few
+  seconds a new server could still take the previous deployment for the owner of
+  the site, send the request on and have it refused. It now reads the owner again
+  first (`api.environment-gateway` 1.4.1). — Claude (AI)
 - 2026-12-26: **Six check scripts pass again**: subspaces, subspace rename,
   Actions, Messages, Components and the demo apps. They expected exact older
   version numbers, limits that Thingtime no longer sets, the old emoji upload and

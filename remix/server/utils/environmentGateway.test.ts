@@ -118,6 +118,37 @@ test('follower refuses database access and forged/repeated hops', async t => fix
   assert.ok(forged instanceof Response); assert.equal(forged.status, 508);
 }));
 
+test('right after a release, a request at the gateway origin reads the owner again before it is forwarded or refused', async t => fixture(async () => {
+  let owner = 'owner', reads = 0;
+  const forwarded: Request[] = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (!String(url).includes('.well-known')) { forwarded.push(new Request(url, init)); return Response.json({ handler: 'gateway' }); }
+    reads++;
+    const manifest = aliasManifest(); manifest.gateway!.deploymentId = owner; return Response.json(manifest);
+  });
+  const staleOwner = async () => { owner = 'owner'; assert.equal((await gatewayAuthority.current(true))!.owner, false); reads = 0; owner = 'follower'; };
+
+  await staleOwner();
+  assert.ok(await environmentGatewayIngress(new Request(follower + '/api/v1/things')) instanceof Response);
+  assert.equal(reads, 0, 'a request at another origin keeps the remembered owner');
+  const relay = forwarded.pop()!;
+
+  await staleOwner();
+  const restored = await environmentGatewayIngress(relay);
+  assert.ok(restored instanceof Request); assert.equal(restored.url, follower + '/api/v1/things');
+  assert.equal(reads, 1);
+
+  await staleOwner();
+  assert.equal(await environmentGatewayIngress(new Request(origin + '/api/v1/things')), null);
+  assert.equal(reads, 1); assert.equal(forwarded.length, 0);
+
+  await staleOwner();
+  owner = 'owner';
+  const refused = await environmentGatewayIngress(new Request(origin + '/api/v1/things', { headers: { [GATEWAY_RELAY_HEADER]: 'forged' } }));
+  assert.equal((refused as Response).status, 508, 'a deployment that is not the owner still refuses');
+  assert.equal(reads, 1);
+}));
+
 test('real H3 middleware restores owner request before same-origin checks and streaming', async t => fixture(async () => {
   const settings = getGatewaySettings()!;
   const authority = await createGatewayAuthority({ settings: () => settings, fetch: async () => Response.json(aliasManifest()) }).current();
