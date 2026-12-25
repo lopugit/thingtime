@@ -17,6 +17,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   box around a `tt-mapbox` marker took the mouse, so a small marker's neighbour
   could not be hovered or pressed. Now only what a marker draws takes the
   pointer (`api.webpages-resolve` 1.42.1). **Claude (AI)**
+- 2026-12-25: **Health checks for unknown addresses no longer start a function.**
+  On Thingtime's own hosts the CDN now answers `400` for a `targetOrigin` that
+  the server does not know. The status panel works as before. Linked deployments
+  accept a localhost address on a local server only
+  (`api.deployment-links` 1.1.1). **Claude (AI)**
 - 2026-12-25: **Map grids can follow the route order on screen.** Each route stop
   of a `tt-mapbox` carries `point.position`, its place in the order shown over
   the whole route, also for a suggested order that is not saved. Set

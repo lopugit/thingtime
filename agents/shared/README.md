@@ -203,6 +203,88 @@ effect and risk, whether it can be undone, the recommendation and why, and
 the exact words to reply with. It names the app, the account and the chat or
 page where the owner must act.
 
+### Notify the owner when an approval is needed
+
+Owner (verbatim, 25 December 2026): "Can you please instruct all chats that
+when an approval is needed in a chat, they should send me a Thingtime
+notification via my @lopu account please." He reads on his phone and wants a
+ping there instead of opening each chat. "Via my @lopu account" is read as
+"delivered to my @lopu account": Thingtime never notifies a user about their
+own action, so the sender is the chat's task Character and the receiver is
+@lopu.
+
+When: the chat needs something only the owner can give (an approval, a choice
+between options, a sign-in or other human-only step, a click on a permission
+prompt). Send ONE notification right before the turn ends to wait, or right
+before the step that is expected to block.
+
+How (tested 25 December 2026 from the project manager's task; it saved
+notification `7ab0059d-48ca-42e4-aa72-0fdbee00bfbd` for @lopu): mention
+`@lopu` in the chat's own coordination post in the private Thingtime Agents
+subspace, through the one `thingtime` MCP and the chat's existing reporting
+binding.
+
+```
+coordinate_thingtime_agent_task({
+  accountId: "<id of the connected @lopu account>",
+  externalTaskId: "<this chat's stable task identity>",
+  requestId: "<new UUID v4>",
+  title: "Approval needed: <chat title>",
+  text: "@lopu approval needed in <chat title>: <what is needed, one sentence>. Reply: <the exact words, or the click to make>. Blocked until then: <what>.",
+  renderComponent: { "render": { "tag": "p", "children": ["{text}"] } }
+})
+```
+
+- The mention saves a `mention` notification for @lopu, both when the post is
+  new and when an existing post is updated. A retry with the same `requestId`
+  and inputs does not notify twice.
+- The notification shows only the first 140 characters of the text, and it
+  names the sender by the Character's generated username. Start the text with
+  `@lopu`, the chat title and what is needed.
+- The text says which chat (its title), what is needed in one sentence, the
+  exact words to reply or the click to make, and what stays blocked until
+  then. No secrets, tokens, codes, file contents or another person's data.
+- One notification per pending approval. An update notifies only when it adds
+  a mention that the previous text did not have. Leave the text as it is
+  while the approval is pending. When it is answered, update the post with
+  text that says so and does not contain `@lopu` (write "the owner").
+  Ordinary status updates never contain `@lopu`. A new or changed question
+  then notifies again.
+- Check: `list_thingtime_related({ accountId, id: "<coordinationPostId>",
+  relation: "children" })` lists a `notification` Thing with
+  `crystal.type: "mention"` and a new `createdAt`. That proves the
+  notification was saved. It does not prove the phone showed it: push follows
+  the owner's notification settings.
+- A chat that is frozen on a permission prompt cannot run tools. A project
+  manager chat that sees another chat in the "needs input" state sends the
+  notification for it, through its own coordination post, and names the
+  waiting chat.
+- A failed notification never blocks work, and it is never a reason to leave
+  the question out of the chat. The chat still states the question in full in
+  its own reply, as "Questions to the owner" above describes. Record the
+  failure once and do not retry in a loop.
+- It does not replace the completion report, and it is not for routine status.
+
+What does not work today (checked 25 December 2026), and must not be worked
+around:
+
+- Only @lopu is connected to the MCP in the Claude desktop app. A post, comment
+  or reaction made as @lopu never notifies @lopu.
+- The saved `askQuestion` Action saves a question record and notifies nobody.
+  A saved Action run notifies only the identity that ran it.
+- The MCP has no Messenger tool, and a task Character cannot send a message.
+- More than one post per task needs `publish_thingtime_agent_post` and the
+  `agents.publish` permission, which the connection does not have.
+- The notification names the sender by the Character's generated username,
+  not its display name.
+
+The general fix, for the Lead Dev to build in the one `thingtime` MCP: a
+question saved through the reporting workspace notifies the workspace owner,
+with the task's display name as the sender and a link to the task, and
+answering it clears the notification. That is one general rule, "a question
+addressed to a user notifies that user", not a new tool for approvals. Until
+then the mention recipe above is the way.
+
 ### One chat, one state file, one set of instructions per role
 
 - Every chat that plays a role is the same agent. The chats differ only in
