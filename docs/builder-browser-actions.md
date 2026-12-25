@@ -264,11 +264,12 @@ safe:
   browser Action, `http.request` steps for `GET /api/v1/things` and
   `GET /api/v1/things/search`. Any other step or request, a missing trace, or a
   trace of 60 entries (the most one holds) counts as "may have written". So does
-  `things.ensure`, unless it answers with a Thing that the activation already
-  ensured in this browser before the page opened: then it only found the Thing.
-  So the first opening of a day reads again and the later ones do not. A batch
-  (`each`) does not name its Things and always counts. To read once on every
-  opening, list the sources that show the Thing in `readAfter`.
+  `things.ensure`, unless its trace entry says `reads: true`: every Thing it
+  answers with, one or a whole batch (`each`), was there at least a minute
+  before the step (`api.actions-run` 1.56.0). So the opening that makes the
+  Things, and any within the next minute, reads again and the later ones do not.
+  To read once on every opening, list the sources that show the Things in
+  `readAfter`.
 - Sources with the same Action and the same inputs share one read, whatever the
   order in which each writes its inputs. A press, a refresh or a run that may
   have written starts new reads.

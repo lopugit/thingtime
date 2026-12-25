@@ -31,8 +31,8 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 - 2026-12-25: **A page with a setup Action reads its data once.** After a private
   page's `activationAction` ran, every source on the page was read a second time,
   also when the run had changed nothing. Now that second round is left out when
-  the run only found a Thing that it had already ensured in this browser before
-  the page opened, or, for a browser Action, when each request was
+  the run only found Things that were there at least a minute before, one by one
+  or as a batch (`api.actions-run` 1.56.0), or, for a browser Action, when each request was
   `GET /api/v1/things` or `GET /api/v1/things/search`. A run that made a Thing, or
   that cannot be shown to have only read, still makes every source read again.
   Two sources with the same Action and inputs also share one read when their

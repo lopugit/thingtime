@@ -255,29 +255,18 @@ async function exerciseReads() {
 			await run.close();
 		}
 	});
-	await check('an activation that ensures: read again when the Thing is new to this browser, once when it was known before the page opened', async () => {
-		const context = await browser.newContext(), other = await browser.newContext();
-		const ensured = target => ({ ...answer, trace: [{ ...wrote[0], target }, wrote[1]] });
-		const open3 = async (target, own = context) => {
-			const run = await open(pagePath, { context: own, reply: ensured(target) });
+	await check('an activation that ensures: once when its Things were there before, again when one is new', async () => {
+		const context = await browser.newContext();
+		for (const [reads, more] of [[3, { target: 'daily', reads: true }], [3, { note: '7 items', reads: true }], [5, { target: 'daily' }], [5, { note: '7 items' }]]) {
+			const run = await open(pagePath, { context, reply: { ...answer, trace: [{ step: '1', op: 'things.ensure', ms: 1, ...more }, wrote[1]] } });
 			await run.settle();
-			return { ...run, end: async () => {
-				run.release();
-				await run.page.getByText('Selected: daily (ok)', { exact: true }).waitFor();
-				await run.settle();
-				return run.reads().length;
-			} };
-		};
-		const once = 3, again = 5;
-		assert.equal(await (await open3('today')).end(), again, 'first opening');
-		// Two tabs opened before either knows the new Thing: the second must not trust the first.
-		const [one, two] = [await open3('tomorrow'), await open3('tomorrow')];
-		assert.deepEqual([await one.end(), await two.end()], [again, again], 'made while the tabs were open');
-		assert.equal(await (await open3('tomorrow')).end(), once, 'known before the page opened');
-		assert.equal(await (await open3('made-again')).end(), again, 'deleted and made again');
-		assert.equal(await (await open3('made-again', other)).end(), again, 'another browser');
-		assert.equal(await (await open3('made-again')).end(), once);
-		await context.close(); await other.close();
+			run.release();
+			await run.page.getByText('Selected: daily (ok)', { exact: true }).waitFor();
+			await run.settle();
+			assert.equal(run.reads().length, reads, JSON.stringify(more));
+			await run.close();
+		}
+		await context.close();
 	});
 	await check('readAfter names the sources that follow a writing activation', async () => {
 		const run = await open(pagePath + '&readAfter=list-today', { reply: { ...answer, trace: wrote } });
