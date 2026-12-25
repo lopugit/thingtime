@@ -104,6 +104,7 @@ type NotificationEmailCopy = { subject: (actor: string, headline?: string | null
 const askedAbout = (actor: string, headline?: string | null) => `${actor} has a question ${headline ? `about “${headline}”` : 'for you'}`;
 
 const NOTIFICATION_EMAIL_COPY: Record<string, NotificationEmailCopy> = {
+  'connection-message': { subject: (actor, headline) => (headline ? `${actor} sent you: ${headline}` : `${actor} sent you a message`), line: (actor, headline) => (headline ? `${actor} sent you: ${headline}` : `${actor} sent you a message.`) },
   question: { subject: askedAbout, line: (actor, headline) => `${askedAbout(actor, headline)}.` },
   'chat-message': {
     subject: actor => `${actor} sent you a message on Thingtime`,

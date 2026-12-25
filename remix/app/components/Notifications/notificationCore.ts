@@ -59,6 +59,7 @@ export const NOTIFICATION_TYPE_META: Record<NotificationType, { emoji: string; l
   share: { emoji: '🔁', label: 'Shares', hint: 'Your posts get reposted' },
   mention: { emoji: '📣', label: 'Mentions', hint: 'Someone @mentions you in a post, comment or chat message — chat mentions ring even in muted chats' },
   question: { emoji: '❓', label: 'Questions for you', hint: 'An agent or another feature asks you something and waits for the answer — email is opt-in' },
+  'connection-message': { emoji: '🔌', label: 'Messages from your connections', hint: 'An agent or script that you connected sends you a note — email is opt-in' },
   groups: { emoji: '👥', label: 'Groups', hint: 'Group activity — ready for when groups arrive ✨' },
   'action-run': {
     emoji: '⚡',
@@ -120,6 +121,8 @@ export const notificationVerb = (item: Pick<NotificationItem, 'type' | 'preview'
       return 'reposted your post';
     case 'mention':
       return 'mentioned you';
+    case 'connection-message':
+      return item.title ? `sent you: ${item.title}` : 'sent you a message';
     case 'question':
       return item.title ? `has a question about “${item.title}”` : 'has a question for you';
     case 'action-run':

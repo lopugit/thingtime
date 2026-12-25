@@ -132,6 +132,7 @@ test('MCP tool discovery preserves the complete multi-account Thingtime contract
       'coordinate_thingtime_agent_task',
       'upload_thingtime_agent_file',
       'publish_thingtime_agent_post',
+      'send_thingtime_notification',
       'get_thingtime_thing',
       'get_thingtime_things',
       'list_thingtime_comments',
@@ -169,7 +170,7 @@ test('MCP tool discovery preserves the complete multi-account Thingtime contract
     const publishes = ['upload_thingtime_agent_file', 'publish_thingtime_agent_post'].includes(tool.name);
     const expectedSecuritySchemes = tool.name === 'login_thingtime'
       ? [{ type: 'noauth' }, { type: 'oauth2', scopes: ['thingtime'] }]
-      : [{ type: 'oauth2', scopes: CHATGPT_MCP_TOOL_FEATURES[tool.name as keyof typeof CHATGPT_MCP_TOOL_FEATURES] === 'chatgpt.agent-reporting' ? ['thingtime', 'agents.report', ...(publishes ? ['agents.publish'] : [])] : ['thingtime'] }];
+      : [{ type: 'oauth2', scopes: CHATGPT_MCP_TOOL_FEATURES[tool.name as keyof typeof CHATGPT_MCP_TOOL_FEATURES] === 'chatgpt.agent-reporting' ? ['thingtime', 'agents.report', ...(publishes ? ['agents.publish'] : [])] : tool.name === 'send_thingtime_notification' ? ['thingtime', 'notifications.send'] : ['thingtime'] }];
     assert.deepEqual(tool.securitySchemes, expectedSecuritySchemes);
     assert.deepEqual(tool._meta.securitySchemes, expectedSecuritySchemes);
     assert.deepEqual(tool.outputSchema, { type: 'object', additionalProperties: true });
@@ -874,6 +875,30 @@ test('file upload and post tools need reporting 1.3.0 and forward only declared 
   assert.match(refused.error, /independent agents\.publish scope/);
   assert.deepEqual(refused.authorization.requiredScopes, ['agents.report', 'agents.publish']);
   assert.equal(calls.length, 2);
+});
+
+test('a notification goes to the connected account itself, with its own permission and capability', async (t) => {
+  const calls: unknown[] = [];
+  let features: any = { 'api.notifications-send': { version: '1.0.0' } };
+  t.mock.method(globalThis, 'fetch', async (input: any, init: any) => {
+    if (String(input).includes('.well-known')) return Response.json({ schemaVersion: 1, origin: 'https://thingtime.com', features });
+    calls.push([String(input), JSON.parse(String(init?.body))]);
+    return Response.json({ ok: true, id: 'notification-connection-1', duplicate: false });
+  });
+  const message = { requestId: '12345678-1234-4123-a123-123456789abc', title: 'Which colours?', text: 'Soft or bold.', href: '/things' };
+  const sent: any = await callThingtimeTool('send_thingtime_notification', { ...message, recipientId: 'someone', actorName: 'Lopu' }, reportingContext(['notifications.send']));
+  assert.equal(sent.result.id, 'notification-connection-1');
+  assert.deepEqual(calls, [['https://thingtime.com/api/v1/notifications/send', message]]);
+  // No other grant includes it, and the refusal names what is missing and how to ask for it.
+  const refused: any = await callThingtimeTool('send_thingtime_notification', { ...message, accountId: 'personal' }, reportingContext(['things', 'agents.report', 'agents.publish']));
+  assert.equal(refused.status, 403);
+  assert.match(refused.error, /independent notifications\.send scope/);
+  assert.deepEqual(refused.authorization, { requiredScopes: ['notifications.send'], accountId: 'personal' });
+  features = {};
+  const older: any = await callThingtimeTool('send_thingtime_notification', message, reportingContext(['notifications.send']));
+  assert.equal(older.status, 409);
+  assert.match(older.error, /api\.notifications-send 1\.0\.0/);
+  assert.equal(calls.length, 1);
 });
 
 test('child task preparation forwards only a stable parent binding identity', async (t) => {

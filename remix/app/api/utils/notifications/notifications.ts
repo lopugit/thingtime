@@ -215,6 +215,26 @@ export const emitNotificationOnce = (eventKey: string, resolve: () => Promise<Em
   return task;
 };
 
+/**
+ * Save one notification under an id that the caller derives from its request, then deliver it like any
+ * other. Returns false when that id was saved before. A storage failure throws: the caller reports it.
+ */
+export const emitNotificationWithId = async (shareId: string, input: EmitNotificationInput): Promise<boolean> => {
+  try { await (await getThingsCollection()).insertOne({ ...notificationDoc(input, new Date()), shareId } as any); }
+  catch (error: any) { if (error?.code === 11000) return false; throw error; }
+  const task = withGatewayWork(async () => {
+    try {
+      if (await pushWanted(input)) await sendNotificationPush({ ...input, notificationId: shareId });
+    } catch (error: any) {
+      console.error('[notifications] delivery failed:', error?.message || 'Unavailable');
+    }
+    await maybeEmailNotification(input).catch(() => {});
+  });
+  waitUntil(task);
+  await task;
+  return true;
+};
+
 type BulkRecipient = { recipientId: string; type: NotificationType };
 export type EmitNotificationsBulkOptions = {
   // skip every recipient who already holds an UNREAD copy of this exact

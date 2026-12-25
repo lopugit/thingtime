@@ -31,6 +31,7 @@ const ACTIONS: Record<string, string> = {
   share: 'shared your post',
   mention: 'mentioned you',
   question: 'has a question for you',
+  'connection-message': 'sent you a message',
   groups: 'sent a group update'
 };
 
