@@ -65,10 +65,10 @@ const isId = (value: unknown): value is string => typeof value === 'string' && !
 export const drawnWaits = (root: string, documents: string[]): ReviewNeeded =>
 	reviewNeeded(`/thing/${encodeURIComponent(root)}`, documents, 'This page or something that it draws has changes that you have not approved.');
 
-/** From this day a run from drawn content names its page or what was drawn, also from
- * an older client. Set it to 7 days after the web release and the Mac release that
- * send it are both out. */
-const NAMED_FROM: Date | null = null;
+/** From this moment a run from drawn content names its page or what was drawn, also from
+ * an older client. It is at least 7 days after the web release and the Mac release that
+ * send it are both out; it moves when one of them comes later than 28 December 2026. */
+export const NAMED_FROM: Date | null = new Date('2027-01-05T00:00:00Z');
 
 /** The refusal of a run that starts from drawn content, or null. */
 export const renderedRunRefusal = async (viewer: NonNullable<Viewer>, body: { source?: unknown; page?: unknown; appData?: unknown; drawn?: unknown; executionVersion?: unknown }, clock = { now: Date.now(), from: NAMED_FROM }): Promise<Fail | ReviewNeeded | null> => {

@@ -268,7 +268,7 @@ test('what waits for its owner', { skip: !(base && mongoUrl) && 'Set TT_SHARED_T
 		await ran(run(mine.id, {}, token.auth), 'two');
 		// For nobody else, and not from drawn content.
 		await waits(run(mine.id), [mine.id]);
-		await waits(run(mine.id, { source: 'component' }, token.auth), [mine.id]);
+		await waits(run(mine.id, { source: 'component', page: (await page([])).id }, token.auth), [mine.id]);
 		const all = await mint('All', scopes);
 		await waits(run(mine.id, {}, all.auth), [mine.id]);
 		// Another person changed it: one field, or all of it, does not make it the token's again.

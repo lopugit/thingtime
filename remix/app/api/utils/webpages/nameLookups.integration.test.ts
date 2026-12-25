@@ -206,7 +206,7 @@ test('what a stored reference means', { skip: !base && 'Set TT_SHARED_TEST_URL t
 		assert.equal((await request('/api/v1/things', 'PUT', { id: ref, thingtime: ['action'], crystal: crystal('action', ref), acl: PUBLIC }, owner)).status, 201);
 		const page = await pageWith({ id: 'part', type: 'component', component: part, args: { chosen: ref } });
 		for (const [who, auth] of everybody) assert.equal((await run(auth, ref, { sharedRoot: page.id })).result, 'owner', who);
-		assert.equal((await run(owner, ref, { source: 'component' })).result, 'owner');
+		assert.equal((await run(owner, ref, { source: 'component', page: (await pageWith()).id })).result, 'owner');
 		assert.deepEqual((await run(owner, ref, { source: 'component', page: page.id })).review?.documents, [part], 'its owner reviews the part first');
 	});
 

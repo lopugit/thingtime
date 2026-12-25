@@ -193,7 +193,6 @@ test('a run from drawn content', { skip: !(base && mongoUrl) && 'Set TT_SHARED_T
 			await waits(go.id, { page: id }, [id]);
 			await waits(go.id, { page: id, drawn: { root: id, documents: {} } }, [id]);
 		}
-		await runs(go.id, {});
 		assert.equal((await run(go.id, { executionVersion: '1.55.0' })).status, 400);
 		assert.equal((await run(go.id, { drawn: {} })).status, 400);
 	});
@@ -248,11 +247,11 @@ test('a run from drawn content', { skip: !(base && mongoUrl) && 'Set TT_SHARED_T
 	await t.test('a browser Action is not prepared, on its own or for another', async () => {
 		const browser = await action('one', editable, { runtime: 'browser' });
 		const prepared = (fields: Json = {}) => run(browser.id, { execution: 'browser', executionVersion: '1.53.0', ...fields }, program);
-		const caller = await action('x', undefined, { runtime: 'browser' });
-		assert.equal((await prepared()).data.status, 'prepared');
+		const caller = await action('x', undefined, { runtime: 'browser' }), home = (await page([])).id;
+		assert.equal((await prepared({ page: home })).data.status, 'prepared');
 		assert.equal((await prepared({ drawn: { root: caller.id, documents: {} } })).data.status, 'prepared');
 		await save(browser.id, { steps: [{ op: 'return', value: 'two' }] }, editor);
-		for (const answer of [await prepared(), await prepared({ drawn: { root: caller.id, documents: {} } })]) assert.deepEqual([answer.status, answer.data.reason], [409, 'review_needed']);
+		for (const answer of [await prepared({ page: home }), await prepared({ drawn: { root: caller.id, documents: {} } })]) assert.deepEqual([answer.status, answer.data.reason], [409, 'review_needed']);
 	});
 
 	await t.test('an Action as the root', async () => {
