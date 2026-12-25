@@ -13,6 +13,13 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-25: **Map grids follow your order, and names keep clear.** On `tt-mapbox`
+  with `markerOverlap: "group"`, `markerOverlapOrderPath` orders the markers in a
+  grid by a value of your data, and `markerOverlapLabels: "hide"` hides a name
+  (`data-tt-map-overlap-label`) where it would cover a marker, a grid or another
+  name, until you point at its marker, focus it or select it. While the map
+  zooms, grids wait and are placed once when it stops
+  (`api.webpages-resolve` 1.41.0). **Claude (AI)**
 - 2026-12-25: **A tab stores only the page state it changed.** With a Builder page
   open in two tabs, a setting remembered with `persist` in one tab went back to
   its old value when anything changed in the other tab. Each tab now stores only

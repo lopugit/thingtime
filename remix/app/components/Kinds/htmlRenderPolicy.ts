@@ -241,6 +241,7 @@ export const ALLOWED_PROPS = new Set([
 	'data-tt-reorder-handle',
 	// Inert composition slots adopted only by the trusted authored menu.
 	'data-tt-menu-slot',
+	'data-tt-map-overlap-label',
 	'data-tt-menu-trigger',
 	'data-tt-input-type',
 	// Inert names; only an explicit private-controls host supplies live values.

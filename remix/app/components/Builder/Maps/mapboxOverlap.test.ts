@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { openOverlapGrid, overlapGridShape, overlapSets, placeOverlapGrids, type OverlapBox, type OverlapMarker, type OverlapSet, type OverlapSide, type OverlapSize } from './mapboxOverlapLayout';
+import { hiddenOverlapLabels, openOverlapGrid, overlapGridShape, overlapSets, placeOverlapGrids, type OverlapBox, type OverlapMarker, type OverlapSet, type OverlapSide, type OverlapSize } from './mapboxOverlapLayout';
 
 const square = () => ({ width: 44, height: 44 });
 const setsOf = (markers: OverlapMarker[], fixed: (members: number[]) => OverlapSize = square) => overlapSets(markers, { gap: 4, fixed });
@@ -154,4 +154,33 @@ test('any crowd ends with nothing covered, and the same way each time', () => {
 		assert.deepEqual(placed.map((set) => set.members[0]), placed.map((set) => set.members[0]).sort((a, b) => a - b));
 		assert.deepEqual(place(scattered(count, width, height, seed), area), placed);
 	}
+});
+
+test('members follow the order given; the sets and their places do not change', () => {
+	const markers = scattered(110, 1200, 800, 3), usual = setsOf(markers);
+	assert.deepEqual(overlapSets(markers, { gap: 4, fixed: square, order: (a, b) => a - b }), usual);
+	const turned = overlapSets(markers, { gap: 4, fixed: square, order: (a, b) => b - a });
+	assert.ok(usual.length > 2);
+	assert.deepEqual(turned.map(({ members }) => [...members].reverse()).sort((a, b) => a[0] - b[0]), usual.map(({ members }) => members));
+	assert.deepEqual(new Set(turned.map(({ columns, rows }) => `${columns}x${rows}`)), new Set(usual.map(({ columns, rows }) => `${columns}x${rows}`)));
+});
+
+test('a grid that waits is not placed and takes no room', () => {
+	const markers = [...cluster(4, 300, 300), ...cluster(4, 440, 300)];
+	assert.deepEqual(place(markers).map(({ side }) => side), ['left', 'right']);
+	assert.deepEqual(place(markers, undefined, { waits: ({ members }) => members[0] === 0 }).map(({ side }) => side), ['none', 'right']);
+});
+
+test('a label gives way to every box but its own marker, then to an earlier label', () => {
+	const box = (left: number, top: number, width = 60, height = 16) => ({ left, top, right: left + width, bottom: top + height });
+	const pins = [box(0, 0, 30, 30), box(100, 0, 30, 30), box(140, 30, 30, 30)];
+	const hidden = (labels: Parameters<typeof hiddenOverlapLabels>[0]) => hiddenOverlapLabels(labels, pins);
+	assert.deepEqual(hidden([{ box: box(-15, 25), own: 0 }]), [false], 'it may touch its own marker');
+	assert.deepEqual(hidden([{ box: box(-15, 25), own: 1 }]), [true]);
+	assert.deepEqual(hidden([{ box: box(85, 32), own: 1 }]), [true], 'it would cover the third marker');
+	assert.deepEqual(hidden([{ box: box(0, 100), own: 0 }, { box: box(50, 100), own: 1 }, { box: box(100, 100), own: 2 }]), [false, true, false], 'a hidden label takes no room');
+	assert.deepEqual(hidden([{ box: box(0, 100), own: 0 }, { box: box(50, 100), own: 1, always: true }]), [true, false], 'a selected label stays and the other gives way');
+	assert.deepEqual(hidden([{ box: box(85, 32), own: 1, always: true }]), [false], 'a selected label stays over a marker');
+	assert.deepEqual(hidden([{ box: null, own: 0 }]), [true], 'in a grid');
+	assert.deepEqual(hidden([{ box: box(30, 100, 60), own: 0 }, { box: box(90, 100), own: 1 }]), [false, false], 'edges may meet');
 });

@@ -58,6 +58,14 @@ export function usesMarkerOverlap(value: unknown): boolean {
 		((tag === 'tt-mapbox' || chakra === 'Mapbox') && !!props && typeof props === 'object' && 'markerOverlap' in props));
 }
 
+/** The runtime that knows the grid order and the labels of markerOverlap; an
+ * older one keeps the point order and shows every label. */
+export const MARKER_OVERLAP_ORDER_REQUIREMENTS = { 'api.webpages-resolve': '1.41.0' } as const;
+export function usesMarkerOverlapOrder(value: unknown): boolean {
+	return hasAuthoredNode(value, ({ tag, chakra, props }) => (tag === 'tt-mapbox' || chakra === 'Mapbox') && !!props && typeof props === 'object' &&
+		('markerOverlapOrderPath' in props || 'markerOverlapLabels' in props));
+}
+
 /** Older writers drop a Webpage's viewport field without an error. */
 export const APP_VIEWPORT_REQUIREMENTS = { 'api.things': '1.83.0', 'api.things-update': '1.43.0' } as const;
 
