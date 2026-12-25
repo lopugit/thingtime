@@ -223,9 +223,11 @@ try {
 	// The kind registry runs a control only where its caller asks for it, by mouse or keyboard.
 	const runs = () => page.evaluate(() => window.parityFixture.runs);
 	const before = await runs();
-	const preview = page.locator('#kind-preview [data-tt-action="save-card"]');
-	await preview.click();
-	await preview.press('Enter');
+	for (const place of ['#kind-preview', '#kind-data']) {
+		const control = page.locator(`${place} [data-tt-action="save-card"]`);
+		await control.click();
+		await control.press('Enter');
+	}
 	await page.waitForTimeout(300);
 	assert.equal(await runs(), before, 'a preview draws the control and runs nothing');
 	await page.locator('#kind-controls [data-tt-action="save-card"]').click();
