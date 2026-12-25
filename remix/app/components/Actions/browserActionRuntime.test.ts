@@ -153,3 +153,94 @@ test('an Action reads what waits for approval and never approves it', async () =
 	}
 	assert.deepEqual(sent, ['GET /api/v1/things/review', 'GET /api/v1/actions/run-scope']);
 });
+
+// onError: "continue" (api.actions-run 1.57.0)
+const refusal = (status: number, message = 'The saved place is a different place', reason?: string) => Object.assign(new Error(message), { status, ...(reason ? { reason } : {}) });
+const batch = (onError?: string, childRequest: Record<string, unknown> = { ...request, query: { q: '$input.query' } }) => {
+	const child = program([childRequest, { op: 'return', value: '$step.1' }]);
+	const parent = program([
+		{ op: 'each', list: ['a', 'b', 'c'], action: 'child', inputs: { query: '$item' }, ...(onError ? { onError } : {}) },
+		{ op: 'return', value: { results: '$step.1', failed: { ttExpr: ['filter', '$step.1', { ttExpr: ['eq', '$item.failed', true] }] } } }
+	]);
+	parent.capabilities = [{ capability: 'actions.invoke', actions: ['child'] }];
+	const sent: unknown[] = [];
+	const run = (overrides: Partial<BrowserActionHost> = {}) => executeBrowserAction(prepared(parent), host({
+		prepare: async (_action, inputs) => ({ ...prepared(child), actionId: 'child', inputs }),
+		request: async (step) => { sent.push(step.query.q); if (step.query.q === 'b') throw refusal(409, undefined, 'place-changed'); return { found: step.query.q }; },
+		...overrides
+	}));
+	return { run, sent };
+};
+
+test('a batch of three records the one refused request and finishes the other two', async () => {
+	const { run, sent } = batch('continue');
+	const trace: any[] = [];
+	const result: any = await run({ recordStep: (entry) => trace.push(entry) });
+	assert.deepEqual(sent, ['a', 'b', 'c']);
+	assert.deepEqual(result.results, [{ found: 'a' }, { failed: true, status: 409, error: 'The saved place is a different place', reason: 'place-changed' }, { found: 'c' }]);
+	assert.equal(result.failed.length, 1);
+	assert.equal(trace.find((entry) => entry.op === 'each').status, 'error');
+});
+
+test('without onError a refused request ends the run where it did before, also inside each', async () => {
+	const { run, sent } = batch();
+	await assert.rejects(run(), (error: any) => error.status === 409 && /different place/.test(error.message));
+	assert.deepEqual(sent, ['a', 'b']);
+});
+
+test('a request step records its own refusal, sends nothing again and keeps a 401 or 403 a refusal', async () => {
+	for (const status of [401, 403, 409]) {
+		let count = 0;
+		const result = await executeBrowserAction(prepared(program([
+			{ ...request, onError: 'continue' },
+			{ op: 'return', value: { failed: '$step.1.failed', status: '$step.1.status', error: '$step.1.error', things: '$step.1.things' } }
+		])), host({ request: async () => { count++; throw Object.assign(refusal(status, 'Refused'), { review: { secret: 'never copied' } }); } }));
+		assert.deepEqual(result, { failed: true, status, error: 'Refused' });
+		assert.equal(count, 1);
+	}
+});
+
+test('a child that fails is recorded with its own message, and a request without an answer has status null', async () => {
+	const parent = program([{ op: 'actions.invoke', action: 'child', onError: 'continue' }, { op: 'return', value: '$step.1' }]);
+	parent.capabilities = [{ capability: 'actions.invoke', actions: ['child'] }];
+	const failing = program([{ op: 'fail', message: 'Choose an address' }]);
+	assert.deepEqual(await executeBrowserAction(prepared(parent), host({ prepare: async () => ({ ...prepared(failing), actionId: 'child' }) })), { failed: true, status: null, error: 'Choose an address' });
+	assert.deepEqual(await executeBrowserAction(prepared(parent), host({ prepare: async () => { throw refusal(404, 'Action not found'); } })), { failed: true, status: 404, error: 'Action not found' });
+	assert.deepEqual(await executeBrowserAction(prepared(program([{ ...request, onError: 'continue' }])), host({ request: async () => { throw new TypeError('Failed to fetch'); } })), { failed: true, status: null, error: 'Failed to fetch' });
+});
+
+test('onError never carries a run past a changed account, a spent budget, a timeout or its own program fault', async () => {
+	let changed = false;
+	const identity = batch('continue');
+	await assert.rejects(identity.run({
+		assertIdentity: () => { if (changed) throw new Error('Account changed'); },
+		request: async (step) => { identity.sent.push(step.query.q); changed = true; throw refusal(401, 'Sign in'); }
+	}), /Account changed/);
+	assert.deepEqual(identity.sent, ['a']);
+
+	const limited = program([{ ...request, onError: 'continue' }, { ...request, onError: 'continue' }]); limited.limits = { maxOperations: 1 };
+	await assert.rejects(executeBrowserAction(prepared(limited), host()), /operation budget/);
+
+	const slow = program([{ ...request, onError: 'continue' }, { op: 'return', value: 'finished' }]); slow.limits = { timeoutMs: 10 };
+	const keepAlive = setTimeout(() => {}, 2000);
+	try { await assert.rejects(executeBrowserAction(prepared(slow), host({ request: () => new Promise(() => {}) })), /timed out/); }
+	finally { clearTimeout(keepAlive); }
+
+	// A fault in the step's own values is the program's, not a refusal.
+	const faulty = program([{ ...request, query: { q: { ttExpr: ['div', 1, 0] } }, onError: 'continue' }]);
+	await assert.rejects(executeBrowserAction(prepared(faulty), host({ request: async () => assert.fail('must not send') })), /div by zero/);
+});
+
+test('saving keeps onError only where it means something, and leaves an older Action as it was', () => {
+	const invoke = { capability: 'actions.invoke', actions: ['child'] };
+	const kept = program([{ ...request, onError: 'continue' }, { op: 'actions.invoke', action: 'child', onError: 'continue' }, { op: 'each', list: [], action: 'child', onError: 'continue' }]);
+	kept.capabilities.push(invoke);
+	const saved = sanitizeActionCrystal(kept);
+	assert.equal(saved.ok, true);
+	assert.deepEqual((saved as any).crystal.steps.map((step: any) => step.onError), ['continue', 'continue', 'continue']);
+	for (const step of [{ ...request, onError: 'retry' }, { ...request, onError: true }, { op: 'compute', value: 1, onError: 'continue' }, { op: 'fail', message: 'No', onError: 'continue' }, { op: 'return', value: 1, onError: 'continue' }])
+		assert.match((sanitizeActionCrystal(program([step])) as any).error, /onError must be "continue"/);
+	const older = sanitizeActionCrystal(program([{ ...request, onError: null }, { op: 'return', value: '$step.1' }]));
+	assert.deepEqual((older as any).crystal.steps, (sanitizeActionCrystal(program()) as any).crystal.steps);
+	assert.equal(JSON.stringify((older as any).crystal).includes('onError'), false);
+});

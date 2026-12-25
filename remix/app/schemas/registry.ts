@@ -1642,6 +1642,19 @@ export const ACTION_STEP_OPS = [
 	'fail',
 	'return'
 ] as const;
+// `onError: "continue"` on one of these steps records a failure as the step's
+// result (ActionStepFailure) instead of ending the run. A refused request stays
+// refused and nothing is tried again; a run that is out of time or budget, or
+// whose account changed, still ends.
+export const ACTION_ON_ERROR_OPS = ['http.request', 'actions.invoke', 'each'] as const;
+export type ActionStepFailure = { failed: true; status: number | null; error: string; reason?: string };
+/** The value a later step reads in place of the result of a step that failed. */
+export const actionStepFailure = (error: string, status?: unknown, reason?: unknown): ActionStepFailure => ({
+	failed: true,
+	status: typeof status === 'number' && Number.isInteger(status) ? status : null,
+	error: (error || 'The step failed').slice(0, MAX_ACTION_RUN_ERROR_CHARS),
+	...(typeof reason === 'string' && reason ? { reason: reason.slice(0, 200) } : {})
+});
 export const ACTION_CAPABILITIES = ['http.request', 'lookup', 'things.read', 'things.create', 'things.update', 'things.delete', 'actions.invoke'] as const;
 export const ACTION_INPUT_TYPES = ['string', 'text', 'number', 'boolean', 'enum', 'json'] as const;
 export const MAX_ACTION_KEY_CHARS = MAX_URL_PART_CHARS;
@@ -1738,6 +1751,7 @@ const actionSchema: ThingtimeSchema = {
 				`Ordered step list, each { op: ${ACTION_STEP_OPS.join(' | ')}, … }. ` +
 				'things.create { schema, values }; things.ensure { schema, key, values, folderId?, each?, matchFields? }; things.get { id }; things.search { schema?, folderId?, limit? }; ' +
 				'things.update { id, values }; actions.invoke { action, inputs? }; lookup { provider, credentialId, query }; return { value }. ' +
+				'An http.request, actions.invoke or each step may carry onError: "continue": a failure becomes its result { failed: true, status, error, reason? } and the run carries on. ' +
 				'Values are literal JSON, whole-value refs, or ttConcat compositions.'
 		},
 		{
@@ -6796,6 +6810,11 @@ const sanitizeActionSteps = (
 			step.when = raw.when;
 		}
 		if (op === 'return' && step.when === undefined && stepIndex !== input.length) return fail(400, 'return must be the last step (guard it with `when` for an early exit)');
+		if (raw.onError !== undefined && raw.onError !== null) {
+			if (raw.onError !== 'continue' || !(ACTION_ON_ERROR_OPS as readonly string[]).includes(op))
+				return fail(400, `Step ${stepIndex} onError must be "continue", on a step with op ${ACTION_ON_ERROR_OPS.join(', ')}`);
+			step.onError = 'continue';
+		}
 		const checkValues = (value: unknown, field: string, required: boolean, scope: ActionValueScope = TOP_SCOPE): Fail | null => {
 			if (value === undefined || value === null) {
 				return required ? fail(400, `Step ${stepIndex} (${op}) needs ${field}`) : null;

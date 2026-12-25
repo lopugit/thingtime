@@ -101,6 +101,25 @@ free sign-ups (10 per 15 minutes):
       and a password vault shared with Outer stays closed to Inner's members.
 - [ ] Desktop and 390 px, light and dark, and keyboard only: every tick has a
       visible focus ring, and long names wrap.
+## Action steps that carry on after a failure: `onError` (2026-12-26)
+
+Automated: `test:actions` (`browserActionRuntime.test.ts`: a batch of three with
+one 409, the run without the field, 401/403, the cases that still end the run,
+and what saving keeps) and `test:acl:relational` (`stepOnError.test.mts`: the
+server `each` and `actions.invoke`, a spent budget, and the text a shared run
+records).
+
+Manual, with a synthetic account and a browser Action that requests once per
+item through a child Action:
+
+- [ ] With `onError: "continue"` on the `each` step, make one item's request
+      answer 409. The other items finish, the failed item reads
+      `{ failed: true, status: 409, … }`, and the network panel shows each
+      request once.
+- [ ] Remove the field, save and run again: the run ends at the refused item.
+- [ ] Sign out in another tab during the batch: the run ends, and no later
+      item is requested.
+
 ## Copy this app: a whole app without its data (2026-12-24)
 
 Automated: `test:actions` (the rule for definitions and rows, the refusal list,
