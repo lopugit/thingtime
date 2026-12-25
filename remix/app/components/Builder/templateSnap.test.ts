@@ -31,6 +31,8 @@ test('a flick goes one stop its own way from where the element is', () => {
 	assert.equal(pick(310, 0.5), 2);
 	assert.equal(pick(590, -0.5), 1);
 	assert.equal(pick(290, -0.5), 0);
+	// From peek (28), dragged past half (300) and then flicked: two stops in one gesture.
+	assert.equal(pick(350, 0.5), 2);
 });
 
 test('past the ends: a third of the distance, and the end stop on release', () => {
