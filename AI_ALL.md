@@ -55,6 +55,29 @@ Original request (verbatim):
 - Never ask the owner which piece of work comes first. Owner (verbatim, 23 December 2026): "it should just be doing everything one after the other and picking the order autonomously". When several requested pieces are open, do all of them, one after another, in an order you choose: first what unblocks the owner or another chat soonest, then what is closest to a merged pull request, then the oldest. Say the order you chose in your report. This also covers a question relayed from another chat: decide it, or pass it to the project manager, and do not put it to the owner. A pause for usage is not a reason to ask either: the work keeps its order and continues after the reset.
 - Example (23 December 2026): the Routes chat had three builds left (split a route into days, the app data folder, the rest of permissions) and told the board chat that the owner had "an open priority question". The board chat then showed the owner "What should the permissions chat build first?" with two buttons. The owner answered "Just work on whatever you want and get it all done". The correct path was to choose the order and build all three.
 
+## Notify the owner on Thingtime when a chat needs his approval
+
+Original request (verbatim, 25 December 2026):
+
+> Can you please instruct all chats that when an approval is needed in a chat, they should send me a Thingtime notification via my @lopu account please.
+
+- When a chat needs something only the owner can give (an approval, a choice
+  between options, a sign-in or other human-only step, a click on a permission
+  prompt), it sends ONE Thingtime notification to @lopu right before it ends
+  its turn to wait, or right before the step it expects to block.
+- The way that works today: the chat updates its own coordination post with
+  `coordinate_thingtime_agent_task`, and the text starts with `@lopu`. The task
+  Character is not @lopu, so the mention saves a `mention` notification for
+  him. The full recipe, the check, the rules about repeats and the known gaps
+  are in `agents/shared/README.md`, "Notify the owner when an approval is
+  needed". Read it before the first use.
+- The text says which chat, what is needed in one sentence, the exact words
+  to reply or the click to make, and what stays blocked. No secrets and no
+  other person's data.
+- A failed notification never blocks work. The chat still states the question
+  in full in its own reply. This does not replace the completion report and it
+  is not for routine status.
+
 ## Screenshots of every change, sent in the chat
 
 Original request (verbatim, 23 December 2026):
