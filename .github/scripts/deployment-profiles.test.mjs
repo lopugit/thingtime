@@ -29,10 +29,13 @@ test('requires exact origin before signing and rejects duplicate or unsafe targe
 });
 test('parallel publisher checks pinned identities, environment inventory and domains before upload', async () => {
   const sha = 'f'.repeat(40);
-  const input = { ...env, PROFILE_ID: row.id, GITHUB_REF: 'refs/heads/main', SOURCE_SHA: sha, VERCEL_DEPLOY_TOKEN: 'test', TEST_ORIGIN: row.testOrigin };
-  const fake = (envs, domains) => async (url) => {
+  const input = { ...env, PROFILE_ID: row.id, GITHUB_REF: 'refs/heads/main', SOURCE_SHA: sha, GH_TOKEN: 'read-token', VERCEL_DEPLOY_TOKEN: 'test', TEST_ORIGIN: row.testOrigin };
+  const fake = (envs, domains, head = () => response({ object: { sha } })) => async (url, init) => {
     const q = new URL(url);
-    if (q.host === 'api.github.com') return response({ object: { sha } });
+    if (q.host === 'api.github.com') {
+      assert.equal(init.headers.authorization, 'Bearer read-token');
+      return head();
+    }
     if (q.pathname === path) return response({ ok: true, repository, profiles: [row] });
     if (q.host === 'thingtime.com') return response(manifest);
     assert.equal(q.searchParams.get('teamId'), row.teamId);
@@ -43,4 +46,8 @@ test('parallel publisher checks pinned identities, environment inventory and dom
   await assert.rejects(publishParallel(input, fake([{ key: 'EXAMPLE' }], [])), /zero/);
   await assert.rejects(publishParallel(input, fake([], [{ name: 'thingtime.com' }])), /alias/);
   await assert.rejects(publishParallel({ ...input, VERCEL_TEAM_ID: 'team_other' }, fake([], [])), /GitHub environment/);
+  // A refused read says so; only a real move of main reads as one.
+  await assert.rejects(publishParallel(input, fake([], [], () => new Response('{}', { status: 403 }))), /GitHub main read failed: HTTP 403/);
+  await assert.rejects(publishParallel(input, fake([], [], () => response({ object: { sha: 'e'.repeat(40) } }))), /no longer matches main/);
+  await assert.rejects(publishParallel({ ...input, GH_TOKEN: '' }, fake([], [])), /trusted publisher context/);
 });

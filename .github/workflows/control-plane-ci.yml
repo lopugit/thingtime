@@ -59,6 +59,9 @@ jobs:
       - name: Validate the conflict detector's changed-file cache
         run: node --test .github/scripts/pr-files-inventory-cache.test.mjs
 
+      - name: Validate the parallel Vercel publisher and pilot planner
+        run: node --test .github/scripts/deployment-profiles.test.mjs .github/scripts/pilot-deployment-plan.test.mjs
+
       - name: Validate JavaScript syntax
         run: |
           set -euo pipefail

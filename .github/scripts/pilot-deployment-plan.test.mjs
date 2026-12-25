@@ -92,6 +92,15 @@ test('pilot plan accepts only current same-repository live PR and lane-aware imm
   assert.deepEqual((await pilotPlan(env, { ...options, profileReader: async () => [{ ...profile, pilotLanes: [] }] })).targets, []);
 });
 
+test('a pull request from main or develop is skipped, since the branch has its own lane', async () => {
+  const unread = { ...options, profileReader: async () => assert.fail('no profile is read'), fetcher: async () => assert.fail('GitHub is not read') };
+  for (const ref of ['develop', 'main']) {
+    const plan = await pilotPlan({ ...env, SOURCE_REF: ref }, unread);
+    assert.deepEqual(plan.targets, []);
+    assert.equal(plan.shouldBuild, false);
+  }
+});
+
 test('retirement requires the exact closed PR and no source build', async () => {
   const closed = { ...pr, state: 'closed' };
   const result = await pilotPlan({ ...env, SOURCE_REF: '', PR_NUMBER: '0', RETIRE_PR_NUMBER: '321' }, {

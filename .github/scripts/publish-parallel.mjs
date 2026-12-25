@@ -10,12 +10,17 @@ import { applyOutputPolicy, verifyAlias } from './deploy-vercel-prebuilt.mjs';
 export async function publishParallel(env = process.env, fetcher = fetch) {
   const token = env.VERCEL_DEPLOY_TOKEN;
   const { SOURCE_SHA: sha, PROFILE_ID: id, TEST_ORIGIN: testOrigin, RUNNER_TEMP: temp } = env;
-  if (!token || !/^[a-f0-9]{40}$/.test(sha) || env.GITHUB_REF !== 'refs/heads/main') throw new Error('Missing trusted publisher context');
+  if (!token || !env.GH_TOKEN || !/^[a-f0-9]{40}$/.test(sha) || env.GITHUB_REF !== 'refs/heads/main') throw new Error('Missing trusted publisher context');
   const checkProfile = async () => {
     const p = (await profiles(env, fetcher)).find(row => row.id === id);
     if (!p?.enabled || p.mode !== 'parallel' || p.pilotLanes?.includes('production') || p.testOrigin !== testOrigin || !matchesTarget(p, env)) throw new Error('Enabled legacy parallel profile must match its independent GitHub environment');
-    const head = await fetcher('https://api.github.com/repos/lopugit/thingtime/git/ref/heads/main', { redirect: 'error', signal: AbortSignal.timeout(20000) });
-    if (!head.ok || (await head.json()).object?.sha !== sha) throw new Error('Source no longer matches main');
+    const head = await fetcher('https://api.github.com/repos/lopugit/thingtime/git/ref/heads/main', {
+      redirect: 'error', signal: AbortSignal.timeout(20000),
+      // Without a token this read shares GitHub's small hourly limit with every job on the runner's address.
+      headers: { authorization: 'Bearer ' + env.GH_TOKEN, accept: 'application/vnd.github+json' }
+    });
+    if (!head.ok) throw new Error('GitHub main read failed: HTTP ' + head.status);
+    if ((await head.json()).object?.sha !== sha) throw new Error('Source no longer matches main');
     return p;
   };
   const p = await checkProfile();
