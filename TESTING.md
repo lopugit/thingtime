@@ -55,7 +55,8 @@ Manual, with two synthetic accounts, one group and a synthetic board that has
 - [ ] Tick **May load when the page opens** on an Action that only reads. The
       tick is not offered once a create or change rule is ticked.
 - [ ] The member opens the page: a line says the owner will see that they
-      opened it. Before **Agree and load**, no owner row shows and no run is
+      opened it. **Load them** asks in a dialog of its own. Before
+      **Agree and load** there, no owner row shows and no run is
       recorded. After it, rows show with only the ticked fields.
 - [ ] **Stop** clears those rows at once, and a reload does not bring them back.
 - [ ] Controls the member may run say "Runs for @owner" before the first press.

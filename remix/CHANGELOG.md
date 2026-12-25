@@ -13,6 +13,13 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-25: **Questions about runs and page data have a dialog of their own.**
+  "Run this Action?", "Let this app save in your account?" and "Load what was
+  shared with you?" open in the same dialog as a content review. The first one
+  shows all that is sent. Chakra blocks and text blocks now follow the same style
+  rules as `tt-style`. In `sx`, start a selector with `&`; use `_dark` instead of
+  `.chakra-ui-dark &`, and `keyframes` of `tt-style` for an animation of your own.
+  **Claude (AI)**
 - 2026-12-25: **A Builder sheet or drawer can be dragged between sizes.** Put
   `ttSnap` on the element: name the side it is fixed to and two or more sizes.
   It follows the finger, goes to the nearest size or one further after a flick,
