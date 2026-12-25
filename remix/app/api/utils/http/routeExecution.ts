@@ -14,6 +14,7 @@ import { runWithMongoConnectionFeature } from '../mongodb/connectionTracker';
 import { publishMongoConnectionSnapshots } from '../mongodb/connectionInventory';
 import { enforceExpectedDataPlane } from '../mongodb/dataPlane';
 import { getRequestMongoEndpoint, runWithMongoEndpoint } from '../mongodb/endpoint';
+import { PublicError } from '../errors/safeError';
 import { StorageMutationError } from '../storage/storageCore';
 import { scheduleUserStorageRecovery } from '../storage/userStorageRecovery';
 import { withProgramRequest } from '../timeline/mutationContext';
@@ -62,6 +63,16 @@ export const normalizeResponse = (value: unknown) => {
 
 // The private-post sink is supplied by the platform reporting integration.
 const reportScheduledRequest = createScheduledRunReporter({ sink: platformScheduledRunSink });
+
+// Shared caches key on the address alone, which does not name the selected
+// database: an answer that was read from one belongs to its own request only.
+const privateToRequest = (response: Response): Response => {
+  const headers = new Headers(response.headers);
+  headers.set('Cache-Control', 'private, no-store');
+  headers.delete('CDN-Cache-Control');
+  headers.delete('Vercel-CDN-Cache-Control');
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+};
 
 export type ExecuteApiRouteInput = {
   request: Request;
@@ -144,15 +155,22 @@ export async function executeApiRoute({ request, path, method, loadModule, signa
       const code = await storageFailureFromResponse(response);
       await recordErrorLog(new Error(code ? 'Storage accounting requires recovery' : 'HTTP request returned a server error'), { source: code ? 'storage-accounting' : 'http-response', status: response.status, code });
     }
-    return response;
+    return mongoEndpoint ? privateToRequest(response) : response;
   } catch (err) {
     if (err instanceof Response) {
-      return err;
+      return mongoEndpoint ? privateToRequest(err) : err;
     }
 		if (err instanceof StorageMutationError) {
       if (!signal.aborted && err.status >= 500) await recordErrorLog(new Error('Storage accounting requires recovery'), { source: 'storage-accounting', status: err.status, code: storageFailureCode(err.message) ?? (err.code === 'storage_invariant' ? 'STORAGE_INVARIANT' : 'STORAGE_ACCOUNTING_UNAVAILABLE') });
 			return jsonResponse({ ok: false, error: err.message }, { status: err.status });
 		}
+
+    // The selected database is the caller's: unreachable or malformed, it is not our failure.
+    if (mongoEndpoint) {
+      if (!signal.aborted) await recordErrorLog(err, { source: 'selected-database', status: 424 });
+      return jsonResponse({ ok: false, code: 'SELECTED_DATABASE_FAILED', error: err instanceof PublicError ? err.publicMessage : 'The selected database did not answer as expected. Check it, or switch back to the Thingtime default.' },
+        { status: 424, headers: { 'Cache-Control': 'private, no-store' } });
+    }
 
     throw err;
   }
