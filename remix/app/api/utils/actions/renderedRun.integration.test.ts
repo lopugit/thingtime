@@ -171,6 +171,18 @@ test('a run from drawn content', { skip: !(base && mongoUrl) && 'Set TT_SHARED_T
 		await waits(go.id, { page: note.id, drawn: { root: note.id, documents: await drawn() } }, [schema.id]);
 	});
 
+	await t.test('data without a schema of its own that draws it', async () => {
+		const go = await action(), fields = [{ name: 'title', type: 'string' }];
+		const theirs = await make('schema', { name: `Note ${word()}`, fields, ...card('one') }, ['tt:all'], editor), plain = await make('schema', { name: `Note ${word()}`, fields }), part = await component('one');
+		for (const [name, schemaId] of [['no schema', undefined], ['a schema of another person', theirs.id], ['a schema that draws nothing', plain.id], ['a schema that is gone', randomUUID()], ['a Component', part.id]] as const) {
+			const note = await make('data', { title: name });
+			// Written as it could be stored: a save may leave an unknown schemaId out.
+			if (schemaId) await things.updateOne({ shareId: note.id }, { $set: { 'crystal.schemaId': schemaId } });
+			await waits(go.id, { page: note.id }, [note.id]);
+			for (const documents of [{}, await read(part.id)]) await waits(go.id, { page: note.id, drawn: { root: note.id, documents } }, [note.id]);
+		}
+	});
+
 	await t.test('a page of somebody else, a page that is gone, and a run that names no page', async () => {
 		const go = await action(), theirs = await make('webpage', { name: 'Page', blocks: [] }, ['tt:all'], editor);
 		for (const id of [theirs.id, randomUUID()]) {
@@ -213,6 +225,20 @@ test('a run from drawn content', { skip: !(base && mongoUrl) && 'Set TT_SHARED_T
 		// Its title runs nothing.
 		await save(go.id, { name: 'Another title' }, editor);
 		await runs(go.id, direct, 'two');
+	});
+
+	await t.test('an Action that is another kind as well', async () => {
+		for (const kinds of [['action', 'component'], ['webpage', 'action'], ['schema', 'action']]) {
+			const { status, data } = await request('/api/v1/things', 'POST', { thingtime: kinds, crystal: { ...(await action()).crystal, actionKey: `go-${word()}`, componentKey: `card-${word()}`, ...card('one'), blocks: [], fields: [] }, acl: ['tt:user'] }, owner.auth);
+			assert.equal(status, 200, data.error);
+			await runs(data.thing.id, { source: undefined });
+		}
+		// Stored by an older version, whatever a save accepts now.
+		const go = await action();
+		await things.updateOne({ shareId: go.id }, { $set: { thingtime: ['action', 'component'] } });
+		await approve(go.id);
+		await runs(go.id, { source: undefined });
+		await runs(go.crystal.actionKey, { source: undefined });
 	});
 
 	await t.test('a browser Action is not prepared, on its own or for another', async () => {

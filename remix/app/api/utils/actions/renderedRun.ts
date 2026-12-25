@@ -92,12 +92,12 @@ export const renderedRunRefusal = async (viewer: NonNullable<Viewer>, body: { so
 	return schemas?.every((doc) => sent.has(doc.shareId)) ? null : waits(root, [root]);
 };
 
-/** The documents that a client from before this rule may have drawn. Null for a
- * Thing that draws no controls. */
+/** The documents that hold the controls of this root. Null when it has none, and
+ * then nothing says that its person approved them. */
 const documentsOf = async (viewer: NonNullable<Viewer>, root: ThingDoc, own: (id: string) => Promise<ThingDoc | null>): Promise<ThingDoc[] | null> => {
 	if (root.thingtime?.includes('webpage')) return pageDocuments(viewer, root);
 	if (approvalKind(root)) return [root];
 	if (!root.thingtime?.includes('data')) return null;
 	const schema = isId(root.crystal?.schemaId) ? await own(root.crystal.schemaId) : null;
-	return schema && approvalKind(schema) ? [schema] : [];
+	return schema?.thingtime?.includes('schema') && schema.crystal?.render ? [schema] : null;
 };
