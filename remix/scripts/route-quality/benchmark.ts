@@ -8,13 +8,14 @@
 // --solver      another mapbox.ts to measure, such as the one of a checkout of main
 // --out         file for every single result
 // --unlisted    ask for days from a start date, as api.maps 1.5.0 did, instead of listing the free days
+// --fill        only compare days.fill driving and front, on --sizes and --seeds routes with priorities
 // --check       only check the reference: against exact answers, and with the independent verifier
 import { execFile } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
-import { levelOf, referenceInputs, toClock, verifySchedulePlanIndependently, workingDay, type References, type ScheduleInput, type SchedulePlan, type ScheduleStop } from '../../app/api/utils/maps/routeSchedule.independent.verifier';
+import { levelOf, referenceInputs, toClock, toSeconds, verifySchedulePlanIndependently, workingDay, type References, type ScheduleInput, type SchedulePlan, type ScheduleStop } from '../../app/api/utils/maps/routeSchedule.independent.verifier';
 import { HOST_RUN_MS, createWorkGuard } from '../../app/utils/workGuard';
 import { generator, isBetter, referencePlan, scoreOf, type Score, type Travel } from './reference';
 
@@ -231,10 +232,45 @@ function check() {
 	process.exitCode = wrong ? 1 : 0;
 }
 
+/** `days.fill` front against driving: days, driving and the time left on every day but the last. The verifier checks both. */
+async function compareFill(sizes: number[], seeds: number, unlisted: boolean) {
+	const solve = await loadSolver();
+	console.log('| Routes | Days | Driving, hours | Free time before the last day, hours | First days that end before 11:00 | Time, median | Broken rules |\n| --- | --- | --- | --- | --- | --- | --- |');
+	for (const count of sizes) for (const family of ['prefer', 'strict', 'tiered']) for (const free of [false, true]) {
+		const sums = [];
+		for (const fill of ['driving', 'front'] as const) {
+			const sum = { days: 0, hours: 0, idle: 0, early: 0, problems: 0, ms: [] as number[] };
+			for (const layout of LAYOUTS) for (let seed = 1; seed <= seeds; seed++) {
+				const made = madeUpInput(family, layout, count, seed, unlisted);
+				const [start, ...others] = made.stops;
+				// Without a start point the plan begins at an important job.
+				const input: ScheduleInput = { ...made, days: { ...made.days, fill }, ...(free ? { fixedStart: false, stops: [{ ...others[0], id: start.id, priority: 1 }, ...others.slice(1)] } : {}) };
+				const began = performance.now();
+				const plan = await solve(input);
+				sum.ms.push(performance.now() - began);
+				const used = plan.days!.filter(day => day.stopIds.length);
+				const end = toSeconds(made.days!.dayEnd!);
+				sum.days += used.length;
+				sum.hours += scoreOf(input, travelOf(input), plan).seconds / 3600;
+				sum.idle += used.slice(0, -1).reduce((left, day) => left + end - toSeconds(day.end), 0) / 3600;
+				sum.early += used.length > 1 && used[0].end < '11:00' ? 1 : 0;
+				// Both keep the best places of the `driving` plan.
+				const references = family === 'tiered' ? (await promisesOf({ ...input, days: made.days }, solve)).references : undefined;
+				sum.problems += verified(input, plan, references).length;
+			}
+			sums.push(sum);
+		}
+		const [driving, front] = sums;
+		const both = (show: (sum: typeof front) => string | number) => `${show(driving)} / ${show(front)}`;
+		console.log(`| ${count} stops, ${family}, ${free ? 'no start point' : 'start point'} | ${both(sum => sum.days)} | ${both(sum => sum.hours.toFixed(1))} | ${both(sum => sum.idle.toFixed(1))} | ${both(sum => sum.early)} | ${both(sum => `${(median(sum.ms) / 1000).toFixed(1)} s`)} | ${both(sum => sum.problems)} |`);
+	}
+}
+
 async function main() {
 	const args = process.argv.slice(2);
 	const option = (name: string, fallback = '') => args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : fallback;
 	if (args.includes('--check')) return check();
+	if (args.includes('--fill')) return compareFill(option('sizes', '51').split(',').map(Number), Number(option('seeds', '8')), args.includes('--unlisted'));
 	const [solver, seconds] = [option('solver') || undefined, Number(option('seconds', '60'))];
 	const one = option('one');
 	if (one) {
