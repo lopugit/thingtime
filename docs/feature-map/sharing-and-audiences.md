@@ -103,7 +103,8 @@ for migration, concurrency, reporting recovery and verification.
   (`app/api/utils/actions`) and `pressContext` (`app/api/utils/webpages`), all
   `.integration.test.ts`, check approvals and runs through the real API (setup as for
   `sharedReferencePositions` below). `test:content-review:browser` checks the notice
-  and the review.
+  and the review. The questions about runs and page data use the same `ReviewLayer`
+  (`test:consent-layer:browser`); a new question of this kind does too.
 - `test:run-grants:integration` runs grants, scopes, refusals and the
   no-change table through the real API on the disposable `timeline-rs` replica
   set (setup in TESTING.md, "Run grants").

@@ -82,6 +82,49 @@ function topLevelSelectors(selector: string): string[] | null {
 	return [...parts, selector.slice(start).trim()];
 }
 
+// What is left of CSS text outside its strings and blocks. Both have to close.
+function bareText(text: string): string {
+	let bare = text.replace(/"[^"]*"|'[^']*'/g, '');
+	for (let before = ''; before !== bare; ) {
+		before = bare;
+		bare = bare.replace(/\([^()[\]]*\)|\[[^()[\]]*\]/g, '');
+	}
+	return bare;
+}
+
+// Emotion's own words: it adds what follows `label:` to a class name as it is, and
+// takes an object with one of the other keys for its keyframes.
+const EMOTION_KEY = /label$|^(anim|styles|__emotion_styles)$/i;
+
+/** Chakra's names for screen widths: the value of one stands for the value of its parent. */
+export const isBreakpointName = (key: string): boolean => /^(base|sm|md|lg|xl|2xl)$/.test(key);
+
+/** A property or a breakpoint, which may hold text. Every other key opens a block. */
+export const isStyleName = (key: string): boolean => /^(--)?[a-z_][a-z0-9_-]*$/i.test(key) || VENDOR_PROPERTIES.has(key) || isBreakpointName(key);
+
+/** Whether a key of a Chakra style object stays in its own element: a property,
+ * a breakpoint, a condition, or a selector for this element or what is in it. */
+export const isOwnStyleKey = (key: string): boolean => {
+	// Chakra looks a name up in plain objects, where `toString` finds a function.
+	if (isStyleName(key)) return !EMOTION_KEY.test(key) && !(key in Object.prototype);
+	if (/[{};\\]|\/\*/.test(key)) return false;
+	const parts = topLevelSelectors(key);
+	if (!parts) return false;
+	if (/^@(media|container|supports)\b/.test(key)) return true;
+	// `:has()` could read what a neighbour holds.
+	return !/@|:has\s*\(/i.test(key) && parts.every((part) => {
+		// `&` is the element, and so is a leading `:`. Anything else is inside it.
+		const own = part.startsWith('&') ? part.slice(1) : part.startsWith(':') ? part : ` ${part}`;
+		// The element itself may not be the left side of a sibling combinator.
+		return !!own.trim() && !own.includes('&') && !/^[^\s>+~]*\s*[+~]/.test(bareText(own));
+	});
+};
+
+/** Whether a CSS value ends where its declaration ends. A `;` inside quotes or
+ * `url(...)` is data, as in an inline picture. */
+export const isOwnStyleValue = (value: string): boolean =>
+	!/\/\*|\\(?![0-9a-f])|label\s*:/i.test(value) && closesEveryString(value) && balancesEveryBlock(value) && !/[{};]/.test(bareText(value));
+
 type StyleLimits = Pick<FeatureLimits, 'styleRules' | 'styleDeclarations' | 'styleTextChars'>;
 
 const KEYFRAME_NAME = /^[A-Za-z_][A-Za-z0-9_-]{0,40}$/;
