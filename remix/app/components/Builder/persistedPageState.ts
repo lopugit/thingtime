@@ -10,6 +10,7 @@
 // page only. Once a key is persisted, every later change to it (a Clear button,
 // a pager, an unpersisted control) keeps the stored copy in step, and a value
 // cleared to "" is forgotten. `persist: false` on a change forgets the key.
+// Each tab stores only the keys it changed, so tabs do not undo each other.
 //
 // The URL always wins: a value in the address is never replaced by a stored
 // one. Values are the same short page-state strings the address carries; no
@@ -105,8 +106,8 @@ export const readPersistedPageState = (viewerId: string | null, pageId: string |
 	return { values, modes };
 };
 
-/** Write each persisted key's current value to its slot; empty values and
- * forgotten keys are removed. Never throws (private mode, a full store). */
+/** Write the current value of each key in `modes` to its slot; empty values and
+ * forgotten keys are removed, and every other stored key stays. Never throws (private mode, a full store). */
 export const writePersistedPageState = (
 	viewerId: string | null,
 	pageId: string | null,
@@ -140,6 +141,41 @@ export const writePersistedPageState = (
 			else store.removeItem(slot.key);
 		} catch {}
 	}
+};
+
+/** What one visit to a page remembers. `asked` has the keys a `persist` step
+ * named since the last write; `saved` has the values this tab last read from
+ * the store or wrote to it. */
+export type KeptPageState = { from: PersistedPageState; modes: Map<string, PersistMode | false>; asked: Set<string>; saved: Readonly<Record<string, string>> };
+
+/** `shown` is the page state the visit starts with. A value the address gave
+ * instead of the stored one counts as a change, so it is stored once. */
+export const beginPageState = (from: PersistedPageState, shown: Readonly<Record<string, string>>): KeptPageState => ({
+	from,
+	modes: new Map(from.modes),
+	asked: new Set(),
+	saved: Object.fromEntries(Object.entries(shown).map(([key, value]) => [key, from.modes.has(key) ? from.values[key] : value]))
+});
+
+/** Call with each page-state step. True when the step asks to store or forget. */
+export const notePageState = (kept: KeptPageState, input: Record<string, unknown>): boolean => {
+	const mode = persistModeOf(input);
+	if (mode === null) return false;
+	for (const key of changedKeys(input)) {
+		kept.modes.set(key, mode);
+		kept.asked.add(key);
+	}
+	return true;
+};
+
+/** Store the remembered keys this tab changed since its last write. The other
+ * stored keys stay as they are, because another tab may have changed them. */
+export const keepPageState = (kept: KeptPageState, viewerId: string | null, pageId: string | null, suiteKey: string | null, values: Readonly<Record<string, string>>, stores?: PersistStores): void => {
+	const changed = new Map([...kept.modes].filter(([key]) => kept.asked.has(key) || (values[key] ?? '') !== (kept.saved[key] ?? '')));
+	kept.asked.clear();
+	kept.saved = values;
+	for (const [key, mode] of changed) if (!mode) kept.modes.delete(key);
+	if (changed.size) writePersistedPageState(viewerId, pageId, suiteKey, changed, values, stores);
 };
 
 // ── Per-item state ──────────────────────────────────────────────────────────
