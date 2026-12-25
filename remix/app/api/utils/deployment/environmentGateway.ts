@@ -103,13 +103,21 @@ export const createGatewayAuthority = (options: {
   let cache: { key: string; expires: number; value: GatewayManifest; etag: string | null } | null = null;
   let pending: { key: string; promise: Promise<{ value: GatewayManifest; etag: string | null }> } | null = null;
   let wasOwner = false;
+  let ownedKey: string | null = null;
   const current = async (fresh = false) => {
     const selected = settings();
     if (!selected) return null;
     const key = createHash('sha256').update(JSON.stringify(selected)).digest('hex');
     let active: typeof pending = null;
+    // `retired`: this deployment has been the owner and another one took over. One
+    // that has never been the owner may just have been released.
+    const answer = (manifest: GatewayManifest) => {
+      const owner = manifest.gateway!.deploymentId === selected.deploymentId;
+      if (owner) ownedKey = key;
+      return { settings: selected, manifest, owner, retired: !owner && ownedKey === key };
+    };
     try {
-      if (!fresh && cache?.key === key && cache.expires > now()) return { settings: selected, manifest: cache.value, owner: cache.value.gateway!.deploymentId === selected.deploymentId };
+      if (!fresh && cache?.key === key && cache.expires > now()) return answer(cache.value);
       if (!pending || pending.key !== key) {
         // Retain a verified body only for conditional revalidation. An expired
         // value never grants authority without a fresh response from the alias.
@@ -141,10 +149,10 @@ export const createGatewayAuthority = (options: {
         cache = { key, expires: now() + GATEWAY_OWNERSHIP_TTL_MS, value: manifest, etag: result.etag };
         pending = null;
       }
-      const owner = manifest.gateway!.deploymentId === selected.deploymentId;
-      if (wasOwner && !owner) options.demoted?.();
-      wasOwner = owner;
-      return { settings: selected, manifest, owner };
+      const authority = answer(manifest);
+      if (wasOwner && !authority.owner) options.demoted?.();
+      wasOwner = authority.owner;
+      return authority;
     } catch {
       // A late failure for an old selection cannot evict or demote a newly
       // verified selection, or disturb its in-flight discovery.
