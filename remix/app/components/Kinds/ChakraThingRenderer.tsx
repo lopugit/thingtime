@@ -1,6 +1,7 @@
 import { ComponentChange } from '../Builder/ComponentChange';
 import { ComponentMenu } from '../Builder/ComponentMenu';
 import { ComponentStyle } from '../Builder/ComponentStyle';
+import { isInFlowPosition, isOwnStyleKey, isOwnStyleValue } from '../Builder/componentStyleRules';
 import { ComponentCollection } from '../Builder/ComponentCollection';
 import { ComponentDragSource, ComponentDropTarget } from '../Builder/ComponentDrag';
 import { ComponentSelect } from '../Builder/ComponentSelect';
@@ -170,33 +171,31 @@ const MAX_PROP_DEPTH = 4;
 // itself the attack. Keep in-flow values (static/relative) so legitimate schema
 // cards still lay out; drop fixed/absolute/sticky wherever they appear.
 const POSITION_PROPS = new Set(['position', 'pos']);
-const OUT_OF_FLOW_POSITIONS = new Set(['fixed', 'absolute', 'sticky']);
 
 // scrub blocked position values at any nesting (bare string, responsive object,
 // array); returns undefined when nothing safe is left so the prop is dropped
 const scrubPositionValue = (value: unknown): unknown => {
-	if (typeof value === 'string') return OUT_OF_FLOW_POSITIONS.has(value.trim().toLowerCase()) ? undefined : value;
 	if (Array.isArray(value)) {
 		const out = value.map(scrubPositionValue).filter((entry) => entry !== undefined);
 		return out.length ? out : undefined;
 	}
 	if (value && typeof value === 'object') {
-		const out: Record<string, unknown> = {};
-		Object.entries(value as Record<string, unknown>).forEach(([key, entry]) => {
-			const scrubbed = scrubPositionValue(entry);
-			if (scrubbed !== undefined) out[key] = scrubbed;
-		});
+		const out = Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, scrubPositionValue(entry)]).filter(([, entry]) => entry !== undefined));
 		return Object.keys(out).length ? out : undefined;
 	}
-	return value;
+	return isInFlowPosition(value) ? value : undefined;
 };
 
-const sanitizeValue = (value: unknown, depth: number): unknown => {
-	if (typeof value === 'string') return isSafeCssText(value) ? value : undefined;
+// Text that a visitor reads or a script gets, never CSS. Chakra turns every other
+// prop into a style by its own rules, so every other prop is held to CSS.
+const TEXT_PROPS = /^(aria-.+|data-.+|id|className|title|alt|name|value|label|placeholder|lang|role|rel|target|download|type)$/;
+
+const sanitizeValue = (value: unknown, depth: number, css: boolean): unknown => {
+	if (typeof value === 'string') return isSafeCssText(value) && (!css || isOwnStyleValue(value)) ? value : undefined;
 	if (typeof value === 'number' || typeof value === 'boolean') return value;
 	if (Array.isArray(value)) {
 		if (depth >= MAX_PROP_DEPTH) return undefined;
-		const out = value.map((entry) => sanitizeValue(entry, depth + 1)).filter((entry) => entry !== undefined);
+		const out = value.map((entry) => sanitizeValue(entry, depth + 1, css)).filter((entry) => entry !== undefined);
 		return out.length ? out : undefined;
 	}
 	if (value && typeof value === 'object') {
@@ -204,8 +203,8 @@ const sanitizeValue = (value: unknown, depth: number): unknown => {
 		if (depth >= MAX_PROP_DEPTH) return undefined;
 		const out: Record<string, unknown> = {};
 		Object.entries(value as Record<string, unknown>).forEach(([key, entry]) => {
-			if (isEventHandlerProp(key) || BLOCKED_PROPS.has(key)) return;
-			let sanitized = sanitizeValue(entry, depth + 1);
+			if (isEventHandlerProp(key) || BLOCKED_PROPS.has(key) || (css && !isOwnStyleKey(key))) return;
+			let sanitized = sanitizeValue(entry, depth + 1, css);
 			// nested position (sx / style / pseudo / selector blocks)
 			if (POSITION_PROPS.has(key)) sanitized = scrubPositionValue(sanitized);
 			if (sanitized !== undefined) out[key] = sanitized;
@@ -226,7 +225,9 @@ const sanitizeProps = (props: unknown): Record<string, unknown> => {
 			if (typeof value === 'string' && isSafeUrl(value)) out[key] = value;
 			return;
 		}
-		let sanitized = sanitizeValue(value, 0);
+		// a string here is a whole stylesheet to Chakra
+		if (key === 'css' && typeof value === 'string') return;
+		let sanitized = sanitizeValue(value, 0, !TEXT_PROPS.test(key));
 		// top-level position (and its `pos` shorthand)
 		if (POSITION_PROPS.has(key)) sanitized = scrubPositionValue(sanitized);
 		if (sanitized !== undefined) out[key] = sanitized;
