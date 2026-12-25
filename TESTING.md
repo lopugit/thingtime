@@ -597,6 +597,10 @@ Browser tests find Playwright in `MCP/node_modules` or at
       `?sort=` in the URL wins over the stored value; signing out clears the
       signed-in copy; `persistScope: "suite"` carries the value to another
       page of the same suite.
+- [ ] With one page open in two tabs, change a remembered setting in tab A,
+      then change something else in tab B and reload both. Tab A's setting
+      stays: a tab stores only the keys it changed. Covered by
+      `persistedPageState.test.ts`.
 - [ ] `tt-style` `minWidth`, `containerMaxWidth` with `container: true`,
       `colorScheme: "dark"` and `keyframes` produce scoped CSS; an invalid
       condition drops the rule instead of applying it everywhere.
