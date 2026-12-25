@@ -639,6 +639,12 @@ syntax is in the Builder guide (`/docs/builder/map-marker-overlap`).
   value last, ties in point order. Sets and fixed markers stay the same. Without
   it the members are in point order. The members of a `markerGroupPath` marker
   keep the point order, because the first one is its identity.
+- `point.position` (1.42.0) is the place of a `routeResult` stop in the order
+  shown, as a number: the saved order, or `navigation.orderedStopIds`. It counts
+  over the whole route, so day 2 counts on from day 1. A stop without coordinates
+  keeps its place, and so does a stop that a plan left out. Favourites and
+  `points` have none, so `markerOverlapOrderPath: "point.position"` puts them
+  last.
 - `markerOverlapLabels: "hide"` (1.41.0) hides the element marked
   `data-tt-map-overlap-label` where it would cover a marker, a fixed marker, a
   grid or a label that stays (`hiddenOverlapLabels`). Selected markers keep their
