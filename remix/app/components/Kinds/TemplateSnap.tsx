@@ -367,7 +367,8 @@ export function TemplateSnap({ tag, props, rootRef, children }: {
 	children?: React.ReactNode;
 }) {
 	const run = React.useContext(ComponentLocalControl);
-	const snap = React.useMemo(() => parseSnap(props['data-tt-snap']), [props['data-tt-snap']]);
+	const spec = props['data-tt-snap'];
+	const snap = React.useMemo(() => parseSnap(spec), [spec]);
 	const latest = React.useRef({ snap, run });
 	latest.current = { snap, run };
 	const forwarded = React.useRef(props.ref);

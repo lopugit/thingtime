@@ -8,7 +8,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { isSnapSpec, iterateStoredTemplateActions, resolveTemplate, SNAP_RUN_OPS, templateQueryKeys } from '../ComponentsLibrary/componentTemplate';
 import { HtmlThingRenderer } from '../Kinds/HtmlThingRenderer';
 import { parseSnap, pulledSize, snapStop, snapVelocity, unpulledSize } from '../Kinds/TemplateSnap';
-import { templateSchemaDocument } from '../../docs/templateSchema';
+import { templateSchema } from '../../docs/templateSchema';
 import { ComponentDataScope } from './ComponentSelect';
 import { BuilderEditing, NativeControlsEnabled } from './NativeComponentControls';
 import { resolveBlockProps, templateToBlocks } from './templateBlocks';
@@ -76,7 +76,7 @@ test('a bad spec, or a run that is more than page steps, is refused', () => {
 });
 
 test('every $ui operation but command and native may run at a stop', () => {
-	const documented: string[] = (templateSchemaDocument() as any).$defs.uiOperation.properties.op.enum;
+	const documented: string[] = (templateSchema() as any).$defs.uiOperation.properties.op.enum;
 	assert.deepEqual([...SNAP_RUN_OPS, 'batch', 'command', 'native'].sort(), [...documented].sort());
 });
 
