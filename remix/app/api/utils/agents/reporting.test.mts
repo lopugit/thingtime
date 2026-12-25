@@ -148,9 +148,9 @@ mock.module('../actions/execute', { namedExports: { runAction: async (viewer: an
   return { ok: true, status: 'ok' };
 } } });
 // What the owner's bell would hold: one entry per open question.
-let asked: Map<string, any>, settledQuestions: string[], notificationsFail = false;
+let asked: Map<string, any>, settledQuestions: string[], notificationsFail = false, notificationsHang = false;
 mock.module('../notifications/questions', { namedExports: {
-  emitQuestionNotification: async (id: string, read: () => Promise<any>) => { if (notificationsFail) throw new Error('Synthetic notification failure'); const question = await read(); if (question && !asked.has(id)) asked.set(id, question); },
+  emitQuestionNotification: async (id: string, read: () => Promise<any>) => { if (notificationsHang) return new Promise(() => {}); if (notificationsFail) throw new Error('Synthetic notification failure'); const question = await read(); if (question && !asked.has(id)) asked.set(id, question); },
   markQuestionNotificationRead: async (recipientId: string, id: string) => { assert.equal(recipientId, 'owner'); settledQuestions.push(id); }
 } });
 const { agentReporting } = await import('./reporting');
@@ -564,7 +564,7 @@ test('a post waiting for moderation is reported as pending and is not written tw
 
 test('an open question reaches the owner once, from the task Character, and an answer settles it', async () => {
   const setup = async (displayName = 'Map review') => {
-    reset(); asked = new Map(); settledQuestions = []; notificationsFail = false;
+    reset(); asked = new Map(); settledQuestions = []; notificationsFail = notificationsHang = false;
     for (const name of ['askQuestion', 'answerQuestion']) docs.push({ shareId: `action-${name === 'askQuestion' ? 'question' : name}`, ownerId: 'owner', thingtime: ['action'], acl: ['tt:user'], crystal: {} });
     const actions = { ...workspace.actions, askQuestion: 'action-question', answerQuestion: 'action-answerQuestion' };
     assert.equal((await agentReporting(request(), body('prepare', { displayName, workspace: { ...workspace, actions } }))).ok, true);
@@ -572,8 +572,14 @@ test('an open question reaches the owner once, from the task Character, and an a
     assert.equal((await report(undefined, { title: 'Ship the new map' })).ok, true);
     return docs.find(doc => doc.thingtime.includes('agent-reporting-binding')).crystal.records.taskId;
   };
-  const ask = (requestId: string, inputs: any) => agentReporting(request(), body('report', { requestId, actionName: 'askQuestion', inputs }));
-  const answer = (requestId: string, inputs: any) => agentReporting(request(), body('report', { requestId, actionName: 'answerQuestion', inputs }));
+  // The notification goes on after the reply.
+  const send = async (actionName: string, requestId: string, inputs: any) => {
+    const reply = await agentReporting(request(), body('report', { requestId, actionName, inputs }));
+    await new Promise(setImmediate);
+    return reply;
+  };
+  const ask = (requestId: string, inputs: any) => send('askQuestion', requestId, inputs);
+  const answer = (requestId: string, inputs: any) => send('answerQuestion', requestId, inputs);
   const taskId = await setup();
   assert.equal(asked.size, 0);
   const first = await ask('32345678-1234-4123-a123-123456789abc', { title: 'Which colours?', body: 'Soft or bold.', status: 'open' });
@@ -602,4 +608,9 @@ test('an open question reaches the owner once, from the task Character, and an a
   const kept = await ask('32345678-1234-4123-a123-123456789abc', { body: 'Soft or bold?' });
   assert.equal(kept.ok, true);
   assert.equal(docs.find(doc => doc.thingtime.includes('agent-reporting-binding')).crystal.activeOperation, undefined);
+
+  // A push that never ends delays neither the reply nor the next report.
+  await setup(); notificationsHang = true;
+  assert.equal((await ask('32345678-1234-4123-a123-123456789abc', { body: 'Soft or bold?' })).ok, true);
+  assert.equal((await ask('42345678-1234-4123-a123-123456789abc', { body: 'Large or small?' })).ok, true);
 });

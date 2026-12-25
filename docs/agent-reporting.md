@@ -167,7 +167,8 @@ task page (`pages.taskDetail`) with `?taskId=<the task record>`.
   a question that opens again do not notify again. Ask a new question for that.
 - An answer, or any report that ends the open status, marks the notification
   read.
-- A failed notification never fails the report.
+- The notification is sent after the report has answered. A slow or failed
+  notification never delays or fails the report.
 - The owner can turn questions off, or only those of one task, with "Don't show
   again" or in Settings. The question record stays.
 
