@@ -84,7 +84,7 @@ try {
 			return { page, notice };
 		};
 		const shot = async (page, name) => {
-			await page.evaluate(() => Promise.all([document, document.querySelector('[data-testid="content-review"]')?.shadowRoot].flatMap((root) => root?.getAnimations() ?? []).filter((animation) => animation instanceof globalThis.CSSTransition).map((animation) => animation.finished.catch(() => {}))));
+			await page.evaluate(() => Promise.all([document, document.querySelector('[data-testid="content-review"]')?.shadowRoot].flatMap((root) => root?.getAnimations() ?? []).filter((animation) => animation instanceof window.CSSTransition).map((animation) => animation.finished.catch(() => {}))));
 			if (screenshots) await page.screenshot({ path: join(screenshots, `${name}-${width}-${colorScheme}.png`) });
 		};
 		const review = async ({ page, notice }) => {
