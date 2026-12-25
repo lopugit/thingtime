@@ -119,3 +119,9 @@ test('a create names the Component that its content was made from', () => {
 	assert.equal('madeFrom' in send(args).crystal, false);
 	assert.equal('madeFrom' in send({ ...args, madeFrom: undefined }), false);
 });
+
+test('a create says that its content waits for a review', () => {
+	const send = (needsReview?: boolean) => JSON.parse(JSON.stringify(buildThingCreateRequestPayload({ thingtime: ['webpage'], crystal: { name: 'Page' }, needsReview })));
+	assert.equal(send(true).needsReview, true);
+	assert.equal('needsReview' in send(), false);
+});

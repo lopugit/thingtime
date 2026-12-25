@@ -57,6 +57,7 @@ export const action = async ({ request }: { request: Request }) => {
     {
       ownerPostWrite: actor.kind === 'user',
       ownProgramEdit: ownProgramEdit(request, actor, user),
+      needsReview: !!body?.needsReview,
       replaceCrystal: body?.replaceCrystal === true,
       expectedAclRevision: body?.expectedAclRevision,
       expectedUpdatedAt: body?.expectedUpdatedAt

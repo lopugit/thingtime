@@ -160,6 +160,43 @@ test('what waits for its owner', { skip: !(base && mongoUrl) && 'Set TT_SHARED_T
 		await waits(press(go.id, home.id), [home.id]);
 	});
 
+	await t.test('a save that names a review waits, and nothing else changes', async () => {
+		const go = await action(), blocks = [{ id: 'go', type: 'element', tag: 'button', text: 'Go', props: { 'data-tt-action': go.id } }], id = () => randomUUID();
+		const crystal = (name = 'Page') => ({ name, blocks }), fields = { thingtime: ['webpage'], crystal: crystal(), acl: ['tt:user'], needsReview: true };
+		const own = await page([]), other = await page([]), chosen = id();
+		const saved: [string, Json][] = [
+			['a page that only its owner changed', await done('/api/v1/things', 'PATCH', { id: own.id, crystal: crystal(), expectedUpdatedAt: own.updatedAt, needsReview: true }, owner.auth)],
+			['the other way to change it', await done('/api/v1/things/update', 'POST', { id: other.id, crystal: crystal(), needsReview: true }, owner.auth)],
+			['a new page', await done('/api/v1/things', 'POST', fields, owner.auth)],
+			['a new page with a chosen id', await done('/api/v1/things', 'PUT', { ...fields, id: chosen }, owner.auth)],
+			['the same page once more', await done('/api/v1/things', 'PUT', { ...fields, id: chosen, crystal: crystal('Again') }, owner.auth)]
+		];
+		for (const [label, answer] of saved) {
+			assert.deepEqual(answer.drawn, { documents: { [answer.thing.id]: null } }, label);
+			assert.equal((await questions(answer.thing.id)).length, 0, label);
+			assert.equal(JSON.stringify([answer, await things.find({ $or: [{ shareId: answer.thing.id }, { targetId: answer.thing.id }] }).toArray()]).includes('needsReview'), false, label);
+		}
+		for (const page of new Set(saved.map(([, answer]) => answer.thing.id))) {
+			await waits(press(go.id, page), [page]);
+			assert.deepEqual((await look([page]))[0].savedBy, { by: 'you' });
+			// The next save of the owner does not end it.
+			await save(page, { name: 'Mine' }, owner.auth);
+			await waits(press(go.id, page), [page]);
+			await approve([page]);
+			await ran(press(go.id, page), 'one');
+			const { updatedAt } = (await done(`/api/v1/things?id=${page}`, 'GET', undefined, owner.auth)).thing;
+			await done('/api/v1/things', 'PATCH', { id: page, crystal: { name: 'Mine again' }, expectedUpdatedAt: updatedAt, needsReview: false }, owner.auth);
+			await ran(press(go.id, page), 'one');
+		}
+		// It approves nothing, and a page that runs nothing asks nothing.
+		const shared = await page([], editable);
+		await save(shared.id, { name: 'Theirs' }, editor.auth);
+		for (const needsReview of [false, true]) { await done('/api/v1/things', 'PATCH', { id: shared.id, crystal: crystal('Mine'), needsReview }, owner.auth); await waits(press(go.id, shared.id), [shared.id]); }
+		const still = await done('/api/v1/things', 'POST', { ...fields, crystal: { name: 'Notes', blocks: [{ id: 'text', type: 'text', text: 'One' }] } }, owner.auth);
+		assert.equal((await done(`/api/v1/webpages/resolve?id=${still.thing.id}`, 'GET', undefined, owner.auth)).reason, undefined);
+		assert.equal((await questions(still.thing.id)).length, 0);
+	});
+
 	await t.test('one question for each change, at a press and never at a save', async () => {
 		const connection = await mint('Claude on my Mac', ['things']), go = await action(), home = await page([(await component(button(go.id))).id]), part = home.crystal.blocks[0].component;
 		await ran(press(go.id, home.id), 'one');

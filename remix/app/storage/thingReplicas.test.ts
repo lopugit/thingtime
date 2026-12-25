@@ -125,10 +125,11 @@ test('IndexedDB publishes coverage and binding atomically, and stale eviction ca
 
     const base = response.thing.updatedAt;
     await assert.rejects(queueStoredThingUpdate(scope, { id: 'thing', crystal: { a: 1 }, expectedUpdatedAt: '2024-01-01' }, () => {}, store), /changed/);
-    await queueStoredThingUpdate(scope, { id: 'thing', crystal: { a: 1 }, expectedUpdatedAt: base }, () => {}, store);
+    await queueStoredThingUpdate(scope, { id: 'thing', crystal: { a: 1 }, expectedUpdatedAt: base, needsReview: true }, () => {}, store);
     await queueStoredThingUpdate(scope, { id: 'thing', crystal: { b: 2 }, expectedUpdatedAt: base }, () => {}, store);
     const queued = await store.read(key, 'thing');
     assert.equal(queued?.pendingMutation?.expectedUpdatedAt, base);
+    assert.equal(queued?.pendingMutation?.needsReview, true, 'a later edit keeps it');
     assert.deepEqual(queued?.pendingMutation?.crystal, { name: 'Original', a: 1, b: 2 });
     await assert.rejects(store.remove(key, 'thing', row.generation));
     await assert.rejects(store.remove(key, 'thing', queued!.generation));

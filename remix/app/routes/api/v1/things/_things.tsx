@@ -423,7 +423,7 @@ export const action = async ({ request }: { request: Request }) => {
       );
     }
     if (isUnified) {
-      const result = await createThing(user.id, bodyForCreate, viewer, app, { ...attachmentHooks, ...(await newDocumentWaits(viewer, bodyForCreate)), ownerPostWrite: actor.kind === 'user' });
+      const result = await createThing(user.id, bodyForCreate, viewer, app, { ...attachmentHooks, ...(await newDocumentWaits(viewer, bodyForCreate)), needsReview: !!body?.needsReview, ownerPostWrite: actor.kind === 'user' });
       if (result.ok === false) {
         return json({ ok: false, error: result.error }, { status: result.status, headers: cors });
       }
@@ -453,7 +453,7 @@ export const action = async ({ request }: { request: Request }) => {
   }
 
   if (method === 'PUT') {
-    const result = await upsertThing(user.id, { ...body, shareId: body?.shareId ?? body?.id }, viewer, app, await newDocumentWaits(viewer, body ?? {}));
+    const result = await upsertThing(user.id, { ...body, shareId: body?.shareId ?? body?.id }, viewer, app, { ...(await newDocumentWaits(viewer, body ?? {})), needsReview: !!body?.needsReview });
     if (result.ok === false) {
       return json({ ok: false, error: result.error }, { status: result.status, headers: cors });
     }
@@ -490,6 +490,7 @@ export const action = async ({ request }: { request: Request }) => {
         ownerPostWrite: actor.kind === 'user',
         ownProgramEdit: ownProgramEdit(request, actor, user),
         ownerSaved: ownerSaved(request, actor, user),
+        needsReview: !!body?.needsReview,
         replaceCrystal: body?.replaceCrystal === true,
         expectedUpdatedAt: body?.expectedUpdatedAt,
         expectedAclRevision: body?.expectedAclRevision,

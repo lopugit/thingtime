@@ -670,7 +670,9 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 						// refuse to silently overwrite a save made from another tab or
 						// device since this draft loaded (server answers 409)
 						...(page.updatedAt ? { expectedUpdatedAt: page.updatedAt } : {}),
-						...(options?.acl ? { acl: options.acl } : {})
+						...(options?.acl ? { acl: options.acl } : {}),
+						// The person saves what somebody else's hand put here, so it waits for their review.
+						...(needsSave ? { needsReview: true } : {})
 					});
 					if (!resp?.ok) return { ok: false, error: resp?.error || 'Save failed' };
 					await draftHistory.release(draftEventId);
@@ -705,7 +707,8 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 				const resp: any = await apiRef.current.v1.things.create({
 					thingtime: ['webpage'],
 					crystal,
-					acl: options?.acl || [ACL_OWNER]
+					acl: options?.acl || [ACL_OWNER],
+					...(needsSave ? { needsReview: true } : {})
 				});
 				if (!resp?.ok) return { ok: false, error: resp?.error || 'Save failed' };
 				await draftHistory.release(draftEventId);
@@ -723,7 +726,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 				return { ok: false, error: err?.error || err?.message || 'Save failed' };
 			}
 		},
-		[targetKey, resolved, blocks, scopeKey, historyEditable]
+		[targetKey, resolved, blocks, needsSave, scopeKey, historyEditable]
 	);
 
 	const resetToDefault = React.useCallback(async () => {

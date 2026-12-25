@@ -1530,6 +1530,8 @@ export type CreateThingHooks = {
 	restored?: 'copy';
 	/** Trusted: the content comes from another deployment, so nobody saved it here (contentApproval.ts). */
 	fromElsewhere?: boolean;
+	/** The request says that this content waits for a review. It never approves. */
+	needsReview?: boolean;
 	/** Trusted: the record that the copied or restored Thing had (sharedParts.ts). */
 	sharedPartIds?: string[];
 	uniqueKeys?: Binary[];
@@ -1919,6 +1921,7 @@ export const createThing = async (
 	const timelineCapture = ownerId !== 'system' && !app?.sandbox && !hooks.recordsOwnHistory ? hooks.timelineCapture ?? newThingMutationCapture(viewer?.id ?? ownerId) : null;
 	const approvalSave = approvalSaveOf(viewer, app, null, doc, hooks.timelineCapture ?? timelineCapture);
 	if (hooks.restored) approvalSave.restored = hooks.restored;
+	if (hooks.needsReview) approvalSave.own = false;
 	if (hooks.fromElsewhere) Object.assign(approvalSave, savedElsewhere(approvalSave));
   try {
 		const chosenId = !!shareId && ownerId !== 'system';
@@ -6335,7 +6338,7 @@ export const updateThing = async (
   viewerInput: string | Viewer,
   shareId: unknown,
   input: UpdateThingInput,
-  options: { ownerPostWrite?: boolean; appWritten?: AppWritten; fromElsewhere?: boolean; ownProgramEdit?: (edit: UpdatedAction) => Promise<void>; ownerSaved?: string; replaceCrystal?: boolean; wholeAnswer?: boolean; recordsOwnHistory?: boolean; expectedUpdatedAt?: unknown; expectedAclRevision?: string | null; storageCloudWrite?: { expectedRevision: string | null; attachmentIds?: readonly unknown[] }; timeline?: { expectedHeadId: string; capture: ThingMutationCapture; beforeCommit?: (transaction: ThingWriteTransaction) => Promise<void> } } = {},
+  options: { ownerPostWrite?: boolean; appWritten?: AppWritten; fromElsewhere?: boolean; needsReview?: boolean; ownProgramEdit?: (edit: UpdatedAction) => Promise<void>; ownerSaved?: string; replaceCrystal?: boolean; wholeAnswer?: boolean; recordsOwnHistory?: boolean; expectedUpdatedAt?: unknown; expectedAclRevision?: string | null; storageCloudWrite?: { expectedRevision: string | null; attachmentIds?: readonly unknown[] }; timeline?: { expectedHeadId: string; capture: ThingMutationCapture; beforeCommit?: (transaction: ThingWriteTransaction) => Promise<void> } } = {},
   app: AppLens = null
 ): Promise<Fail | { ok: true; thing: PublicThing; post: PublicPost | null }> => {
   const viewer = asViewer(viewerInput);
@@ -6709,6 +6712,7 @@ export const updateThing = async (
 	// These always take the transaction below, also without History.
 	const approvalChange = approvalKind(doc) || approvalKind({ ...doc, ...set });
 	const approvalSave = approvalSaveOf(typeof viewerInput === 'string' ? null : viewer, app, doc, { ...doc, ...set }, options.timeline?.capture ?? timelineCapture, options.expectedUpdatedAt !== undefined && options.expectedUpdatedAt !== null);
+	if (options.needsReview) approvalSave.own = false;
 	if (options.fromElsewhere) Object.assign(approvalSave, savedElsewhere(approvalSave));
 	// The history decides before a save that depends on what was approved.
 	if (approvalKind(doc) === 'action' && approvalSave.limited) await readApproval(things, doc, doc.ownerId);
@@ -6878,7 +6882,7 @@ export const upsertThing = async (
   viewer: Viewer = null,
   app: AppLens = null,
   /** Trusted: where the Thing comes from. `restored` is for a new Thing only. */
-  { restored, ...hooks }: Pick<CreateThingHooks, 'appWritten' | 'fromElsewhere' | 'restored'> = {}
+  { restored, ...hooks }: Pick<CreateThingHooks, 'appWritten' | 'fromElsewhere' | 'needsReview' | 'restored'> = {}
 ): Promise<Fail | { ok: true; created: boolean; thing: PublicThing; post: PublicPost | null }> => {
   const shareId = sanitizeShareId(input.shareId);
   if (isFail(shareId)) return shareId;

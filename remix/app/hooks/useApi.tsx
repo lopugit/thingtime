@@ -1621,6 +1621,7 @@ export function useApi() {
               ...(args?.expectedAclRevision !== undefined ? { expectedAclRevision: args.expectedAclRevision } : {}),
               ...(expectedStoragePolicyRevision !== undefined ? { expectedStoragePolicyRevision } : {}),
               ...(args?.replaceCrystal === true ? { replaceCrystal: true } : {}),
+              ...(args?.needsReview ? { needsReview: true } : {}),
               acl: args?.acl,
               visibility: args?.visibility,
               tags: args?.tags,
