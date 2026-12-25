@@ -245,7 +245,8 @@ try {
 	await drawer.page.waitForTimeout(PAUSE);
 	await drawer.page.mouse.up();
 	await drawer.settled(() => drawer.text('.stop'), 'Size: open');
-	await drawer.settled(drawer.box, wide(280));
+	// 280px is also the size held during the drag: the page's own write must still count.
+	await drawer.settled(drawer.box, wide(280), 'the page keeps its new size when it equals the largest stop');
 	await drawer.page.locator('.off').dispatchEvent('click');
 	await drawer.settled(() => drawer.page.locator('.drawer-grab').evaluate((node) => getComputedStyle(node).touchAction), 'auto', 'disabled gives touch-action back');
 	await drawer.page.mouse.move(250, 600);

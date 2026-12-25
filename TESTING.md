@@ -216,6 +216,9 @@ covers every point below except the last two.
       cancelled touch back to the stop it came from without a change.
 - [ ] During a drag only the sheet's own `style` and `data-tt-snap-moving`
       change; the page state changes once, at rest.
+- [ ] Dragged to its largest stop, given in px, the drawer keeps that size at
+      rest. It once went back to 64 px, because the page wrote the same value
+      that the drag was holding.
 - [ ] A tap on the button in the handle changes the size, and the sheet slides.
 - [ ] The list in the sheet scrolls without moving it and keeps its place after
       a drag. With reduced motion the sheet jumps.

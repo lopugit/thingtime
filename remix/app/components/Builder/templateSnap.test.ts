@@ -6,8 +6,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { ChakraProvider } from '@chakra-ui/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { isSnapSpec, iterateStoredTemplateActions, resolveTemplate, SNAP_RUN_OPS, templateQueryKeys } from '../ComponentsLibrary/componentTemplate';
-import { HtmlThingRenderer } from '../Kinds/HtmlThingRenderer';
+import { HtmlBlockElement, HtmlThingRenderer } from '../Kinds/HtmlThingRenderer';
 import { parseSnap, pulledSize, snapStop, snapVelocity, unpulledSize } from '../Kinds/TemplateSnap';
+import { effectInput } from '../Actions/effectTriggers';
+import { batchSteps, MAX_BATCH_STEPS } from '../Actions/localUiEffects';
 import { templateSchema } from '../../docs/templateSchema';
 import { ComponentDataScope } from './ComponentSelect';
 import { BuilderEditing, NativeControlsEnabled } from './NativeComponentControls';
@@ -75,6 +77,15 @@ test('a bad spec, or a run that is more than page steps, is refused', () => {
 	assert.equal(parseSnap('{'), null);
 });
 
+test('the schema names the number of steps that run', () => {
+	const run = (templateSchema() as any).$defs;
+	const find = (value: any): any => (value && typeof value === 'object' ? value.ttSnap ?? Object.values(value).map(find).find(Boolean) : undefined);
+	const { anyOf, description } = find(run).properties.stops.items.properties.run;
+	assert.equal(anyOf[1].maxItems, MAX_BATCH_STEPS);
+	assert.match(description, new RegExp(`first ${MAX_BATCH_STEPS} `));
+	assert.equal(batchSteps(effectInput(Array.from({ length: MAX_BATCH_STEPS + 1 }, () => go('half'))))!.length, MAX_BATCH_STEPS, 'the runner itself stops there');
+});
+
 test('every $ui operation but command and native may run at a stop', () => {
 	const documented: string[] = (templateSchema() as any).$defs.uiOperation.properties.op.enum;
 	assert.deepEqual([...SNAP_RUN_OPS, 'batch', 'command', 'native'].sort(), [...documented].sort());
@@ -93,6 +104,37 @@ test('it resolves to one inert attribute and reads only the page state it names'
 	const query = { ...spec, stops: stops.map((stop) => ({ ...stop, run: { op: 'query', scope: 'page', merge: true, params: { sheet: stop.name } } })) };
 	assert.deepEqual([...templateQueryKeys(sheet(query))!].sort(), ['sheet', 'typing']);
 	assert.deepEqual([...iterateStoredTemplateActions(sheet(spec), {})].filter(Boolean), [], 'it holds no Action');
+});
+
+// Not composed on purpose: the guide says to put the other two on a child.
+test('one element has one wrapper: ttReorder wins over ttSnap, and ttSnap over data-tt-reveal', () => {
+	const h = React.createElement;
+	/** The name of the component that draws the outer element. */
+	const wrapper = (draw: () => any) => {
+		let name = '';
+		const Probe = () => {
+			const drawn = draw();
+			const element = drawn.type === React.Fragment ? drawn.props.children : drawn;
+			name = typeof element.type === 'string' ? element.type : element.type.name;
+			return null;
+		};
+		renderToStaticMarkup(h(NativeControlsEnabled.Provider, { value: true }, h(Probe)));
+		return name;
+	};
+	const reorder = { action: 'save-order' };
+	const rows = [{ ttEach: { arg: 'rows', node: { tag: 'p', children: ['{item.id}'] } } }];
+	const cases: [string, Record<string, unknown>, string][] = [
+		['ttSnap', { ttSnap: spec }, 'TemplateSnap'],
+		['ttSnap and ttReorder', { ttSnap: spec, ttReorder: reorder }, 'TemplateReorder'],
+		['ttSnap and data-tt-reveal', { ttSnap: spec, props: { 'data-tt-reveal': 'yes' } }, 'TemplateSnap'],
+		['data-tt-reveal', { props: { 'data-tt-reveal': 'yes' } }, 'RevealElement']
+	];
+	for (const [why, extra, expected] of cases) {
+		const node = resolveTemplate({ tag: 'section', ...extra, children: rows }, { ...scope, rows: [{ id: 'a' }] }) as any;
+		assert.equal(wrapper(() => (HtmlThingRenderer as any).type({ node })), expected, why);
+		// As a block, WebpageBlocksRenderer does the reveal itself, so no wrapper is needed for it.
+		if (extra.ttSnap) assert.equal(wrapper(() => HtmlBlockElement({ tag: 'section', attributes: node.props, mode: 'live' })), expected, `${why}, as a block`);
+	}
 });
 
 test('live pages mount it; previews and the editing canvas do not; expanded blocks do the same', () => {
