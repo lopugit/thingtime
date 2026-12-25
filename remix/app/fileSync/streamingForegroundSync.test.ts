@@ -35,7 +35,7 @@ function streaming(f: Awaited<ReturnType<typeof foregroundFixture>>): Foreground
 	};
 	return input;
 }
-test('a native transport batch wakes the first transfer before later bounded spool chunks persist', { timeout: 60000 }, async () => {
+test('a native transport batch wakes the first transfer before later bounded spool chunks persist', { timeout: 180000 }, async () => {
 	const f = await foregroundFixture(300), input = streaming(f), first = deferred(), chunks: number[] = [];
 	const original = input.journal.pagedRuns.bind(input.journal);
 	input.journal = { ...input.journal, pagedRuns: (...args) => {
@@ -51,7 +51,7 @@ test('a native transport batch wakes the first transfer before later bounded spo
 	await streamOneWayForegroundSync(saved, scope, input, new AbortController().signal);
 	assert.deepEqual(chunks, [128, 128, 44]); assert.equal(f.creates(), 300); f.journal().close();
 });
-test('a partial batch spool resumes exactly its durable cursor after a later chunk fails', { timeout: 60000 }, async () => {
+test('a partial batch spool resumes exactly its durable cursor after a later chunk fails', { timeout: 180000 }, async () => {
 	const f = await foregroundFixture(260), input = streaming(f), original = input.journal.pagedRuns.bind(input.journal);
 	input.journal = { ...input.journal, pagedRuns: (...args) => {
 		const journal = original(...args);

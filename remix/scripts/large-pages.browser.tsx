@@ -7,6 +7,9 @@ import { PageActionSurface } from '../app/components/Builder/PageActionSurface';
 import { WebpageBlocksRenderer } from '../app/components/Builder/WebpageBlocksRenderer';
 import { WebpageRuntimeProvider } from '../app/components/Builder/webpageRuntime';
 
+// Actions run only from content that says what was drawn.
+const drawn = { documents: {} };
+
 // Synthetic, account-independent data: 60 cards (or ?cards=N) with 24 photos
 // each (1,440), a filters component and a separate list component.
 const kinds = ['sail', 'motor', 'paddle'];
@@ -52,7 +55,7 @@ const finite = new URLSearchParams(location.search).get('finite');
 const limits = finite ? { ...DEFAULT_FEATURE_LIMITS, listItems: Number(finite) } : undefined;
 const router = createMemoryRouter([{ id: 'root', path: '/p/:id', element: (
 	<ChakraProvider>
-		<WebpageRuntimeProvider pageId="page" pageKey={null} suiteKey={null} source="user" limits={limits}>
+		<WebpageRuntimeProvider pageId="page" pageKey={null} suiteKey={null} source="user" limits={limits} drawn={drawn}>
 			<PageActionSurface actionEnabled><WebpageBlocksRenderer blocks={blocks} componentsByRef={componentsByRef} interactive /></PageActionSurface>
 		</WebpageRuntimeProvider>
 	</ChakraProvider>

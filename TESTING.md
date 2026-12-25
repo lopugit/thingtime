@@ -429,6 +429,8 @@ Run `npm --prefix remix run test:builder-lists:browser`, `test:components`,
 `test:actions`, `test:schemas`, `test:webpages` and `test:api-capabilities`
 from `remix/`, and `npm --prefix remix run benchmark:builder-lists -- --mode window`
 for numbers. See [Builder lists, scrolling and state](docs/builder-lists-and-scrolling.md).
+A made-up page with a source or an Action needs `drawn={{ documents: {} }}` on its
+`WebpageRuntimeProvider`; without it nothing loads and the check waits in vain.
 
 - [ ] At 360px with a 4× CPU slowdown, change a filter select on a 60+ card
       page: the select shows the new choice at once and the page paints the
