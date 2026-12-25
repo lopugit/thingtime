@@ -114,8 +114,9 @@ test('a run of an Action follows the token’s permissions', { skip: !base }, as
 				const { inputs } = PROGRAMS[name];
 				const caller = await save(owner, 'action', program([{ op: 'actions.invoke', action: theirs.id, inputs: inputs ? { id: '$input.id' } : {} }, { op: 'return', value: '$step.1' }], all('actions.invoke'), inputs ? ID : []));
 				const answer = await attempt(runOnly, name, caller.id);
-				if (!missing.length) return assert.equal(answer.done, true, JSON.stringify(answer.data).slice(0, 300));
 				assert.equal(answer.done || answer.changed, false);
+				// With every permission it still waits until the owner approves the other person's Action.
+				if (!missing.length) return assert.deepEqual([answer.data.reason, answer.data.review?.documents], ['review_needed', [theirs.id]]);
 				assert.ok(missing.some((permission) => answer.data.error?.includes(permission)), JSON.stringify(answer.data).slice(0, 300));
 			});
 			for (const permission of needs) await t.test(`${credential}: saving needs ${permission}, ${name}`, async () => {

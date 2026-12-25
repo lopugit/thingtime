@@ -6,7 +6,7 @@ import { mongoDataPlane } from '../mongodb/dataPlane';
 import { approvalHash, approvalKind, readApproval, readApprovals, reviewNeeded, type ReviewNeeded } from '../things/contentApproval';
 import { signingKey } from '../things/discussionCursor';
 import { writtenByProgram } from '../timeline/mutationContext';
-import { fail, getThing, isFail, type Fail, type PublicThing, type ThingDoc, type Viewer } from '../things/things';
+import { fail, getThing, isFail, withThingLink, type Fail, type PublicThing, type ThingDoc, type Viewer } from '../things/things';
 import { pageDocuments } from '../webpages/webpages';
 import { RENDERED_RUN_VERSION } from '~/schemas/browserActions';
 
@@ -62,7 +62,7 @@ export const drawnThings = async (viewerId: string | undefined, answered: readon
 };
 
 const isId = (value: unknown): value is string => typeof value === 'string' && !!value && value.length <= 128;
-const waits = (root: string, documents: string[]): ReviewNeeded =>
+export const drawnWaits = (root: string, documents: string[]): ReviewNeeded =>
 	reviewNeeded(`/thing/${encodeURIComponent(root)}`, documents, 'This page or something that it draws has changes that you have not approved.');
 
 /** The refusal of a run that starts from drawn content, or null. */
@@ -75,27 +75,36 @@ export const renderedRunRefusal = async (viewer: NonNullable<Viewer>, body: { so
 		// A client from before this rule. One that names no page cannot be checked.
 		if (typeof page !== 'string') return null;
 		const root = await own(page);
-		if (!root) return waits(page, [page]);
+		if (!root) return drawnWaits(page, [page]);
 		const docs = await documentsOf(viewer, root, own);
-		if (!docs) return waits(page, [page]);
+		if (!docs) return drawnWaits(page, [page]);
 		const approvals = await readApprovals(await getThingsCollection(), docs, viewer.id), changed = docs.filter((_doc, index) => !approvals[index].settled);
-		return changed.length ? waits(page, changed.map((doc) => doc.shareId)) : null;
+		return changed.length ? drawnWaits(page, changed.map((doc) => doc.shareId)) : null;
 	}
 	const { root, documents } = (drawn && typeof drawn === 'object' ? drawn : {}) as { root?: unknown; documents?: unknown };
 	if (!isId(root) || !documents || typeof documents !== 'object' || Array.isArray(documents)) return fail(400, 'drawn must hold a root id and its documents');
 	const sent = new Map(Object.entries(documents)), changed = [...sent].filter(([id, statement]) => !drawnAsApproved(statement, viewer.id, id, root)).map(([id]) => id);
-	if (changed.length) return waits(root, changed);
+	if (changed.length) return drawnWaits(root, changed);
 	if (sent.has(root)) return null;
 	// Two roots hold no drawing: the Action that calls this one, and data that a schema draws.
 	const holder = await (await getThingsCollection()).findOne({ shareId: root } as any) as unknown as ThingDoc | null;
 	if (holder?.thingtime?.includes('action')) {
 		// Only the host of a browser Action names one. An Action that this person may not read answers like one that is not there.
-		if (!writtenByProgram()) return waits(root, [root]);
-		if (holder.ownerId !== viewer.id) { const read = await getThing(viewer, root); return !isFail(read) && read.thing.id === root ? null : waits(root, [root]); }
+		if (!writtenByProgram()) return drawnWaits(root, [root]);
+		if (holder.ownerId !== viewer.id) { const read = await getThing(viewer, root); return !isFail(read) && read.thing.id === root ? null : drawnWaits(root, [root]); }
 		return (await readApproval(await getThingsCollection(), holder, viewer.id)).approved ? null : reviewNeeded(`/actions/${encodeURIComponent(root)}`, [root], 'This Action has changes that you have not approved.');
 	}
 	const schemas = holder && [viewer.id, 'system'].includes(holder.ownerId) && !approvalKind(holder) ? await documentsOf(viewer, holder, own) : null;
-	return schemas?.every((doc) => sent.has(doc.shareId)) ? null : waits(root, [root]);
+	return schemas?.every((doc) => sent.has(doc.shareId)) ? null : drawnWaits(root, [root]);
+};
+
+/** Whether the owner of an opened page approved it and each document in it that this
+ * visitor sees. It keeps a changed page from its visitors. What such a run may do is
+ * decided by its grant and its scope alone, also when no page is named. */
+export const ownerApprovedPage = async (visitor: NonNullable<Viewer>, page: ThingDoc): Promise<boolean> => {
+	const things = await getThingsCollection();
+	const docs = await documentsOf(withThingLink(visitor, page.shareId)!, page, async (id) => things.findOne({ shareId: id, ownerId: { $in: [page.ownerId, 'system'] } } as any) as unknown as Promise<ThingDoc | null>);
+	return !!docs && (await readApprovals(things, docs, page.ownerId)).every(({ approved }) => approved);
 };
 
 /** The documents that hold the controls of this root. Null when it has none, and

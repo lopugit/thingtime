@@ -3,14 +3,14 @@ import { accountFeatureLimits } from '~/api/utils/subscriptions/accountFeatureLi
 import { getScopedActor } from '~/api/utils/auth/scopedUser';
 import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
 import { runAction } from '~/api/utils/actions/execute';
-import { renderedRunRefusal } from '~/api/utils/actions/renderedRun';
+import { drawnWaits, renderedRunRefusal } from '~/api/utils/actions/renderedRun';
 import { runDelegatedAction } from '~/api/utils/actions/delegatedRun';
 import { ownAppContext, runAppDataAction } from '~/api/utils/actions/appDataRun';
 import { getThingsCollection } from '~/api/utils/mongodb/collections';
 import { validRequestId } from '~/api/utils/things/requestReceipt';
 import { isCustomMongoEndpointActive } from '~/api/utils/mongodb/endpoint';
-import { getThing, isFail, readWebpageActivationCutoff, viewerOf, withFriendIds, withLinkKeys, type Fail } from '~/api/utils/things/things';
-import type { ReviewNeeded } from '~/api/utils/things/contentApproval';
+import { getThing, isFail, readWebpageActivationCutoff, viewerOf, withFriendIds, withLinkKeys, type Fail, type ThingDoc } from '~/api/utils/things/things';
+import { readApproval, type ReviewNeeded } from '~/api/utils/things/contentApproval';
 import { resolveSharedComposition } from '~/api/utils/actions/sharedComposition';
 import { EXPECTED_ACTOR_HEADER } from '~/api/utils/auth/expectedActor';
 import { isSameOriginAttachmentRequest } from '~/api/utils/attachments/attachmentResponses';
@@ -76,6 +76,9 @@ export const action = async ({ request }: { request: Request }) => {
 		// Nothing has run yet, so the caller may read the page again and ask once more.
 		if (saved.changed) return refuse(409, 'The page was saved after it was opened. Reopen the page.', 'activation-page-changed');
 		const { binding } = saved;
+		// Read after the page itself, and compared with it before each step.
+		const drawn = await (await getThingsCollection()).findOne({ shareId: body.activationPageId, ownerId: user.id } as any) as unknown as ThingDoc | null;
+		if (!drawn || !(await readApproval(await getThingsCollection(), drawn, user.id)).approved) return refused(drawnWaits(body.activationPageId, [body.activationPageId]), headers);
 		const cutoffSource = typeof binding.cutoffTime === 'object' ? binding.cutoffTime : null;
 		const schedule = cutoffSource ? await readWebpageActivationCutoff(viewer, cutoffSource) : null;
 		if ((cutoffSource && !schedule) || schedule?.revision !== body.activationScheduleRevision)
@@ -134,7 +137,7 @@ export const action = async ({ request }: { request: Request }) => {
 		if (ordinary && actionId) {
 			const perAction = await enforceRateLimit(request, 'actions.run', `user:${user.id}:action:${actionId}`);
 			if (!perAction.allowed) return json({ ok: false, error: 'This Action is running very fast — take a breather ⚡' }, rateLimitedResponseInit(perAction));
-			const run = await runDelegatedAction({ id: user.id, username: user.username }, { action: actionId, inputs: body?.inputs, requestId, ...(load && shared ? { loadedBy: shared.root } : {}) });
+			const run = await runDelegatedAction({ id: user.id, username: user.username }, { action: actionId, inputs: body?.inputs, requestId, ...(shared ? { page: { root: shared.root, viewer: viewer! } } : {}), ...(load && shared ? { loadedBy: shared.root } : {}) });
 			if (run.ok === false) {
 				if (run.granted || !shared) return json({ ok: false, error: run.error, ...(run.reason ? { reason: run.reason } : {}) }, { status: run.status });
 			} else return json(run, { headers: { 'Cache-Control': 'private, no-store' } });

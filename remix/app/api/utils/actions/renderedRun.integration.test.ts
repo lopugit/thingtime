@@ -48,8 +48,8 @@ test('a run from drawn content', { skip: !(base && mongoUrl) && 'Set TT_SHARED_T
 	const make = async (kind: string, crystal: Json, acl = ['tt:user'], person = owner, fields: Json = {}): Promise<Json> =>
 		(await done('/api/v1/things', 'POST', { thingtime: [kind], crystal, acl, ...fields }, person.auth)).thing;
 	const save = (id: string, crystal: Json, person: Person) => done('/api/v1/things', 'PATCH', { id, crystal }, person.auth);
-	const action = async (value: unknown = 'done', acl?: string[], fields: Json = {}): Promise<Json> =>
-		make('action', { name: 'Go', actionKey: `go-${word()}`, version: 1, capabilities: [], steps: [{ op: 'return', value }], ...fields }, acl);
+	const action = async (value: unknown = 'done', acl?: string[], fields: Json = {}, person = owner): Promise<Json> =>
+		make('action', { name: 'Go', actionKey: `go-${word()}`, version: 1, capabilities: [], steps: [{ op: 'return', value }], ...fields }, acl, person);
 	const card = (text: string): Json => ({ render: { tag: 'p', children: [text] } });
 	const component = (text: string, acl?: string[], person = owner) => make('component', { name: 'Card', componentKey: `card-${word()}`, version: 1, ...card(text) }, acl, person);
 	const page = (ids: string[], acl?: string[]) => make('webpage', { name: 'Page', blocks: ids.map((id, index) => ({ id: `b${index}`, type: 'component', component: id })) }, acl);
@@ -273,11 +273,94 @@ test('a run from drawn content', { skip: !(base && mongoUrl) && 'Set TT_SHARED_T
 	});
 
 	await t.test('an Action of another account that the own Action calls', async () => {
-		const theirs = await make('action', { name: 'Go', actionKey: `go-${word()}`, version: 1, capabilities: [], steps: [{ op: 'return', value: 'theirs' }] }, ['tt:all'], editor);
-		const calls = await action('', undefined, { capabilities: [{ capability: 'actions.invoke', actions: [theirs.id] }], steps: [{ op: 'actions.invoke', action: theirs.id }, { op: 'return', value: '$step.1' }] });
-		await runs(calls.id, { source: undefined }, 'theirs');
-		const { data } = await run(calls.id, {});
-		assert.notEqual(data.result, 'theirs', 'a control uses own Actions only, also below the first one');
+		const returns = (value: unknown): Json => ({ steps: [{ op: 'return', value }] }), calls = (id: string): Json => ({ capabilities: [{ capability: 'actions.invoke', actions: [id] }], steps: [{ op: 'actions.invoke', action: id }, { op: 'return', value: '$step.1' }] });
+		const direct = { source: undefined };
+		const deepest = await action('theirs', ['tt:all'], {}, editor), theirs = await action('', ['tt:all'], calls(deepest.id), editor), go = await action('', undefined, calls(theirs.id));
+		await waits(go.id, direct, [theirs.id], `/actions/${theirs.id}`);
+		await approve(theirs.id);
+		await waits(go.id, direct, [deepest.id], `/actions/${deepest.id}`);
+		await approve(deepest.id);
+		await runs(go.id, direct, 'theirs');
+		await save(deepest.id, returns('changed'), editor);
+		await waits(go.id, direct, [deepest.id], `/actions/${deepest.id}`);
+		// Their Action, run as it is, was this person's own choice.
+		await runs(theirs.id, direct, 'changed');
+		const { data } = await run(go.id, {});
+		assert.notEqual(data.result, 'changed', 'a control uses own Actions only, also below the first one');
+		// An Action of Thingtime needs no approval.
+		const seeded = `action-${word()}`;
+		await things.insertOne({ ...(await things.findOne({ shareId: deepest.id }, { projection: { _id: 0 } })), shareId: seeded, ownerId: 'system', 'crystal.actionKey': undefined });
+		await runs((await action('', undefined, calls(seeded))).id, direct, 'changed');
+	});
+
+	await t.test('a run for another person, from the page that names it', async () => {
+		const guest = await signUp(), headers = { ...owner.auth, Origin: new URL(base!).origin }, shared = ['tt:custom', `tt:user/${guest.username}`, `tt:user/${editor.username}/write`];
+		const notes = await make('schema', { name: word(), fields: [{ name: 'title', type: 'string' }] });
+		const go = await action('', ['tt:custom', `tt:user/${editor.username}/write`], { capabilities: [{ capability: 'things.read', schemas: [notes.id] }], steps: [{ op: 'things.search', schema: notes.id }, { op: 'return', value: 'ran' }] });
+		const button = (text: string): Json => ({ render: { tag: 'button', ttAction: go.id, children: [text] } });
+		const part = await make('component', { name: 'Card', componentKey: `card-${word()}`, version: 1, ...button('one') }, shared), home = await page([part.id], shared);
+		const scope = async () => {
+			const now = await done(`/api/v1/actions/run-scope?action=${go.id}`, 'GET', undefined, headers);
+			await done('/api/v1/actions/run-scope', 'POST', { action: go.id, program: now.program, expectedRevision: now.scope?.revision ?? null, scope: { read: [{ schemaId: notes.id, fields: '*' }], create: [], update: [] }, load: true }, headers);
+		};
+		await scope();
+		await done('/api/v1/things/acl', 'POST', { id: go.id, family: 'run', operation: 'add', entries: [`tt:user/${guest.username}`] }, headers);
+		await done('/api/v1/things/app-consent', 'POST', { root: home.id, purpose: 'page-load', agreed: true }, { ...guest.auth, Origin: new URL(base!).origin });
+		const ways = () => [{ delegated: true, requestId: randomUUID() }, { delegated: true, load: true }];
+		const press = (fields: Json) => request('/api/v1/actions/run', 'POST', { action: go.id, inputs: {}, sharedRoot: home.id, ...fields }, guest.auth);
+		const works = async (label: string) => { for (const fields of ways()) { const { status, data } = await press(fields); assert.deepEqual([status, data.mode, data.result], [200, 'delegated', 'ran'], `${label} ${JSON.stringify([fields, data])}`); } };
+		const ready = async () => (await done(`/api/v1/webpages/resolve?id=${home.id}`, 'GET', undefined, guest.auth)).delegation?.actions.map((entry: Json) => entry.ready);
+		const pauses = async (label: string) => {
+			for (const fields of ways()) {
+				const { status, data } = await press(fields);
+				assert.deepEqual([status, data], [409, { ok: false, error: 'The owner needs to review this page', reason: 'owner_review_needed' }], label);
+			}
+			assert.deepEqual(await ready(), [false], label);
+		};
+		await works('as the owner made it');
+		assert.deepEqual(await ready(), [true]);
+		await save(part.id, button('two'), editor);
+		await pauses('a changed Component');
+		// Without the page, and as an ordinary shared run, nothing changes.
+		assert.equal((await press({ delegated: true, sharedRoot: undefined })).data.mode, 'delegated');
+		assert.equal((await press({})).data.mode, undefined);
+		await approve(part.id);
+		await works('approved');
+		await save(home.id, { name: 'Changed' }, editor);
+		await pauses('a changed page');
+		await approve(home.id);
+		await works('approved again');
+		// The Action itself: its name is not part of what was approved, its version is.
+		await save(go.id, { name: 'Named' }, editor);
+		await works('a new name');
+		await save(go.id, { version: 2 }, editor);
+		const [pressed] = await Promise.all([press({ delegated: true, requestId: randomUUID() })]);
+		assert.deepEqual([pressed.status, pressed.data.error], [409, 'The owner needs to review this Action']);
+		assert.deepEqual(await ready(), [false]);
+	});
+
+	await t.test('the Action that a page starts when it opens', async () => {
+		const once = (text: string) => ({ op: 'return', value: text });
+		const go = await action('', undefined, { inputs: [{ name: 'text', type: 'string' }], steps: [once('$input.text')] });
+		const opens = (text: string): Json => ({ name: 'Page', blocks: [], activationAction: { action: go.id, cadence: 'open', inputs: { text } } });
+		const home = await make('webpage', opens('one'));
+		const activate = async () => {
+			const now = await things.findOne({ shareId: home.id });
+			return request('/api/v1/actions/run', 'POST', { source: 'activation', action: go.id, activationPageId: home.id, activationPageRevision: now.updatedAt.toISOString(), activationOnceKey: 'open' }, { ...owner.auth, Origin: new URL(base!).origin, 'X-Thingtime-Expected-Actor': owner.id, 'X-Thingtime-Expected-Data-Plane': 'home' });
+		};
+		const first = await activate();
+		assert.deepEqual([first.status, first.data.result], [200, 'one'], JSON.stringify(first.data));
+		// Shared for a while, changed then, and private again.
+		const before = await things.findOne({ shareId: home.id });
+		await done('/api/v1/things', 'PATCH', { id: home.id, acl: editable }, owner.auth);
+		await save(home.id, { blocks: [{ id: 'a', type: 'text', text: 'a' }] }, editor);
+		await done('/api/v1/things', 'PATCH', { id: home.id, acl: ['tt:user'] }, owner.auth);
+		assert.equal((await activate()).data.reason, 'review_needed');
+		const { status, data } = await activate();
+		assert.deepEqual([status, data.review], [409, { path: `/thing/${home.id}`, documents: [home.id] }]);
+		assert.notEqual(before.updatedAt.getTime(), (await things.findOne({ shareId: home.id })).updatedAt.getTime());
+		await approve(home.id);
+		assert.equal((await activate()).data.result, 'one');
 	});
 
 	await t.test('an app data press on the own page is a run from its content', async () => {

@@ -2,17 +2,19 @@ import { ACL_OWNER, isProtectedThingtime } from '~/schemas/registry';
 import { findUserById } from '../auth/users';
 import { getThingsCollection } from '../mongodb/collections';
 import { isCustomMongoEndpointActive } from '../mongodb/endpoint';
+import { readApproval } from '../things/contentApproval';
 import { contentExecutionHeld } from '../things/contentExecutionGate';
 import { appRootOf, hasAppConsent } from '../things/appConsent';
 import { trustedOwnData } from '../things/appDataMembership';
 import { runGrantAllows } from '../things/relationalAcl';
 import { claimReceipt, finishReceipt, keptAnswer, pruneReceipts, readReceipt, receiptBody, releaseReceipt } from '../things/requestReceipt';
-import type { ThingDoc, UpdatedAction } from '../things/things';
+import type { ThingDoc, UpdatedAction, Viewer } from '../things/things';
 import { groupIdsOf } from '../users/social';
 import { resolveSchemaRef, runAction, type ActionOperationPolicy, type ActionTarget } from './execute';
+import { ownerApprovedPage } from './renderedRun';
 import type { SharedComposition } from './sharedComposition';
 import {
-	ORDINARY, RUN_REVIEW_NEEDED, allowsField, matchingRules, mayLoad, readRunScope, reviewableProgram, ruleClause, runScopeRefusal, sanitizeRunScope, writeRunScope,
+	ORDINARY, PAGE_REVIEW_NEEDED, RUN_REVIEW_NEEDED, allowsField, matchingRules, mayLoad, readRunScope, reviewableProgram, ruleClause, runScopeRefusal, sanitizeRunScope, writeRunScope,
 	type RunCreateRule, type RunScope, type RunTargetRule, type SavedRunScope
 } from './runScope';
 
@@ -113,6 +115,8 @@ const authorize = async (visitor: DelegatedVisitor, actionId: string, loadedBy?:
 	const [scope, owner] = await Promise.all([readRunScope(things, action), findUserById(action.ownerId)]);
 	const reviewed = reviewableProgram(action.crystal);
 	if (!scope || !owner || reviewed.ok === false || reviewed.program !== scope.program || runScopeRefusal(reviewed.crystal)) return review;
+	// The scope is bound to the program, the approval to all that the owner saw.
+	if (!(await readApproval(things, action, action.ownerId)).approved) return review;
 	// The agreement names the page's owner, so only that owner's Actions count.
 	if (loadedBy && (!scope.load || loadedBy.ownerId !== action.ownerId || !await hasAppConsent(things, visitor.id, await appRootOf(things, loadedBy), 'page-load'))) return missing;
 	return { ok: true, action, owner: { id: action.ownerId, username: owner.username }, scope, program: scope.program, revision: scope.revision };
@@ -121,9 +125,9 @@ const authorize = async (visitor: DelegatedVisitor, actionId: string, loadedBy?:
 type DelegatedOutcome = { ok: true; runId: string; status: 'ok' | 'error'; mode: 'delegated'; result: unknown; error?: string };
 /** Why a repeated request id got no answer, for the page that sent it. */
 export type RepeatReason = 'result-unknown' | 'already-ran' | 'request-id-reused';
-export type DelegatedRunResult = (Fail & { granted: boolean; reason?: RepeatReason }) | DelegatedOutcome;
+export type DelegatedRunResult = (Fail & { granted: boolean; reason?: RepeatReason | 'owner_review_needed' }) | DelegatedOutcome;
 
-export const runDelegatedAction = async (visitor: DelegatedVisitor, request: { action: string; inputs?: unknown; loadedBy?: ThingDoc; requestId?: string }): Promise<DelegatedRunResult> => {
+export const runDelegatedAction = async (visitor: DelegatedVisitor, request: { action: string; inputs?: unknown; page?: { root: ThingDoc; viewer: NonNullable<Viewer> }; loadedBy?: ThingDoc; requestId?: string }): Promise<DelegatedRunResult> => {
 	const authorized = await authorize(visitor, request.action, request.loadedBy);
 	// A page that cannot load this way keeps its ordinary read-only run.
 	if (authorized.ok === false && request.loadedBy) return { ...authorized, granted: false };
@@ -145,6 +149,10 @@ export const runDelegatedAction = async (visitor: DelegatedVisitor, request: { a
 			if (earlier.revision !== revision) return refuse('already-ran', 'This already ran. What it may show you has changed since then.');
 			return earlier.answer ?? refuse('already-ran', 'This already ran. Its answer was not kept.');
 		}
+	}
+	if (request.page && !await ownerApprovedPage(request.page.viewer, request.page.root)) {
+		if (requestId) await releaseReceipt(things, visitor.id, purpose, requestId);
+		return { ...fail(409, PAGE_REVIEW_NEEDED), granted: true, reason: 'owner_review_needed' };
 	}
 	const policy = delegatedPolicy(scope, async (id) => {
 		const doc = await things.findOne({ ...ORDINARY, ...trustedOwnData(), shareId: id, thingtime: 'data', ownerId: owner.id } as any) as unknown as ThingDoc | null;
@@ -185,7 +193,7 @@ export type PageDelegation = {
 	actions: { id: string; name: string; refs: string[]; ready: boolean; load: boolean }[];
 };
 
-export const pageDelegation = async (visitor: DelegatedVisitor, page: { id: string; ownerId: string }, compose: () => Promise<Fail | SharedComposition>): Promise<PageDelegation | null> => {
+export const pageDelegation = async (visitor: DelegatedVisitor, viewer: NonNullable<Viewer>, page: { id: string; ownerId: string }, compose: () => Promise<Fail | SharedComposition>): Promise<PageDelegation | null> => {
 	if (page.ownerId === visitor.id || page.ownerId === 'system' || isCustomMongoEndpointActive()) return null;
 	const things = await getThingsCollection();
 	// Most owners granted nothing: answer them without walking the page.
@@ -204,6 +212,7 @@ export const pageDelegation = async (visitor: DelegatedVisitor, page: { id: stri
 		actions.push({ id, name: typeof name === 'string' ? name : 'Action', refs: names, ready: current.ok, load: current.ok && current.scope.load });
 	}
 	if (!actions.length) return null;
+	if (actions.some((action) => action.ready) && !await ownerApprovedPage(viewer, composition.root)) for (const action of actions) action.ready = action.load = false;
 	return {
 		owner: owner || (await findUserById(page.ownerId))?.username || '', actions,
 		agreed: actions.some((action) => action.load) && await hasAppConsent(things, visitor.id, await appRootOf(things, composition.root), 'page-load')
