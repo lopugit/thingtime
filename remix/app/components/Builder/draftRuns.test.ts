@@ -67,7 +67,7 @@ const open = async (work: (page: {
 		names.forEach((name, index) => before[index] ? Object.defineProperty(globalThis, name, before[index]!) : Reflect.deleteProperty(globalThis, name));
 	}
 };
-const NOT_SAVED = /Save this one, then try again/, WAITS = /See the notice on this page/;
+const NOT_SAVED = /Save this one, then try again/, WAITS = /^Error: This did not run\. It waits for your review\.$/;
 
 test('content that Lopu put into the open page runs after it is saved and approved', () => open(async ({ draft, run, bridge, until, runs, saves, loads, stored }) => {
 	await run();
@@ -169,3 +169,11 @@ test("a page that Thingtime's own code draws says so to no server", () => open(a
 	assert.deepEqual(runs[0].drawn, { root: 'page', documents: { page: 'statement 1' } });
 	assert.equal(urls.some((url) => /[?&]code=/.test(url)), false);
 }, 'system', { code: true }));
+
+test('a press that waits says the same on the page and in a dialog of the page', () => open(async ({ run, runs, stored }) => {
+	stored.waits = true;
+	await assert.rejects(run(), WAITS);
+	(globalThis as any).document.querySelectorAll = (selector: string) => selector === 'dialog:modal' ? [{}] : [];
+	await assert.rejects(run(), WAITS);
+	assert.equal(runs.length, 2);
+}));

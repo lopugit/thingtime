@@ -163,6 +163,7 @@ try {
 		await form.page.getByRole('button', { name: 'Plan from the form' }).click();
 		await form.page.getByRole('dialog').getByRole('button', { name: 'Approve' }).waitFor();
 		assert.equal((await look(form.page)).onTop, true);
+		await form.page.getByText('This did not run. It waits for your review.').first().waitFor();
 		await form.page.waitForTimeout(1200);
 		await shot(form.page, 'form-review');
 		await form.page.close();
@@ -186,7 +187,8 @@ try {
 		assert.equal(await unsaved.notice.count(), 0, 'a save asks nothing');
 		await unsaved.page.getByRole('button', { name: 'Plan the day' }).click();
 		await unsaved.notice.getByRole('button', { name: 'Review' }).waitFor();
-		await unsaved.page.waitForTimeout(800);
+		await unsaved.page.getByText('This did not run. It waits for your review.').first().waitFor();
+		await unsaved.page.waitForTimeout(1200);
 		assert.equal(await unsaved.page.getByRole('dialog').count(), 0);
 		await shot(unsaved.page, 'unsaved-saved');
 		await unsaved.page.close();
