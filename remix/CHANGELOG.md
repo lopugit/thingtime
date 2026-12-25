@@ -21,6 +21,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   too. A page that runs nothing never asks. From 5 January 2027 an older app that
   does not say which page it runs from is asked to reload (`api.things-review` 1.0.0,
   `api.actions-run` 1.55.0, `api.actions-run-scope` 2.0.0). **Claude (AI)**
+- 2026-12-25: **Builder pages read their Things together.** The reads that a
+  page's browser Actions start at the same moment now share one request
+  (`GET /api/v1/things?queries=`, `api.things` 1.93.0). A test page of 40
+  Components sends 73 API requests when it opens instead of 188. Every read
+  keeps its own access check and its own answer, and an older server still gets
+  single reads. Saved pages need no change. **Claude (AI)**
 - 2026-12-25: **Map markers no longer block the marker beside them.** The empty
   box around a `tt-mapbox` marker took the mouse, so a small marker's neighbour
   could not be hovered or pressed. Now only what a marker draws takes the
@@ -35,6 +41,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   day with work still has room for it, so a short day is normally the last one
   instead of the first. It never needs more days. Without the field the plan is
   the same as before (`api.maps` 1.8.0). **Claude (AI)**
+- 2026-12-25: **Every notification has "Don't show again".** Lopu messages, the
+  bell and `/notifications` show a small grey button. A message from the app turns
+  off at once, with Undo. One from a person asks whether to stop that person, that
+  post or conversation, or the whole type. Settings → Notifications → Turned off
+  turns each back on. Turned-off notifications stay in the history, and a reminder
+  or system notification whose push switch is off is now saved there too
+  (`api.notifications-mutes` 1.0.0, `api.notifications-list` and
+  `api.notifications-settings` 1.11.0, `api.notifications-record` 1.1.0).
+  **Claude (AI)**
 - 2026-12-25: **Health checks for unknown addresses no longer start a function.**
   On Thingtime's own hosts the CDN now answers `400` for a `targetOrigin` that
   the server does not know. The status panel works as before. Linked deployments
@@ -909,6 +924,16 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-25: **A click on a notification opens what it is about.** "Rick sent
+  you a message" opens that chat, and its thread when the message is a thread
+  reply; also from the requests list, for a chat that is newer than the list on
+  screen, and from the copy of the pop-up in the history, which had lost its
+  chat. "Rick commented on your post" brings that comment into view, also an old
+  or nested one, and when the post is open already. A comment on a Thing that is
+  not a post opens the Thing. No row is a dead click: a note about nothing, such
+  as "Account created", opens the notification history. Bell, history page, push
+  and email use one shared rule. `notifications-list` 1.11.0,
+  `notifications-record` 1.1.0. **Claude (AI)**
 - 2026-12-25: **A page now says where the controls of a Component run.**
   The quick look of your own Component in Things runs its controls as before.
   Previews are for looking only. **Claude (AI)**

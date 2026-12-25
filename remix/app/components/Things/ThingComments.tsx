@@ -16,15 +16,16 @@ type DiscussionProps = {
   description?: string;
   onCommentAdded?: () => void | Promise<unknown>;
   collectionControls?: boolean;
+  focusComment?: { id: string } | null;
 };
 
 // The corresponding discussion shares the original Thing id and its live ACL.
-export function ThingComments({ thingId, linkKey = '', initialPost, description, onCommentAdded, collectionControls = false }: DiscussionProps) {
+export function ThingComments({ thingId, linkKey = '', initialPost, description, onCommentAdded, collectionControls = false, focusComment }: DiscussionProps) {
   const user = useCurrentUser();
-  return <Discussion key={`${user?.id || 'anonymous'}:${thingId}:${linkKey}`} thingId={thingId} linkKey={linkKey} initialPost={initialPost} description={description} onCommentAdded={onCommentAdded} collectionControls={collectionControls} />;
+  return <Discussion key={`${user?.id || 'anonymous'}:${thingId}:${linkKey}`} thingId={thingId} linkKey={linkKey} initialPost={initialPost} description={description} onCommentAdded={onCommentAdded} collectionControls={collectionControls} focusComment={focusComment} />;
 }
 
-function Discussion({ thingId, linkKey = '', initialPost, description, onCommentAdded, collectionControls }: DiscussionProps) {
+function Discussion({ thingId, linkKey = '', initialPost, description, onCommentAdded, collectionControls, focusComment }: DiscussionProps) {
   const api = useApi();
   const apiRef = React.useRef(api); apiRef.current = api;
   const [post, setPost] = React.useState<PublicPost | null>(() => initialPost ? { ...initialPost, comments: initialPost.comments.filter(comment => comment.repliesLoaded === false) } : null);
@@ -90,7 +91,7 @@ function Discussion({ thingId, linkKey = '', initialPost, description, onComment
   return <Box minW={0} data-testid="thing-comments" data-discussion-source={thingId}>
     {collectionControls && <style>{collectionStyles}</style>}
     {description && <Text color="var(--tt-muted)" fontSize="sm" mb={2}>{description}</Text>}
-    {post && <SharedMediaProvider linkKey={linkKey}><PostCard key={revision} post={post} onChanged={onChanged} onCommentAdded={onCommentAdded} defaultCommentsOpen discussionOnly commentCollection={{ controls: !!collectionControls, hasMore, loadMore, loading, error, resetKey: String(revision) }} /></SharedMediaProvider>}
+    {post && <SharedMediaProvider linkKey={linkKey}><PostCard key={revision} post={post} onChanged={onChanged} onCommentAdded={onCommentAdded} defaultCommentsOpen discussionOnly focusComment={focusComment} commentCollection={{ controls: !!collectionControls, hasMore, loadMore, loading, error, resetKey: String(revision) }} /></SharedMediaProvider>}
     {error && <Text role="alert" color="red.500" fontSize="sm">{error}</Text>}
     <Button size="sm" variant="ghost" mt={2} isDisabled={loading} onClick={() => setRevision(value => value + 1)}>Refresh comments</Button>
   </Box>;

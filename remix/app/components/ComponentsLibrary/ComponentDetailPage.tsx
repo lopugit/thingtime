@@ -629,11 +629,11 @@ export const ComponentDetailPage = ({ docsFocus = false }: { docsFocus?: boolean
         navigate('/login');
         return null;
       }
-      lopuRef.current({ title: `Installing ${target.emoji} ${target.title}…`, description: 'Your own schemas, controls, actions, and pages.', status: 'info', duration: 4000 });
+      lopuRef.current({ type: 'toast:installing', title: `Installing ${target.emoji} ${target.title}…`, description: 'Your own schemas, controls, actions, and pages.', status: 'info', duration: 4000 });
       const installed = await installSuiteOnServer(target.key, { onlyMissing });
       const href = `/p/${encodeURIComponent(installed.entryPageKey)}`;
       lopuRef.current({
-        title: `${target.emoji} ${target.title} installed ✨`,
+        type: 'toast:installed', title: `${target.emoji} ${target.title} installed ✨`,
         description: `${installed.created} things created · ${installed.updated} refreshed.`,
         status: 'success', duration: 6000, link: { label: 'Open your copy', href }
       });

@@ -82,7 +82,7 @@ export default function Branding() {
   const copyColour = async (hex: string) => {
     try {
       await navigator.clipboard.writeText(hex);
-      lopu({ title: `${hex} copied 🎨`, status: 'success' });
+      lopu({ type: 'toast:copied', title: `${hex} copied 🎨`, status: 'success' });
     } catch {
       lopu({ title: 'Copy failed', description: 'Your browser blocked clipboard access 🥺', status: 'error' });
     }

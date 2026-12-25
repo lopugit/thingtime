@@ -372,10 +372,10 @@ const SuiteView = ({ suite }: { suite: BehaviourSuite }) => {
 				navigate('/login');
 				return null;
 			}
-			lopu({ title: `Installing ${target.emoji} ${target.title}…`, description: 'Your own schemas, controls, actions, and pages.', status: 'info', duration: 4000 });
+			lopu({ type: 'toast:installing', title: `Installing ${target.emoji} ${target.title}…`, description: 'Your own schemas, controls, actions, and pages.', status: 'info', duration: 4000 });
 			const installed = await installSuiteOnServer(target.key, { onlyMissing });
 			const href = `/p/${encodeURIComponent(installed.entryPageKey)}`;
-			lopu({ title: `${target.emoji} ${target.title} installed ✨`, description: 'Your controls are ready.', status: 'success', duration: 6000, link: { label: 'Open my page', href } });
+			lopu({ type: 'toast:installed', title: `${target.emoji} ${target.title} installed ✨`, description: 'Your controls are ready.', status: 'success', duration: 6000, link: { label: 'Open my page', href } });
 			return { href };
 		},
 		[lopu, navigate, user?.id]

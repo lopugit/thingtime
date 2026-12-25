@@ -7,6 +7,8 @@ import { thingUniqueKey } from '../mongodb/uniqueKeys';
 import { ACL_OWNER, COLLECTION_SCHEMA_VERSIONS, normalizeNotificationPrefs } from '~/schemas/registry';
 import type { PushDeliveryReport } from './pushDeliveryCore';
 import type { PushEnvelope } from './apns';
+import { notificationIsMuted } from './mutes';
+import { notificationIdentity } from '~/schemas/notificationMutes';
 
 /**
  * Durable push delivery outbox. A notification's first push runs inline (after
@@ -54,11 +56,11 @@ const defaultDependencies = (): PushRetryDependencies => ({
 		const prefs = normalizeNotificationPrefs(await getUserNotificationPrefs(row.ownerId));
 		if (!prefs.masters.push || (prefs.push as Record<string, boolean>)[String(row.crystal.envelope.type)] === false) return false;
 		// Notifications are read where notifications.ts writes them.
-		const unread = await (await getThingsCollection()).findOne(
+		const unread: any = await (await getThingsCollection()).findOne(
 			{ shareId: row.crystal.envelope.notificationId, thingtime: 'notification', ownerId: row.ownerId, readAt: null } as any,
-			{ projection: { _id: 1 } }
+			{ projection: { targetId: 1, crystal: 1 } }
 		);
-		return Boolean(unread);
+		return Boolean(unread) && !(await notificationIsMuted(row.ownerId, notificationIdentity({ ...unread.crystal, targetId: unread.targetId })));
 	},
 	claim: async (now) => {
 		const lease = randomUUID();

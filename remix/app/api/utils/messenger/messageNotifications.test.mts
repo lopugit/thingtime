@@ -18,6 +18,8 @@ const collection = {
   }) }) })
 };
 const home = {
+  // The "Don't show again" lookup: nothing is turned off here.
+  findOne: async () => null,
   insertOne: async (doc: any) => {
     const keys = (doc.uniqueKeys || []).map((key: any) => key.toString());
     if (stored.has(doc.shareId) || keys.some((key: string) => coalesced.has(key))) throw Object.assign(new Error('duplicate'), { code: 11000 });
@@ -60,6 +62,12 @@ test('Character DM produces private actor-attributed history and deduplicates co
   assert.equal(row.crystal.type, 'chat-message'); assert.equal(row.crystal.href, '/messages?chat=chat');
   assert.equal(row.crystal.preview, undefined); assert.equal(JSON.stringify(row).includes('PRIVATE'), false);
   row.readAt = 'already read'; await send(); assert.equal(row.readAt, 'already read');
+});
+test('a thread reply names its thread, for an ordinary message and for a mention', async () => {
+  messages.get('message-1').crystal.threadRootId = 'root-1'; await send();
+  messages.set('message-2', { ...messages.get('message-1'), shareId: 'message-2', crystal: { text: 'PRIVATE @lopu', threadRootId: 'root-1' } }); await send('message-2');
+  assert.deepEqual([...stored.values()].map(row => [row.crystal.type, row.crystal.href]), [
+    ['chat-message', '/messages?chat=chat&thread=root-1'], ['mention', '/messages?chat=chat&thread=root-1']]);
 });
 test('one pending request is notified, acceptance does not replay it and later active messages notify', async () => {
   members.get(receiver).crystal.state = 'pending'; await send();

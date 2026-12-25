@@ -87,6 +87,8 @@ export const SHELL_COMMANDS = [
 	'notifications.retry',
 	'notifications.more',
 	'notifications.open',
+	// Don't show again, on one notification ({id}).
+	'notifications.turn-off',
 	'notifications.settings',
 	'notifications.login',
 	'search.submit',

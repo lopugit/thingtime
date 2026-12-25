@@ -18,6 +18,8 @@ export type QuietCss = Readonly<Record<string, string>>;
 
 const INK = 'var(--tt-ink, #16161a)';
 const TEXT = 'var(--tt-text, #5a5a66)';
+// Only on a card: on a wash it falls below 4.5:1, so use TEXT there.
+const MUTED = 'var(--tt-muted, #6f6f7b)';
 const CARD = 'var(--tt-card, #ffffff)';
 const HAIRLINE = 'var(--tt-border-light, #f0f0f2)';
 const WASH = 'var(--tt-surface-alt, #f5f5f7)';
@@ -123,6 +125,8 @@ export const QUIET = {
 	/** Dismissals, secondary navigation and the resting state of a destructive action. */
 	buttonPlain: { ...button, padding: '0 8px', background: 'transparent', color: INK },
 	buttonPlainDanger: { ...button, padding: '0 8px', background: 'transparent', color: DANGER },
+	/** A small grey aside on a card, below everything else in its region ("Don't show again"). On a wash, colour it --tt-text. */
+	buttonAside: { ...button, padding: '0 8px', background: 'transparent', color: MUTED, 'font-size': '12px', 'font-weight': '400' },
 	/** Only on the confirmation step of a destructive action. */
 	buttonDanger: { ...button, background: DANGER, color: '#ffffff' },
 	/** Text input, search and select: a wash, not an outline. */
@@ -211,6 +215,7 @@ export const QUIET_STATES: Partial<Record<QuietRecipe, Readonly<Partial<Record<Q
 	buttonQuiet: { hover: { background: WASH_HOVER }, 'focus-visible': FOCUS, disabled: { opacity: '0.5', cursor: 'default' } },
 	buttonPlain: { hover: { background: WASH }, 'focus-visible': FOCUS, disabled: { opacity: '0.5', cursor: 'default' } },
 	buttonPlainDanger: { hover: { background: WASH }, 'focus-visible': FOCUS, disabled: { opacity: '0.5', cursor: 'default' } },
+	buttonAside: { hover: { 'text-decoration': 'underline' }, 'focus-visible': { ...FOCUS, 'text-decoration': 'underline' }, disabled: { opacity: '0.5', cursor: 'default' } },
 	buttonDanger: { hover: { opacity: '0.9' }, 'focus-visible': FOCUS, disabled: { opacity: '0.5', cursor: 'default' } },
 	field: { hover: { background: WASH_HOVER }, 'focus-visible': FOCUS, disabled: { opacity: '0.5', cursor: 'default' } },
 	segment: { hover: { color: INK }, 'focus-visible': FOCUS, disabled: { opacity: '0.5', cursor: 'default' } },

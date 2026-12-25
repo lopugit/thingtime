@@ -59,6 +59,7 @@ import { isThingMetadataReference, THING_METADATA_KIND } from '~/utils/thingMeta
 import { ThingParentPaths } from '~/components/Things/ThingParentPaths';
 import { ThingFileLocation } from '~/components/Things/ThingFileLocation';
 import { ThingAttachmentDetail } from '~/components/Things/ThingAttachmentDetail';
+import { useFocusComment } from '~/components/Feed/useFocusComment';
 import { ThingComments } from '~/components/Things/ThingComments';
 import { PersistedThingMenu } from '~/components/Thingtime/ContextMenu/PersistedThingMenu';
 import { ScheduledTaskPanel } from '~/components/Lopu/ScheduledTaskPanel';
@@ -318,6 +319,7 @@ function GenericThingPage() {
 	// `id` is what the address names: an id, or a chosen URL name.
 	const { reference: id = '', onOpen } = useThingAddress(undefined, refreshThing);
 	const [searchParams, setSearchParams] = useSearchParams();
+	const focusComment = useFocusComment();
 	const linkKey = (searchParams.get('key') || '').trim();
 	const navigate = useNavigate();
 	const api = useApi();
@@ -605,12 +607,12 @@ function GenericThingPage() {
 				navigate('/login');
 				return null;
 			}
-			lopuRef.current({ title: `Installing ${suite.emoji} ${suite.title}…`, description: 'Your own schemas, controls, actions, and pages.', status: 'info', duration: 4000 });
+			lopuRef.current({ type: 'toast:installing', title: `Installing ${suite.emoji} ${suite.title}…`, description: 'Your own schemas, controls, actions, and pages.', status: 'info', duration: 4000 });
 			if (suite.app) {
 				const installed = await kit.install.installSuiteOnServer(suite.key);
 				const href = `/p/${encodeURIComponent(installed.entryPageKey)}`;
 				lopuRef.current({
-					title: `${suite.emoji} ${suite.title} installed ✨`,
+					type: 'toast:installed', title: `${suite.emoji} ${suite.title} installed ✨`,
 					description: `${installed.created} things created · ${installed.updated} refreshed — its controls run as you now.`,
 					status: 'success',
 					duration: 6000,
@@ -621,7 +623,7 @@ function GenericThingPage() {
 			const installed = await kit.install.installSuite((payload) => apiRef.current.v1.things.create(payload), suite, { seeded: true });
 			const href = `/p/${encodeURIComponent(installed.pageId)}`;
 			lopuRef.current({
-				title: `${suite.emoji} ${suite.title} installed ✨`,
+				type: 'toast:installed', title: `${suite.emoji} ${suite.title} installed ✨`,
 				description: 'Your own copy of its page, controls and programs.',
 				status: 'success',
 				duration: 6000,
@@ -982,7 +984,7 @@ function GenericThingPage() {
 	const scheduledPart = thing && isThingOwner && ['scheduled-task', 'reminder'].includes(thing.crystal?.type) ? <ScheduledTaskPanel key={`${currentUser?.id}:${thing.id}`} thingId={thing.id} /> : null;
 	const commentsPart = thing && !isMetadataThing && (!post || !sections.preview) ? dataPlane?.startsWith('custom-')
 		? <Text color={MUTED} fontSize="sm">Comments are available in your home database.</Text>
-		: <ThingComments collectionControls thingId={thing.id} linkKey={linkKey} initialPost={visibleState.data?.kind === 'thing' ? visibleState.data.discussion || visibleState.data.post : null} /> : null;
+		: <ThingComments collectionControls thingId={thing.id} focusComment={focusComment} linkKey={linkKey} initialPost={visibleState.data?.kind === 'thing' ? visibleState.data.discussion || visibleState.data.post : null} /> : null;
 	const viewsDescription = isMetadataThing ? 'Inspect the saved metadata fields.' : `Choose the ${livePreview ? 'live' : 'human-friendly'} preview, the raw Thing data, or both.`;
 	const openVisible = !!ownPage && !ownPage.startsWith('/thing/');
 	const postHref = post ? `/post/${encodeURIComponent(post.id)}` : '';

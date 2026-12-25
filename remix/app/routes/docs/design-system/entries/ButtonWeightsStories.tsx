@@ -35,6 +35,12 @@ const WEIGHTS = [
 		use: 'A destructive action at rest. It asks before it does anything.'
 	},
 	{
+		weight: 'buttonAside',
+		label: "Don't show again",
+		name: 'Aside',
+		use: 'A small grey option below everything else, such as turning a message off.'
+	},
+	{
 		weight: 'buttonDanger',
 		label: 'Leave vault',
 		name: 'Danger',

@@ -53,7 +53,7 @@ export const Footer = (props) => {
   const castSpell = React.useCallback(
     (e: React.MouseEvent) => {
       if (motionOK()) burstAtEvent(e as any, 40);
-      lopu({ title: pickIncantation(), description: '🧙 The footer wizard waves a tiny wand.', status: 'info' });
+      lopu({ type: 'toast:logged-out', title: pickIncantation(), description: '🧙 The footer wizard waves a tiny wand.', status: 'info' });
     },
     [lopu]
   );
@@ -63,7 +63,7 @@ export const Footer = (props) => {
     // Switcher semantics: with other accounts signed in the next one takes
     // over — stay put and let the root revalidation swap the user.
     if (resp?.user) {
-      lopu({ title: `Logged out — switched to ${getUserMention(resp.user)} ✨`, status: 'success', duration: 6000 });
+      lopu({ type: 'toast:account-switched', title: `Logged out — switched to ${getUserMention(resp.user)} ✨`, status: 'success', duration: 6000 });
       return;
     }
     // the fetcher submit revalidates the root loader → user clears

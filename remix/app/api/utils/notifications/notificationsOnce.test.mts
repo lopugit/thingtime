@@ -7,7 +7,7 @@ let allowed = true;
 let pushFails = false;
 let pushes: any[] = [];
 const things = {
-	findOne: async () => existing ? { shareId: 'daily-id' } : null,
+	findOne: async (filter: any) => existing && filter.thingtime !== 'notification-mute' ? { shareId: 'daily-id' } : null,
 	insertOne: async () => { existing = true; },
 	countDocuments: async () => 1
 };
@@ -37,10 +37,13 @@ test('one committed daily row fans out once with the same notification identity'
 	assert.equal(pushes.length, 1);
 	assert.equal(pushes[0].notificationId, 'daily-id');
 });
-test('preferences and a rejected private-todo checkpoint prevent native push', async () => {
+test('a switched-off type is saved without a native push', async () => {
 	allowed = false;
-	assert.equal(await emitSystemNotificationOnce(input, 'daily-id', async () => true), false);
-	allowed = true;
+	assert.equal(await emitSystemNotificationOnce(input, 'daily-id', async () => true), true);
+	assert.equal(existing, true);
+	assert.equal(pushes.length, 0);
+});
+test('a rejected private-todo checkpoint prevents native push', async () => {
 	assert.equal(await emitSystemNotificationOnce(input, 'daily-id', async () => false), false);
 	assert.equal(pushes.length, 0);
 });

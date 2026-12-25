@@ -27,6 +27,7 @@
 //
 // Keep this module free of heavy imports: the page loads it in Builder mode.
 
+import { QUIET, quietStateRules } from '~/theme/quiet';
 import { el, pressed, when, type Node, type Rule, type ShellComponentDef } from './navComponents';
 
 export const THINGTIME_NOTIFICATIONS_PAGE_KEY = 'notifications';
@@ -129,9 +130,17 @@ const RULES: Rule[] = [
 	// One notification (Notifications/NotificationRow.tsx): unread rows sit on
 	// the wash; a read row with nothing to open keeps the default cursor.
 	{ selector: '.ttnt-item', declarations: { display: 'flex', 'align-items': 'flex-start', 'column-gap': '10px', width: '100%', margin: '0', padding: '8px', 'border-width': '0', 'border-radius': 'var(--tt-radius-md, 12px)', background: 'transparent', color: 'inherit', font: 'inherit', 'text-align': 'left', 'white-space': 'normal', cursor: 'pointer' } },
-	{ selector: '.ttnt-item-unread', declarations: { background: WASH } },
+	// The row holds its own button and "Don't show again", under the text.
+	{ selector: '.ttnt-entry', declarations: { width: '100%', 'border-radius': 'var(--tt-radius-md, 12px)' } },
+	{ selector: '.ttnt-entry-unread', declarations: { background: WASH } },
+	{ selector: '.ttnt-entry:hover', declarations: { background: WASH_HOVER } },
+	{ selector: '.ttnt-turn-off', declarations: { ...QUIET.buttonAside, display: 'flex', margin: '-12px 0 0 42px' } },
+	...quietStateRules('buttonAside', '.ttnt-turn-off'),
+	// The aside's grey is for a card; an unread or hovered row is a wash.
+	{ selector: '.ttnt-entry-unread .ttnt-turn-off', declarations: { color: TEXT } },
+	{ selector: '.ttnt-entry:hover .ttnt-turn-off', declarations: { color: TEXT } },
+	{ selector: '.ttnt-turned-off', declarations: { margin: '-4px 0 0', padding: '0 8px 8px 50px', color: TEXT, 'font-size': '12px' } },
 	{ selector: '.ttnt-item-quiet', declarations: { cursor: 'default' } },
-	{ selector: '.ttnt-item:hover', declarations: { background: WASH_HOVER } },
 	// The avatar with the type emoji on its corner (the two share one grid cell).
 	{ selector: '.ttnt-face', declarations: { display: 'grid', 'flex-shrink': '0' } },
 	{ selector: '.ttnt-avatar', declarations: { 'grid-area': '1 / 1', display: 'flex', 'align-items': 'center', 'justify-content': 'center', width: '32px', height: '32px', 'border-radius': '999px', overflow: 'hidden', background: RAINBOW, color: 'white', 'font-family': 'var(--chakra-fonts-heading, inherit)', 'font-weight': '700', 'font-size': '14px' } },
@@ -239,6 +248,13 @@ const list = (): Node =>
 
 // One notification, each field its own block (see notificationRowFields).
 const row = (): Node =>
+	el('div', { className: 'ttnt-entry ttnt-entry-{item.state}' }, [
+		openRow(),
+		when('item.canTurnOff', act(el('button', { type: 'button', className: 'ttnt-turn-off', 'aria-label': "Don't show again: {item.label}" }, ["Don't show again"]), 'notifications.turn-off', { id: '{item.id}' })),
+		when('item.turnedOff', el('p', { className: 'ttnt-turned-off' }, ['Turned off']))
+	]);
+
+const openRow = (): Node =>
 	act(
 		el('button', { type: 'button', className: 'ttnt-item ttnt-item-{item.state}', 'aria-label': '{item.label}' }, [
 			el('div', { className: 'ttnt-face' }, [

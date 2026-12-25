@@ -405,7 +405,7 @@ const TierEditorModal = ({
         }
       });
       if (!response?.ok) throw new Error(response?.error || 'Tier save failed');
-      lopu({ title: tier ? `${title.trim()} draft updated` : `${title.trim()} draft created`, status: 'success' });
+      lopu({ type: 'toast:tier-saved', title: tier ? `${title.trim()} draft updated` : `${title.trim()} draft created`, status: 'success' });
       onSaved(response);
       onClose();
     } catch (error: any) {
@@ -915,10 +915,10 @@ export const TierManager = () => {
       accept(response);
       if (action === 'create-version') {
         setEditing({ open: true, tier: response.tier });
-        lopu({ title: `${tier.title} v${response.tier.version} draft created`, status: 'success' });
+        lopu({ type: 'toast:tier-saved', title: `${tier.title} v${response.tier.version} draft created`, status: 'success' });
       } else {
         lopu({
-          title: action === 'publish' ? `${tier.title} v${tier.version} is live` : `${tier.title} v${tier.version} archived`,
+          type: 'toast:tier-saved', title: action === 'publish' ? `${tier.title} v${tier.version} is live` : `${tier.title} v${tier.version} archived`,
           status: 'success'
         });
       }

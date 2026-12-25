@@ -446,7 +446,7 @@ export const ProfilePage = (props: ProfilePageProps) => {
     // Switcher semantics: with other accounts signed in the next one takes
     // over — stay put and let the page re-render on it.
     if (resp?.user) {
-      lopu({ title: `Logged out — switched to ${getUserMention(resp.user)} ✨`, status: 'success', duration: 6000 });
+      lopu({ type: 'toast:account-switched', title: `Logged out — switched to ${getUserMention(resp.user)} ✨`, status: 'success', duration: 6000 });
       return;
     }
     navigate('/login');

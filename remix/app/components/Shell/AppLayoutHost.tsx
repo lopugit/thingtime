@@ -22,6 +22,7 @@ import { DrawerSystem } from '../Nav/Drawer/DrawerSystem';
 import { CopyAppHost } from '../Builder/CopyAppHost';
 import { SharePreviewHost } from '../Sharing/SharePreviewHost';
 import { UrlNamesHost } from '../Sharing/UrlNamesHost';
+import { NoticeMuteHost } from '../Notifications/NoticeMuteHost';
 import { TimelineHost } from '../Timeline/TimelineHost';
 import { ThingReplicaSyncHost } from '~/storage/ThingReplicaSyncHost';
 import { DevKit } from '../DevKit/DevKit';
@@ -102,6 +103,8 @@ export const APP_REGION_COMPONENTS: Record<AppRegionKey, Region> = {
 	'replica-sync': region('replica-sync', live, (app) => <ThingReplicaSyncHost ownerId={app.nativeOwner} generation={app.generation} dataPlane={app.dataPlane} />),
 	'share-preview': region('share-preview', live, () => <SharePreviewHost />),
 	'url-names': region('url-names', live, () => <UrlNamesHost />),
+	// "Don't show again" on every message, in every window that can show one.
+	'notice-mutes': region('notice-mutes', always, () => <NoticeMuteHost />),
 	'copy-app': region('copy-app', live, () => <CopyAppHost />),
 	'visual-settings': region('visual-settings', always, () => <VisualSettingsHost />),
 	'browser-extension': region('browser-extension', (app) => app.mounted, () => <BrowserExtensionAccountBridge />),

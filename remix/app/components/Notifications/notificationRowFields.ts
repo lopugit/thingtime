@@ -1,6 +1,9 @@
 import { timeAgo } from '~/components/Feed/feedTypes';
 import type { ShellNotificationRow } from '~/components/Shell/shellScope';
 import { NOTIFICATION_CATEGORY_META } from '~/schemas/registry';
+import { canTurnOff, isMuted, notificationIdentity, type NotificationMuteKey } from '~/schemas/notificationMutes';
+import { dontShowAgain } from './notificationMutes.client';
+import { NOTIFICATION_HISTORY_PATH } from '~/utils/notificationDestination';
 import { isSystemNotification, notificationCategory, notificationEmoji, notificationHeadline, notificationHref, type NotificationItem } from './notificationCore';
 
 // The illustration a test notification carries; no other image is drawn.
@@ -16,7 +19,9 @@ const absoluteTime = (iso: string): string => {
  * native row (NotificationRow.tsx) and the Builder page's row template
  * (schemas/thingtimeApp/notificationsPageComponent.ts) draw the same thing.
  */
-export const notificationRowFields = (item: NotificationItem): ShellNotificationRow => {
+export const notificationRowFields = (item: NotificationItem, mutes: readonly NotificationMuteKey[] = []): ShellNotificationRow => {
+	const key = notificationIdentity(item);
+	const turnedOff = isMuted(mutes, key);
 	const headline = notificationHeadline(item);
 	const system = isSystemNotification(item);
 	const category = NOTIFICATION_CATEGORY_META[notificationCategory(item)];
@@ -27,7 +32,7 @@ export const notificationRowFields = (item: NotificationItem): ShellNotification
 	return {
 		id: item.id,
 		label: `${headline.actor ? `${headline.actor} ${headline.text}` : headline.text}${unread ? ' (unread)' : ''}`,
-		state: unread ? 'unread' : notificationHref(item) ? 'read' : 'quiet',
+		state: unread ? 'unread' : notificationHref(item) === NOTIFICATION_HISTORY_PATH ? 'quiet' : 'read',
 		unread,
 		system,
 		photo,
@@ -44,6 +49,14 @@ export const notificationRowFields = (item: NotificationItem): ShellNotification
 		time: timeAgo(item.createdAt),
 		timeTitle: absoluteTime(item.createdAt),
 		createdAt: item.createdAt,
-		category: `${category.emoji} ${category.label}`
+		category: `${category.emoji} ${category.label}`,
+		canTurnOff: !turnedOff && canTurnOff(key),
+		turnedOff
 	};
+};
+
+/** "Don't show again" on a bell or history row. */
+export const turnOffNotification = (item: NotificationItem): void => {
+	const { actor, text } = notificationHeadline(item);
+	dontShowAgain({ key: notificationIdentity(item), label: actor ? `${actor} ${text}` : text, actorName: actor });
 };
