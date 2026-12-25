@@ -264,6 +264,7 @@ with CPU throttling, and Builder editing as individual blocks.
   prop is copied like one written in a `src`.
 - Persisted page state stores only the short page-state strings the address
   already carries, keyed by viewer (`anon` when signed out); the URL always
-  wins and sign-out removes signed-in copies.
+  wins and sign-out removes signed-in copies. Each tab stores only what it
+  changed.
 - `$ui download` saves text the page already rendered as one of six text
   types; it fetches nothing.

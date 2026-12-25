@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+	beginPageState,
 	changedKeys,
 	clearSignedInPageState,
+	keepPageState,
+	notePageState,
 	persistedStateKey,
 	persistModeOf,
 	readPersistedItemStates,
@@ -127,6 +130,80 @@ test('sign-out removes signed-in copies and keeps signed-out visitor preferences
 	} finally {
 		(globalThis as { window?: unknown }).window = previous;
 	}
+});
+
+/** One open tab: it reads the store when it opens, as webpageRuntime does, and
+ * then keeps its own copy of the page state. */
+const openTab = (s: PersistStores, address: Record<string, string> = {}) => {
+	const stored = readPersistedPageState('u1', 'p', 's', s);
+	let query: Record<string, string> = { ...stored.values, ...address };
+	const kept = beginPageState(stored, query);
+	const draw = () => keepPageState(kept, 'u1', 'p', 's', query, s);
+	draw();
+	return {
+		set: (key: string, value: string, persist: Record<string, unknown> = {}) => {
+			notePageState(kept, { op: 'set', key, ...persist });
+			query = { ...query, [key]: value };
+			draw();
+		}
+	};
+};
+
+for (const [name, persist] of Object.entries({
+	page: { persist: 'local' },
+	suite: { persist: 'local', persistScope: 'suite' },
+	session: { persist: 'session' }
+}))
+	test(`two tabs of one page: each stores only the keys it changed (${name})`, () => {
+		const { stores: s } = stores();
+		const values = () => readPersistedPageState('u1', 'p', 's', s).values;
+		openTab(s).set('town', 'no', persist);
+		const a = openTab(s);
+		const b = openTab(s);
+		a.set('town', 'yes');
+		b.set('clock', '1');
+		assert.deepEqual(values(), { town: 'yes' }, 'a key without persist changes nothing stored');
+		b.set('sort', 'price', persist);
+		assert.deepEqual(values(), { town: 'yes', sort: 'price' }, 'another remembered key leaves town alone');
+		b.set('sort', '');
+		assert.deepEqual(values(), { town: 'yes' }, 'an emptied value removes only its key');
+		a.set('sort', 'name', persist);
+		b.set('town', 'no', { persist: false });
+		assert.deepEqual(values(), { sort: 'name' }, 'persist: false removes only its key');
+		a.set('town', 'back', persist);
+		b.set('town', 'b only');
+		assert.deepEqual(values(), { sort: 'name', town: 'back' }, 'a forgotten key is forgotten once');
+	});
+
+test('a tab writes nothing on opening, and a step with persist writes even an unchanged value', () => {
+	const { local, stores: s } = stores();
+	openTab(s).set('town', 'no', { persist: 'local' });
+	const b = openTab(s);
+	openTab(s).set('town', 'yes');
+	b.set('town', 'no', { persist: 'local' });
+	assert.equal(readPersistedPageState('u1', 'p', 's', s).values.town, 'no');
+	let writes = 0;
+	const write = local.setItem.bind(local);
+	local.setItem = (key, value) => { writes++; write(key, value); };
+	openTab(s).set('clock', '1');
+	assert.equal(writes, 0);
+	b.set('town', 'no', { persist: 'session' });
+	assert.equal(local.length, 0, 'a move to the other store takes the old copy away');
+});
+
+test('an address value is stored once; stored keys the page could not show stay', () => {
+	const { stores: s } = stores();
+	const town = () => readPersistedPageState('u1', 'p', 's', s).values.town;
+	openTab(s).set('town', 'no', { persist: 'local' });
+	const linked = openTab(s, { town: 'maybe' });
+	assert.equal(town(), 'maybe');
+	openTab(s).set('town', 'yes');
+	linked.set('clock', '1');
+	assert.equal(town(), 'yes');
+	// Too many keys for the page's limit: it shows the address alone.
+	const kept = beginPageState(readPersistedPageState('u1', 'p', 's', s), { other: '1' });
+	keepPageState(kept, 'u1', 'p', 's', { other: '1' }, s);
+	assert.equal(town(), 'yes');
 });
 
 const LOCAL: PersistMode = { storage: 'local', scope: 'page' };
