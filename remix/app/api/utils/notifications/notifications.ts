@@ -217,7 +217,8 @@ export const emitNotificationOnce = (eventKey: string, resolve: () => Promise<Em
 
 /**
  * Save one notification under an id that the caller derives from its request, then deliver it like any
- * other. Returns false when that id was saved before. A storage failure throws: the caller reports it.
+ * other, after this has answered. Returns false when that id was saved before. A storage failure
+ * throws: the caller reports it.
  */
 export const emitNotificationWithId = async (shareId: string, input: EmitNotificationInput): Promise<boolean> => {
   try { await (await getThingsCollection()).insertOne({ ...notificationDoc(input, new Date()), shareId } as any); }
@@ -230,8 +231,7 @@ export const emitNotificationWithId = async (shareId: string, input: EmitNotific
     }
     await maybeEmailNotification(input).catch(() => {});
   });
-  waitUntil(task);
-  await task;
+  waitUntil(task.catch(() => {}));
   return true;
 };
 

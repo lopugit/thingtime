@@ -20,6 +20,8 @@ import { StorageMutationError } from '../storage/storageCore';
 import { runAction, type ActionOperationPolicy } from '../actions/execute';
 import { emitQuestionNotification, markQuestionNotificationRead } from '../notifications/questions';
 import { isOpenQuestion } from './overviewCore';
+import { withGatewayWork } from '../deployment/environmentGateway';
+import { waitUntil } from '@vercel/functions';
 import { REPORT_ACTION_ROLES, privateReportingAcl, reportingDigest, reportingUuid, validReportingWorkspace, type ReportAction, type ReportingWorkspace } from './reportingCore';
 import type { TokenPermissionId } from '../auth/permissions';
 
@@ -272,8 +274,11 @@ export async function agentReporting(request: Request, input: any) {
         const final = await things.findOne(receiptFilter as any);
         if (final?.crystal.status === 'complete' || (final?.crystal.status === 'failed' && final.crystal.noDataEffects === true)) await things.updateOne({ ...filter, 'crystal.activeOperation': input.requestId } as any, { $unset: { 'crystal.activeOperation': '' } });
       }
-      // The report is saved and the task is free again: a slow push holds nothing up.
-      for (const id of touchedQuestions) await syncQuestionNotification(things, binding, verified.character, ownerId, id);
+      // The report is saved and the task is free again. A push can take longer than
+      // an agent waits for its answer, so the notification goes on after the reply.
+      if (touchedQuestions.length) waitUntil(withGatewayWork(async () => {
+        for (const id of touchedQuestions) await syncQuestionNotification(things, binding, verified.character, ownerId, id);
+      }).catch(() => {}));
     }
   } catch (error) {
     if (error instanceof ReportingError) return fail(error.status, error.message);
