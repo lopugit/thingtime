@@ -534,7 +534,7 @@ const renderNode = (node: HtmlThingNode, key: React.Key, depth: number, state: R
 		if (state.neighbour) Object.assign(props, { loading: 'eager', fetchPriority: 'low' });
 		if (preload) return <PreloadingImage key={key} {...props} preload={preload} />;
 	}
-	const draw = (rootRef: RenderState['rootRef']): React.ReactNode => {
+	const draw = (): React.ReactElement<any> => {
 		if (props['data-tt-reorder'] && state.live && !state.displayOnly && !state.editing && !VOID_TAGS.has(tag) && !REORDER_SKIP_TAGS.has(tag))
 			return (
 				<TemplateReorder key={key} tag={tag} props={props} rootRef={rootRef}>
@@ -560,7 +560,9 @@ const renderNode = (node: HtmlThingNode, key: React.Key, depth: number, state: R
 		return React.createElement(tag, { ...props, key, ...(rootRef ? { ref: rootRef } : {}) }, slotted(props, renderChildren(node.children, depth + 1, state)));
 	};
 	const kept = state.live && !state.displayOnly && !state.editing && !VOID_TAGS.has(tag) && props['data-tt-keep-scroll'];
-	return kept ? <KeptScroll key={key} name={kept} outer={rootRef}>{draw}</KeptScroll> : draw(rootRef);
+	// Drawn here, not inside KeptScroll: the draw budget counts each element once, in order.
+	const drawn = draw();
+	return kept ? <KeptScroll key={key} name={kept} outer={rootRef}>{drawn}</KeptScroll> : drawn;
 };
 
 /** data-tt-keep-scroll on a live element: a ref that remembers its scroll position
@@ -577,8 +579,10 @@ const useKeptScroll = (name: unknown, outer?: React.Ref<any>): ((element: Elemen
 	}, [key, outer]);
 	return key ? ref : undefined;
 };
-function KeptScroll({ name, outer, children }: { name: unknown; outer?: (element: Element | null) => void; children: (ref?: (element: Element | null) => void) => React.ReactNode }) {
-	return <>{children(useKeptScroll(name, outer) ?? outer)}</>;
+function KeptScroll({ name, outer, children }: { name: unknown; outer?: (element: Element | null) => void; children: React.ReactElement<any> }) {
+	const ref = useKeptScroll(name, outer);
+	// An element takes `ref`; TemplateReorder, TemplateSnap and RevealElement pass `rootRef` on to theirs.
+	return ref ? React.cloneElement(children, typeof children.type === 'string' ? { ref } : { rootRef: ref }) : children;
 }
 
 /** data-tt-reveal on a template node: scroll it into view when its bound value

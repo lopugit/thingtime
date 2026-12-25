@@ -26,7 +26,7 @@ const row = {
 	},
 	children: [
 		{ tag: 'span', props: { style: { flex: 1 } }, children: ['{item.title}'] },
-		press('open', 'Open', { op: 'batch', steps: [set('view', 'detail'), set('rows', '')] })
+		press('open', 'Open', set('view', 'detail'))
 	]
 };
 const rows = { ttEach: { arg: 'result.items', ...(virtual ? { virtualize: { estimate: 44, overscan: 400 } } : {}), node: row } };
@@ -48,7 +48,9 @@ const list = {
 const detail = { tag: 'section', props: { className: 'detail', style: { padding: '16px' } }, children: [
 	{ tag: 'h2', children: ['A place'] },
 	press('back', 'Back to the list', set('view', 'list')),
-	press('pick-5', 'Pick row 5', set('picked', 'row-5'))
+	press('pick-5', 'Pick row 5', set('picked', 'row-5')),
+	// The rows are gone only after the list is: a list that loses its rows while it shows is at its top.
+	...(late ? [{ tag: 'tt-effect', props: { on: 'mount', run: set('rows', '') } }] : [])
 ] };
 const render = { tag: 'main', children: [
 	{ tag: 'nav', props: { style: { display: 'flex', gap: '8px', padding: '8px 16px' } }, children: [

@@ -291,7 +291,7 @@ test('it goes with ttReorder, ttSnap and data-tt-reveal on one element: their wr
 		const Probe = () => {
 			const kept = (HtmlThingRenderer as any).type({ node }).props.children;
 			assert.equal(kept.type.name, 'KeptScroll');
-			const drawn = kept.props.children(() => {});
+			const drawn = kept.props.children;
 			name = typeof drawn.type === 'string' ? drawn.type : drawn.type.name;
 			return null;
 		};

@@ -261,7 +261,7 @@ try {
 		await own.page.locator('#row-200').waitFor({ state: 'attached' });
 		await own.page.waitForTimeout(400);
 		assert.ok((await own.top()) < 200, label(`the rows came and the list stayed with the person: ${await own.top()}`));
-		// With rows under the finger: a scroll while it waits is theirs, and is what is remembered.
+		// From then on the person's own position is what is remembered.
 		await own.personScrolls(300);
 		const chosen = await own.rest();
 		assert.ok(chosen > 100 && chosen < 1500, label(`the person scrolled to ${chosen}`));
