@@ -13,6 +13,8 @@ import { quietStyle, quietSx } from '~/theme/quiet';
 import { useTimelineDraft } from '~/timeline/useTimelineDraft';
 import { openThingHistory } from '~/components/Timeline/TimelineHost';
 import { useTimelineSession } from '~/timeline/TimelineProvider';
+import type { ReviewedDocument } from '~/api/utils/things/contentReview';
+import { saidBy } from '~/utils/contentReview';
 
 // The editor for a saved Thing's data, drawn inline in the Thing data section of
 // its /thing page. Fields mode is the nested layout of the Thingtime primitive;
@@ -46,6 +48,8 @@ function Editor({ id, actor, onClose, onSaved, initialMode = 'fields' }: React.C
  const [source, setSource] = React.useState('');
  const [draftBase, setDraftBase] = React.useState<string | null>(null);
  const [mode, setMode] = React.useState<Mode>(initialMode);
+ // An own Action that waits for approval. All of it is shown here, so this save can approve it.
+ const [waits, setWaits] = React.useState<ReviewedDocument | null>(null);
  const [olderDrafts, setOlderDrafts] = React.useState(false);
  const [error, setError] = React.useState('');
  const [saving, setSaving] = React.useState(false);
@@ -79,6 +83,9 @@ function Editor({ id, actor, onClose, onSaved, initialMode = 'fields' }: React.C
    // Kinds written only by their own endpoints (apps, app data) say so before any typing.
    const writable = validateThingtimeCrystal(response.thing.thingtime, response.thing.crystal);
    if (writable.ok === false && writable.status === 403) throw new Error(`${writable.error}. Edit it on its own page.`);
+   if (response.thing.thingtime.includes('action')) void apiRef.current.v1.things.review([id]).then(({ documents: [read] }) => {
+    if (!cancelled && read && !read.approved) setWaits(read);
+   }).catch(() => {});
    setThing(response.thing); if (!restored.current) { setDraftBase(response.thing.updatedAt); setSource(JSON.stringify(response.thing.crystal, null, 2)); }
   }).catch((failure: Error) => { if (!cancelled) setError(failure.message); });
   return () => { cancelled = true; active.current = false; };
@@ -114,7 +121,7 @@ function Editor({ id, actor, onClose, onSaved, initialMode = 'fields' }: React.C
    await accountDraft.flush();
    const draftEventId = await draft.flush();
    if (!active.current) return;
-   const response = await apiRef.current.v1.things.update({ id, thingtime: withBuilderThingKind(thing.thingtime, thing.crystal), crystal: parsed, replaceCrystal: true, expectedUpdatedAt: draftBase, expectedActor: actor });
+   const response = await apiRef.current.v1.things.update({ id, thingtime: withBuilderThingKind(thing.thingtime, thing.crystal), crystal: parsed, replaceCrystal: true, expectedUpdatedAt: draftBase, expectedActor: actor }, waits ? { ownerEdit: waits.hash } : undefined);
    if (!response?.ok) throw new Error(response?.error || 'Could not save the definition');
    await draft.release(draftEventId);
    const readback = await apiRef.current.v1.things.get({ id });
@@ -133,9 +140,10 @@ function Editor({ id, actor, onClose, onSaved, initialMode = 'fields' }: React.C
    <Box as="button" type="button" sx={quietSx('buttonPlain')} onClick={() => openThingHistory(id, thing?.thingtime)}>History</Box>
    <Flex marginLeft="auto" gap="8px" align="center" wrap="wrap" justify="flex-end">
     <Box as="button" type="button" sx={quietSx('buttonPlain')} disabled={saving} onClick={() => { if (!pending.current) onClose(); }}>Cancel</Box>
-    <Box as="button" type="button" sx={quietSx('buttonPrimary')} aria-busy={saving || undefined} disabled={saving || !thing || !!parseError || !parsed || staleDraft} onClick={() => void save()}>{saving ? 'Saving…' : 'Save'}</Box>
+    <Box as="button" type="button" sx={quietSx('buttonPrimary')} aria-busy={saving || undefined} disabled={saving || !thing || !!parseError || !parsed || staleDraft} onClick={() => void save()}>{saving ? 'Saving…' : waits ? 'Save and approve' : 'Save'}</Box>
    </Flex>
   </Flex>
+  {waits ? <Text role="status" fontSize="sm">This Action changed and waits for your approval. {saidBy(waits.savedBy)} All of it is shown below, and it runs as you. Saving approves it.</Text> : null}
   {staleDraft ? <Flex role="alert" gap="8px" wrap="wrap" align="center"><Text fontSize="sm">This saved Thing changed since your draft, or its original version is unknown. Your draft is preserved. Open History to compare.</Text><Box as="button" type="button" sx={quietSx('buttonQuiet')} disabled={saving} onClick={() => void selectSavedVersion()}>Use latest saved version</Box></Flex> : null}
   {recoverable.length ? <Box display="grid" role="group" aria-label="Unsaved drafts">
    {(olderDrafts ? recoverable : recoverable.slice(0, 1)).map((event, index) => <Box key={event.id} sx={draftLine}>

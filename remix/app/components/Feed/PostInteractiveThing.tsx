@@ -7,7 +7,8 @@ import React from 'react';
 import { Box, Text } from '@chakra-ui/react';
 import { ThingView } from '~/components/Thingtime/ThingView';
 import { LiveTemplate, useComponentArgValues, useThingSource } from '~/components/Builder/liveComponent';
-import { WebpageRuntimeProvider } from '~/components/Builder/webpageRuntime';
+import { DrawnContent } from '~/components/Actions/drawn';
+import { WebpageRuntimeProvider, useStableWebpageRuntime } from '~/components/Builder/webpageRuntime';
 import { WebpageBlocksRenderer } from '~/components/Builder/WebpageBlocksRenderer';
 import { useWebpageDraft } from '~/components/Builder/useWebpage';
 import { useActionRunConfirm } from '~/components/Actions/ActionRunConfirm';
@@ -47,7 +48,8 @@ function LinkedPage({ thing }: { thing: ThingsThing }) {
   const target = React.useMemo(() => ({ kind: 'id' as const, id: thing.id }), [thing.id]);
   // Viewing an attachment must not make it Lopu's active builder target.
   const page = useWebpageDraft(target, { editable: false });
-  return page.resolved ? <WebpageBlocksRenderer blocks={page.blocks} componentsByRef={page.componentsByRef} interactive /> : <Text fontSize="sm" color="var(--tt-muted)">{page.loading ? 'Opening page…' : 'Open this page to view its content.'}</Text>;
+  const runtime = useStableWebpageRuntime();
+  return page.resolved ? <DrawnContent root={page.resolved.page?.id ?? null} documents={page.drawn} refresh={page.refresh} reload={runtime.refresh}><WebpageBlocksRenderer blocks={page.blocks} componentsByRef={page.componentsByRef} interactive /></DrawnContent> : <Text fontSize="sm" color="var(--tt-muted)">{page.loading ? 'Opening page…' : 'Open this page to view its content.'}</Text>;
 }
 export function PostInteractiveThing({ thing, compact, bare }: { thing: ThingsThing; compact?: boolean; bare?: boolean }) {
   const user = useCurrentUser();
@@ -64,7 +66,7 @@ export function PostInteractiveThing({ thing, compact, bare }: { thing: ThingsTh
   if (!component && !webpage) return <ThingView subjectId={thing.id} thing={thingPresentationData(thing.crystal)} compact={compact} bare={bare} />;
   // Reuse the canonical runtime: visitors execute only the shared read-only
   // composition, and owner mutations still go through the action confirmation.
-  return <WebpageRuntimeProvider key={`${user?.id || 'anonymous'}:${thing.id}`} pageId={thing.id} pageKey={typeof thing.crystal.pageKey === 'string' ? thing.crystal.pageKey : null} suiteKey={null} source={owner ? 'user' : 'system'} shared={!owner}>
+  return <WebpageRuntimeProvider key={`${user?.id || 'anonymous'}:${thing.id}`} pageId={thing.id} pageKey={typeof thing.crystal.pageKey === 'string' ? thing.crystal.pageKey : null} suiteKey={null} source={owner ? 'user' : 'system'} shared={!owner} drawn={{ updatedAt: thing.updatedAt }}>
     <Box minW={0}>{component ? <LinkedComponent thing={thing} /> : <LinkedPage thing={thing} />}</Box>
   </WebpageRuntimeProvider>;
 }

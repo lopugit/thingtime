@@ -25,6 +25,7 @@ import { buildComponentsByRef, type ComponentsByRef, type ComponentThingLike } f
 import type { WebpageBlock, WebpageCrystal, WebpageSaveOptions } from './webpageBlocks';
 import { useTimelineDraft } from '~/timeline/useTimelineDraft';
 import { repairAppLayoutBlocks } from '~/schemas/thingtimeApp/appLayout';
+import type { DrawnDocuments } from '~/utils/contentReview';
 import type { TimelineEvent } from '~/timeline/contract';
 import { useTimelineSession } from '~/timeline/TimelineProvider';
 
@@ -49,6 +50,8 @@ export type ResolvedWebpage = {
 	featureLimits?: FeatureLimits;
 	delegation?: PageDelegation;
 	appData?: PageAppData;
+	/** The statements of what was read, for a run from it (Actions/drawn.tsx). */
+	drawn?: DrawnDocuments;
 };
 
 const targetQuery = (target: WebpageTarget): string => {
@@ -92,7 +95,8 @@ export const loadWebpageClient = async (target: WebpageTarget, signal?: AbortSig
 					? { activationSchedule: data.activationSchedule } : {}),
 				...(data.featureLimits === undefined ? {} : { featureLimits: featureLimitsFromWire(data.featureLimits) }),
 				...(Array.isArray(data.delegation?.actions) ? { delegation: data.delegation as PageDelegation } : {}),
-				...(Array.isArray(data.appData?.actions) ? { appData: data.appData as PageAppData } : {})
+				...(Array.isArray(data.appData?.actions) ? { appData: data.appData as PageAppData } : {}),
+				...(data.drawn && data.drawn.root === data.page?.id ? { drawn: data.drawn.documents as DrawnDocuments } : {})
 			}
 		};
 	} catch {
@@ -179,7 +183,9 @@ export const mergeSavedWebpage = (prev: ResolvedWebpage | null, thing: LopuSaved
 			...(linkKey ? { linkKey } : {})
 		},
 		source: 'user',
-		componentsByRef: prev?.componentsByRef || {}
+		componentsByRef: prev?.componentsByRef || {},
+		// The save brought no statement, so its first run reads the page again.
+		...(prev?.drawn ? { drawn: { ...prev.drawn, [id]: null } } : {})
 	};
 };
 
@@ -197,6 +203,8 @@ export type UseWebpageDraft = {
 	setBlocks: (next: WebpageBlock[]) => void;
 	dirty: boolean;
 	componentsByRef: ComponentsByRef;
+	/** The statements of the page and of each Component drawn on it. */
+	drawn?: DrawnDocuments;
 	// Edits to Components on this page (their template and the arguments they
 	// take), keyed by Component Thing ID. Save writes each one to its
 	// Component Thing. Absent on drafts that cannot write Components, such as
@@ -279,10 +287,10 @@ export const saveComponentEdit = async (
 	componentId: string,
 	edit: ComponentCrystalEdit,
 	expectedUpdatedAt?: unknown
-): Promise<{ ok: true; thing: any } | { ok: false; error: string }> => {
+): Promise<{ ok: true; thing: any; drawn?: { documents: DrawnDocuments } } | { ok: false; error: string }> => {
 	try {
 		const resp = await update({ id: componentId, crystal: edit, ...(typeof expectedUpdatedAt === 'string' ? { expectedUpdatedAt } : {}) });
-		if (resp?.ok) return { ok: true, thing: resp.thing };
+		if (resp?.ok) return { ok: true, thing: resp.thing, ...(resp.drawn ? { drawn: resp.drawn } : {}) };
 		if (resp?.status === 409) return { ok: false, error: COMPONENT_CONFLICT_MESSAGE };
 		return { ok: false, error: resp?.error ? `Component not saved: ${resp.error}` : 'Component not saved.' };
 	} catch (err: any) {
@@ -307,6 +315,8 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 	const [blocks, setBlocksState] = React.useState<WebpageBlock[]>([]);
 	const [dirty, setDirty] = React.useState(false);
 	const [extraComponents, setExtraComponents] = React.useState<ComponentsByRef>({});
+	// Statements of what was added or saved here after the page was read.
+	const [extraDrawn, setExtraDrawn] = React.useState<DrawnDocuments>({});
 	const [componentEdits, setComponentEdits] = React.useState<Record<string, ComponentCrystalEdit>>({});
 	const componentEditsRef = React.useRef(componentEdits); componentEditsRef.current = componentEdits;
 	const componentFencesRef = React.useRef<Record<string, string | undefined>>({});
@@ -357,6 +367,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 		setResolved(null);
 		setBlocksState([]);
 		setExtraComponents({});
+		setExtraDrawn({});
 		clearComponentEdits();
 		setDirty(false);
 		setError(false);
@@ -401,6 +412,10 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 				setDirty(false);
 				dirtyRef.current = false;
 				setExtraComponents({});
+				setExtraDrawn({});
+			} else for (const [ref, component] of Object.entries(componentsRef.current)) {
+				// The draft stays, so a part added here that still waits is read again by itself.
+				if (component && extraDrawnRef.current[component.id] === null && !componentEditsRef.current[component.id]) void readComponent(ref, component.id);
 			}
 			// A dirty draft retains both its content AND its original save fence.
 			// Adopting a newer updatedAt alone would authorize a silent overwrite.
@@ -432,6 +447,8 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 	}, [scopeKey, historyEditable]);
 
 	const componentsRef = React.useRef<ComponentsByRef>({});
+	const extraDrawnRef = React.useRef(extraDrawn); extraDrawnRef.current = extraDrawn;
+	const drawn = React.useMemo(() => resolved?.drawn && { ...resolved.drawn, ...extraDrawn }, [resolved?.drawn, extraDrawn]);
 	const componentsByRef = React.useMemo(() => {
 		const all: ComponentsByRef = { ...(resolved?.componentsByRef || {}), ...extraComponents };
 		if (!Object.keys(componentEdits).length) return all;
@@ -460,11 +477,26 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 	}, [hasComponentEdits]);
 
 	componentsRef.current = componentsByRef;
+	/** One Component with its statement, from the same read. */
+	const readComponent = React.useCallback(async (ref: string, id: string): Promise<boolean> => {
+		const generation = generationRef.current;
+		const resp: any = await apiRef.current.v1.things.get({ id }).catch(() => null);
+		const thing = resp?.thing || resp?.things?.[0];
+		if (generation !== generationRef.current || !thing?.crystal?.render) return false;
+		componentsRef.current = { ...componentsRef.current, [ref]: thing };
+		setExtraComponents((prev) => ({ ...prev, [ref]: thing }));
+		setExtraDrawn((prev) => ({ ...prev, [thing.id]: resp.drawn?.documents?.[thing.id] ?? null }));
+		return true;
+	}, []);
 	const addComponent = React.useCallback((ref: string, component: ComponentThingLike | null) => {
 		if (scopeRef.current !== scopeKey) return;
 		componentsRef.current = { ...componentsRef.current, [ref]: component };
 		setExtraComponents((prev) => ({ ...prev, [ref]: component }));
-	}, [scopeKey]);
+		if (component?.id) {
+			setExtraDrawn((prev) => ({ [component.id]: null, ...prev }));
+			void readComponent(ref, component.id);
+		}
+	}, [scopeKey, readComponent]);
 
 	const ensureComponent = React.useCallback(
 		async (ref: string) => {
@@ -473,23 +505,11 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 			if (componentsByRef[ref]) return;
 			// exact shareId first, then the seeded platform doc
 			for (const id of [ref, `component-${ref}`]) {
-				try {
-					const resp: any = await apiRef.current.v1.things.get({ id });
-					if (generation !== generationRef.current) return;
-					const thing = resp?.thing || resp?.things?.[0];
-					if (thing?.crystal?.render) {
-						componentsRef.current = { ...componentsRef.current, [ref]: thing };
-						setExtraComponents((prev) => ({ ...prev, [ref]: thing }));
-						return;
-					}
-				} catch {
-					// fall through to the next candidate
-				}
-				if (generation !== generationRef.current) return;
+				if (await readComponent(ref, id) || generation !== generationRef.current) return;
 			}
 			setExtraComponents((prev) => ({ ...prev, [ref]: prev[ref] ?? null }));
 		},
-		[componentsByRef, scopeKey]
+		[componentsByRef, scopeKey, readComponent]
 	);
 
 	// Saves announce themselves so caches elsewhere (SiteBlocksHost's per-path
@@ -543,6 +563,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 				const saved = { ...stored, id: componentId, crystal: { ...stored?.crystal, ...resp.thing?.crystal, ...edit }, updatedAt: resp.thing?.updatedAt ?? stored?.updatedAt };
 				const refs = Object.entries(componentsRef.current).filter(([, component]) => component?.id === componentId).map(([ref]) => ref);
 				setExtraComponents((prev) => ({ ...prev, ...Object.fromEntries(refs.map((ref) => [ref, saved])) }));
+				setExtraDrawn((prev) => ({ ...prev, [componentId]: resp.drawn?.documents[componentId] ?? null }));
 				// The saved copy is the new base: a later edit, or one typed during
 				// this save, fences on it.
 				componentFencesRef.current = { ...componentFencesRef.current, [componentId]: saved.updatedAt };
@@ -659,7 +680,8 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 									timelineHeadId: resp?.thing?.timelineHeadId ?? page.timelineHeadId,
 									acl: nextAcl,
 									...(nextLinkKey ? { linkKey: nextLinkKey } : { linkKey: undefined })
-								}
+								},
+								...(prev.drawn ? { drawn: { ...prev.drawn, [page.id]: resp.drawn?.documents?.[page.id] ?? null } } : {})
 							}
 							: prev;
 					});
@@ -849,6 +871,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 		dirty: hasPendingEdits(dirty, componentEdits),
 		repaired,
 		componentsByRef,
+		drawn,
 		componentEdits,
 		editComponentRender,
 		editComponentArgs,

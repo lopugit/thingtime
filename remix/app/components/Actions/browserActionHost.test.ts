@@ -1,3 +1,4 @@
+import { RENDERED_RUN_VERSION } from '~/schemas/browserActions';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createBrowserActionHost, readActionResponse, finishBrowserAction } from './browserActionHost';
@@ -120,14 +121,16 @@ test('child preparation negotiates URI-expression support before transport and a
  let calls = 0;
  const transport = (async (_url, init) => {
   calls++;
-  assert.equal(JSON.parse(String(init?.body)).executionVersion, '1.53.0');
+  const body = JSON.parse(String(init?.body));
+  assert.equal(body.executionVersion, RENDERED_RUN_VERSION);
+  assert.deepEqual(body.drawn, { root: 'caller', documents: {} }, 'a child names the Action that calls it');
   return Response.json({ok:true,status:'prepared'});
  }) as typeof fetch;
  const unsupported = createBrowserActionHost(() => 'actor', transport, async (feature, minimum) => {
   if(feature === 'api.actions-run' && !capabilitySatisfies('1.39.0',minimum)) throw new Error('URI expressions unavailable');
  });
- await assert.rejects(unsupported.prepare('child', {}, 'actor', signal()), /URI expressions unavailable/);
+ await assert.rejects(unsupported.prepare('child', {}, 'actor', signal(), 'caller'), /URI expressions unavailable/);
  assert.equal(calls, 0);
- await createBrowserActionHost(() => 'actor', transport, async () => {}).prepare('child', {}, 'actor', signal());
+ await createBrowserActionHost(() => 'actor', transport, async () => {}).prepare('child', {}, 'actor', signal(), 'caller');
  assert.equal(calls, 1);
 });

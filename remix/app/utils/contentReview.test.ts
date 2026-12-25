@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { createApiFailure } from '~/hooks/apiFailure';
+import { connectionsWithoutRuns, namedActions, reviewRefusal, reviewTitle, stillWaiting } from './contentReview';
+
+test('a refusal names what waits, thrown or answered, and nothing else is one', () => {
+	const body = { error: 'Look at it', reason: 'review_needed', review: { path: '/thing/page', documents: ['page', 7, 'part'] } };
+	assert.deepEqual(reviewRefusal(createApiFailure({ status: 409, payload: body })), ['page', 'part']);
+	assert.deepEqual(reviewRefusal({ status: 'error', ...body }), ['page', 'part']);
+	assert.deepEqual(reviewRefusal({ reason: 'review_needed' }), []);
+	for (const other of [null, 'x', { reason: 'activation-page-changed' }, createApiFailure({ status: 409, payload: { ...body, reason: 'other' } })]) assert.equal(reviewRefusal(other), null);
+	assert.equal(createApiFailure({ status: 409, payload: { ...body, reason: 'activation-page-changed' } }).review, undefined);
+});
+
+test('after a new read only what it did not find approved, and what it does not hold, may wait', () => {
+	assert.deepEqual(stillWaiting(['page', 'action'], { page: 'statement', part: null }), ['part', 'action']);
+	assert.deepEqual(stillWaiting(['page'], { page: 'statement' }), []);
+	assert.deepEqual(stillWaiting(['page'], {}), ['page']);
+});
+
+test('the review names the Actions that load by themselves and those that a control starts', () => {
+	const content = {
+		blocks: [{ props: { source: { action: 'list-rows', inputs: { action: 'x' } } }, children: [{ ttAction: 'save-row' }, { ttAction: '$ui' }] }],
+		activationAction: { action: 'open-day' }
+	};
+	assert.deepEqual(namedActions(content), { loads: ['list-rows', 'open-day'], runs: ['x', 'save-row'] });
+	assert.deepEqual(namedActions(null), { loads: [], runs: [] });
+});
+
+test('the second way out names only an own connection that may not run Actions', () => {
+	const read = (own: boolean, savedBy: any) => ({ id: 'a', kind: 'webpage', name: 'A', own, approved: false, hash: 'h', content: null, savedBy });
+	const connection = { by: 'connection', name: 'Notes app', runsActions: false };
+	assert.deepEqual(connectionsWithoutRuns([read(true, connection), read(true, connection)] as any), ['Notes app']);
+	assert.deepEqual(connectionsWithoutRuns([read(false, connection), read(true, { ...connection, runsActions: true }), read(true, { by: 'connection' }), read(true, { by: 'person', name: 'kim' })] as any), []);
+	assert.equal(reviewTitle([{ name: 'Home', kind: 'webpage' }]), '“Home” changed');
+	assert.equal(reviewTitle([{ name: '', kind: 'action' }]), '“Untitled action” changed');
+});

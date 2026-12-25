@@ -111,3 +111,11 @@ test('post creation carries the full-width choice', () => {
 	assert.equal(payload.width, 'full');
 	assert.equal('width' in JSON.parse(JSON.stringify(buildThingCreateRequestPayload({ type: 'text', text: 'A post' }))), false);
 });
+
+test('a create names the Component that its content was made from', () => {
+	const args = { thingtime: ['component'], crystal: { name: 'Part' }, madeFrom: 'source' };
+	const send = (value: Record<string, unknown>) => JSON.parse(JSON.stringify(buildThingCreateRequestPayload(value)));
+	assert.equal(send(args).madeFrom, 'source');
+	assert.equal('madeFrom' in send(args).crystal, false);
+	assert.equal('madeFrom' in send({ ...args, madeFrom: undefined }), false);
+});

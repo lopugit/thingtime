@@ -1,5 +1,6 @@
 import type { RunScope } from '~/api/utils/actions/runScope';
-import { usedPartsHash } from '~/utils/ownerEdit';
+import { usedPartsHash, usedPartsRequests } from '~/utils/ownerEdit';
+import type { ReviewedDocument } from '~/api/utils/things/contentReview';
 import type { ShareChange } from '~/components/Sharing/shareItemsCore';
 import { hasPostMediaStyling, POST_MEDIA_STYLE_REQUIREMENTS } from '~/schemas/attachmentPresentation';
 import { postThingReferences } from '~/components/Feed/postThingReferences';
@@ -1638,6 +1639,18 @@ export function useApi() {
         },
         [asyncFetcher, character]
       ),
+      // what waits for this person's approval, and the approval of exactly what was shown
+      review: useCallback(async (ids: string[]): Promise<{ documents: ReviewedDocument[]; missing: boolean }> => {
+        await requireThingtimeCapability('api.things-review', '1.0.0');
+        const documents: ReviewedDocument[] = [];
+        for (let at = 0; at < ids.length; at += 100) documents.push(...(await getJson(`/api/v1/things/review${toQuery({ ids: ids.slice(at, at + 100).join(',') })}`)).documents);
+        return { documents, missing: documents.length < ids.length };
+      }, [getJson]),
+      approve: useCallback(async (shown: { id: string; hash: string }[]) => {
+        await requireThingtimeCapability('api.things-review', '1.0.0');
+        for (const documents of usedPartsRequests(shown))
+          await asyncFetcher.submit({ documents }, { action: '/api/v1/things/review', ownerEdit: await usedPartsHash(documents), errorContext: 'approve these changes' });
+      }, [asyncFetcher]),
       renameLibrary: useCallback(async (args: { id: string; displayTitle: string; expectedUpdatedAt?: string }) => {
         await requireThingtimeCapability('api.things', '1.27.0');
         return asyncFetcher.submit(args, { action: '/api/v1/things', method: 'PATCH' });

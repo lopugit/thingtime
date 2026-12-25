@@ -14,6 +14,7 @@ type ApiFailureOptions = {
 	attachmentRetryable?: boolean;
 	lopuGateCode?: LopuGateCode;
 	lopuBalanceMicros?: number;
+	review?: { documents: string[] };
 };
 
 export type AttachmentRetryCode =
@@ -58,6 +59,8 @@ export class ThingtimeApiError extends Error {
 	readonly retryable: boolean | undefined;
 	// the account balance a 402 LOPU_NO_CREDITS refusal reports (micro-USD)
 	readonly balanceMicros: number | undefined;
+	// what waits for this person's approval when a run answers `review_needed`
+	readonly review: { documents: string[] } | undefined;
 
   constructor(message: string, options: ApiFailureOptions = {}) {
     super(message);
@@ -74,6 +77,7 @@ export class ThingtimeApiError extends Error {
 		this.code = options.attachmentCode ?? options.lopuGateCode;
 		this.retryable = options.attachmentRetryable;
 		this.balanceMicros = options.lopuBalanceMicros;
+		this.review = options.review;
   }
 }
 
@@ -117,6 +121,11 @@ const lopuGateMetadata = (record: Record<string, unknown> | null) => {
 		lopuGateCode: code as LopuGateCode,
 		lopuBalanceMicros: typeof balance === 'number' && Number.isFinite(balance) ? Math.round(balance) : undefined
 	};
+};
+
+const reviewMetadata = (record: Record<string, unknown> | null) => {
+	const documents = record?.reason === 'review_needed' ? payloadRecord(record.review)?.documents : null;
+	return Array.isArray(documents) ? { documents: documents.filter((id): id is string => typeof id === 'string') } : undefined;
 };
 
 const diagnosticMetadata = (record: Record<string, unknown> | null) => {
@@ -207,7 +216,8 @@ export const createApiFailure = (input: ApiFailureInput): ThingtimeApiError => {
 		attachmentCode: attachmentRetry.attachmentCode,
 		attachmentRetryable: attachmentRetry.attachmentRetryable,
 		lopuGateCode: lopuGate.lopuGateCode,
-		lopuBalanceMicros: lopuGate.lopuBalanceMicros
+		lopuBalanceMicros: lopuGate.lopuBalanceMicros,
+		review: reviewMetadata(record)
   });
 };
 

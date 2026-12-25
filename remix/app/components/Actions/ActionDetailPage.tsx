@@ -17,7 +17,9 @@ import {
 	Textarea
 } from '@chakra-ui/react';
 import { ArrowLeft, ExternalLink, Play } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { reviewRefusal } from '~/utils/contentReview';
+import { ReviewNotice } from './ContentReview';
 
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
@@ -114,6 +116,9 @@ const RunPanel = ({ action, onRan }: { action: ActionThing; onRan?: () => void }
 	React.useEffect(() => setValues(defaults), [defaults]);
 	const [running, setRunning] = React.useState(false);
 	const [lastRun, setLastRun] = React.useState<RunResponse | null>(null);
+	// A saved notification opens this page with ?review=1.
+	const [searchParams] = useSearchParams();
+	const [review, setReview] = React.useState<{ ids: string[]; asked: number } | null>(() => (searchParams.get('review') === '1' ? { ids: [action.id], asked: 0 } : null));
 
 	const run = React.useCallback(async () => {
 		setRunning(true);
@@ -126,6 +131,8 @@ const RunPanel = ({ action, onRan }: { action: ActionThing; onRan?: () => void }
 				inputs[name] = descriptor.type === 'number' ? Number(value) : descriptor.type === 'json' ? parseActionJson(value) : value;
 			}
 			const response = (await apiRef.current.v1.actions.run({ action: action.id, inputs })) as RunResponse;
+			const waits = reviewRefusal(response);
+			if (waits) { setLastRun(null); setReview((before) => ({ ids: waits, asked: (before?.asked ?? 0) + 1 })); return; }
 			setLastRun(response);
 			onRan?.();
 			if (response?.history?.status === 'incomplete') {
@@ -136,6 +143,8 @@ const RunPanel = ({ action, onRan }: { action: ActionThing; onRan?: () => void }
 				lopuRef.current({ title: 'Run finished with an error 🧯', description: response?.error || undefined, status: 'error' });
 			}
 		} catch (error: any) {
+			const waits = reviewRefusal(error);
+			if (waits) { setLastRun(null); setReview((before) => ({ ids: waits, asked: (before?.asked ?? 0) + 1 })); return; }
 			const message = error?.error || error?.message || 'The run request failed';
 			setLastRun({ ok: false, status: 'error', error: message });
 			lopuRef.current({ title: 'That didn’t work 😔', description: message, status: 'error' });
@@ -152,6 +161,7 @@ const RunPanel = ({ action, onRan }: { action: ActionThing; onRan?: () => void }
 					Run action
 				</Button>
 			</Flex>
+			{review ? <Box mx={{ base: -4, md: -5 }} mb={3}><ReviewNotice key={review.ids.join()} ids={review.ids} asked={review.asked} onApproved={() => setReview(null)} /></Box> : null}
 			{descriptors.length ? (
 				<Stack spacing={3}>
 					{descriptors.map((descriptor) => {

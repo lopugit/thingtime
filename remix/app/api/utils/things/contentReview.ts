@@ -1,6 +1,7 @@
 import { patScopeCovers } from '../auth/patScopes';
 import { findUserById } from '../auth/users';
 import { getSessionsCollection, getThingsCollection, withMongoTransaction } from '../mongodb/collections';
+import { saidBy } from '~/utils/contentReview';
 import { emitSystemNotification } from '../notifications/notifications';
 import { readTimelineEntries } from '../timeline/repository';
 import { approvalContent, approvalHash, approvalKind, approveContent, copyWaits, firstQuestion, isBuiltIn, readApprovals, readSavedBy, type ReviewNeeded, type SavedLast } from './contentApproval';
@@ -39,11 +40,6 @@ const savedLast = async (doc: ThingDoc, approverId: string): Promise<SavedLast> 
 	if (saved?.via === 'credential') return saved.appId ? app(saved.appId) : saved.tokenId ? connection(approverId, saved.tokenId) : { by: 'connection' };
 	return { by: saved?.via === 'session' ? 'you' : 'unknown' };
 };
-const saidBy = ({ by, name }: SavedLast): string =>
-	by === 'you' ? 'You saved last, after another change.' :
-	by === 'person' ? `${name ? `@${name}` : 'Another person'} saved last.` :
-	by === 'connection' ? `${name ? `Your connection “${name}”` : 'An app or token'} saved last.` :
-	by === 'action' ? 'An Action saved last.' : by === 'chat' ? 'Lopu saved last, in a chat.' : 'An app or token saved last.';
 
 /** The documents of these that this person may approve: their own, and what they may
  * read of the parts that a page or an Action of theirs can use. */
@@ -121,7 +117,7 @@ export const askForReview = async (viewer: Person, waits: ReviewNeeded, tell = !
 		if (first >= 0) {
 			const names = pending.filter((_entry, index) => asked[index]).map(({ doc }) => `“${typeof doc.crystal?.name === 'string' && doc.crystal.name ? doc.crystal.name : 'Untitled'}”`);
 			await emitSystemNotification({
-				recipientId: viewer.id, type: 'action-run', outcome: 'error', title: 'A change waits for your approval', href: waits.review.path, targetId: pending[first].doc.shareId,
+				recipientId: viewer.id, type: 'action-run', outcome: 'error', title: 'A change waits for your approval', href: `${waits.review.path}?review=1`, targetId: pending[first].doc.shareId,
 				preview: `${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''} changed, so an Action did not run. ${said}`
 			});
 		}

@@ -174,7 +174,7 @@ test('what waits for its owner', { skip: !(base && mongoUrl) && 'Set TT_SHARED_T
 		await waits(press(go.id, home.id), [part]);
 		const asked = await questions(part);
 		assert.equal(asked.length, 1);
-		assert.equal(asked[0].crystal.href, `/thing/${home.id}`);
+		assert.equal(asked[0].crystal.href, `/thing/${home.id}?review=1`);
 		assert.match(asked[0].crystal.preview, /“Claude on my Mac”/);
 		assert.equal(JSON.stringify([refused, asked]).includes(connection.id), false, 'the id of the connection stays on the server');
 		await approve([part]);

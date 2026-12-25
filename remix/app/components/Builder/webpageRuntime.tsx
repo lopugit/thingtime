@@ -19,6 +19,7 @@ import { isSelectionKey, localQueryParams, reducePageSelection, reducePageState,
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
 import type { PageDelegation } from '~/api/utils/actions/delegatedRun';
 import type { PageAppData } from '~/api/utils/actions/appDataRun';
+import { DrawnContent, type Drawn } from '../Actions/drawn';
 import { PageAppDataContext, usePageAppData, type AppDataPress } from './pageAppData';
 import { PageDelegationContext, loadsForOwner, pressIsSettled, usePageDelegation } from './pageDelegation';
 import { scrollToTarget } from '../Kinds/reveal';
@@ -225,6 +226,7 @@ export const WebpageRuntimeProvider = ({
 	appData: resolvedAppData,
 	activation: savedActivation,
 	edit = null,
+	drawn,
 	children
 }: {
 	pageId: string | null;
@@ -243,6 +245,8 @@ export const WebpageRuntimeProvider = ({
 	// The activation that WebpageActivation runs on this page, if any.
 	activation?: ResolvedWebpageActivation | null;
 	edit?: PageEditSession | null;
+	// What this draws, when it is not the page `pageId` itself, and its statements.
+	drawn?: Partial<Drawn>;
 	children: React.ReactNode;
 	enabled?: boolean;
 }) => {
@@ -572,6 +576,7 @@ export const WebpageRuntimeProvider = ({
 		<PageDelegationContext.Provider value={enabled ? shownDelegation : null}>
 		<PageAppDataContext.Provider value={enabled ? appData : null}>
 			<ComponentDragBoundary resetKey={identity}>
+			<DrawnContent root={pageId} reload={refresh} {...drawn}>
 			{shared ? (
 				<SharedMediaProvider linkKey={linkKey} sharedRoot={pageId || undefined}>
 					{children}
@@ -579,6 +584,7 @@ export const WebpageRuntimeProvider = ({
 			) : (
 				children
 			)}
+			</DrawnContent>
 			</ComponentDragBoundary>
 		</PageAppDataContext.Provider>
 		</PageDelegationContext.Provider>
