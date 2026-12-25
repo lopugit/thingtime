@@ -1011,8 +1011,8 @@ const compactInputs = (inputs: Record<string, unknown>): string => {
 
 // the summary names the inputs too, so the approval (and the model's
 // re-call) is unambiguous about WHICH run was approved
-export const actionConfirmation = (input: { action: string; inputs: Record<string, unknown> }, program: { id: string; name: string; actionKey: string | null }): LopuConfirmationAction => ({
-  key: `run_action:${program.id}:${stableInputHash(input.inputs)}`,
+export const actionConfirmation = (input: { action: string; inputs: Record<string, unknown> }, program: { id: string; name: string; actionKey: string | null; hash: string }): LopuConfirmationAction => ({
+  key: `run_action:${program.id}:${program.hash}:${stableInputHash(input.inputs)}`,
   tool: 'run_action',
   summary: boundedSummary(`Run the action "${program.name}"${program.actionKey ? ` (${program.actionKey})` : ''} with inputs ${compactInputs(input.inputs)}`),
   subject: { id: program.id, kind: 'action', name: program.name }

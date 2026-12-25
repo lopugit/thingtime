@@ -1,5 +1,7 @@
 import React from 'react';
 
+import { topLayerHeld } from './topLayer';
+
 // Scroll-to-element helpers shared by template nodes, Builder blocks, in-page
 // #id links and the $ui scroll operation. Nothing here navigates, polls,
 // changes focus without being asked, or reads anything but the page's own DOM.
@@ -100,7 +102,7 @@ export const useReveal = (ref: React.RefObject<Element | null>, value: unknown, 
 	const behavior = options.behavior;
 	const block = options.block;
 	React.useLayoutEffect(() => {
-		if (!enabled || !revealRequested(value)) return;
+		if (!enabled || !revealRequested(value) || topLayerHeld()) return;
 		ref.current?.scrollIntoView({ behavior: behavior === undefined ? 'auto' : scrollBehavior(behavior), block: scrollBlock(block, 'nearest'), inline: 'nearest' });
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- ref is stable; reveal again only when the bound value changes
 	}, [enabled, value]);

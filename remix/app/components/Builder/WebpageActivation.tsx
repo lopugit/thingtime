@@ -9,11 +9,13 @@ import {
 	nextWebpageActivationBoundary, webpageActivationKey, webpageActivationQuery,
 	WEBPAGE_ACTIVATION_REQUIREMENTS, type ResolvedWebpageActivation as ActivationBinding
 } from '~/schemas/webpageActivation';
+import { useDrawn } from '../Actions/drawn';
+import { reviewRefusal } from '~/utils/contentReview';
 import { activationMayHaveWritten } from './activationWait';
 import { loadWebpageClient } from './useWebpage';
 import { useWebpageRuntime } from './webpageRuntime';
 
-type State = { identity: object; binding: string; key: string; phase: 'running' | 'error' | 'done'; attempts: number; scheduleChanged?: boolean; revision?: string; rereading?: boolean };
+type State = { identity: object; binding: string; key: string; phase: 'running' | 'error' | 'done'; attempts: number; scheduleChanged?: boolean; waits?: boolean; revision?: string; rereading?: boolean };
 
 /** The result of a page's activation while the Builder has the page open. Saving
  * the page and going through Layout or Builder do not open it again. */
@@ -52,8 +54,9 @@ export function WebpageActivation({ binding, revision, scheduleRevision, refresh
 	const attempted = React.useRef<{ identity: object; binding: string; keys: Set<string> } | null>(null);
 	// The opening that already had its one automatic new run.
 	const recovered = React.useRef<object | null>(null);
-	const current = React.useRef({ runtime, binding, bindingKey, api, revision });
-	current.current = { runtime, binding, bindingKey, api, revision };
+	const { refused, cleared } = useDrawn();
+	const current = React.useRef({ runtime, binding, bindingKey, api, revision, refused });
+	current.current = { runtime, binding, bindingKey, api, revision, refused };
 	const retry = React.useRef<(() => void) | undefined>(undefined);
 	const rearm = React.useRef<(() => void) | undefined>(undefined);
 	// The identity whose first run was already due; that one alone can leave
@@ -118,9 +121,9 @@ export function WebpageActivation({ binding, revision, scheduleRevision, refresh
 			runState.current = state;
 			setVisibleState(state);
 			const active = () => stillCurrent() && runState.current === state;
-			const finish = (phase: State['phase'], scheduleChanged = false) => {
+			const finish = (phase: State['phase'], scheduleChanged = false, waits = false) => {
 				if (!active()) return;
-				const next = { ...state, phase, scheduleChanged, rereading: false };
+				const next = { ...state, phase, scheduleChanged, waits, rereading: false };
 				runState.current = next;
 				setVisibleState(next);
 				settleActivation();
@@ -160,6 +163,14 @@ export function WebpageActivation({ binding, revision, scheduleRevision, refresh
 					}
 					finish('done');
 				} catch (error) {
+					// Nothing ran. The review of the page starts it (the effect on `cleared`).
+					const waits = reviewRefusal(error);
+					if (waits) {
+						if (!active()) return;
+						finish('error', false, true);
+						void current.current.refused(waits).catch(() => {});
+						return;
+					}
 					const scheduleChanged = error instanceof ThingtimeApiError && error.status === 409 && error.reason === 'activation-schedule-changed';
 					const recover = active() && recovered.current !== identity;
 					if (recover && error instanceof ThingtimeApiError && error.status === 409 && error.reason === 'activation-page-changed') {
@@ -235,8 +246,20 @@ export function WebpageActivation({ binding, revision, scheduleRevision, refresh
 		settleActivation();
 	}, [landedReads, revision, identity, bindingKey, settleActivation]);
 
+	const clearedBefore = React.useRef(cleared);
+	React.useEffect(() => {
+		if (clearedBefore.current === cleared) return;
+		clearedBefore.current = cleared;
+		const waiting = runState.current;
+		if (!waiting?.waits || waiting.identity !== identity) return;
+		attempted.current?.keys.delete(waiting.key);
+		runState.current = null;
+		setVisibleState(null);
+		rearm.current?.();
+	}, [cleared, identity]);
+
 	const state = visibleState?.identity === identity && (visibleState.binding === bindingKey || visibleState.rereading) ? visibleState : null;
-	if (!state || state.phase === 'done') return null;
+	if (!state || state.phase === 'done' || state.waits) return null;
 	return (
 		<Flex align="center" gap={2} px={3} py={1} wrap="wrap">
 			{state.phase === 'running' ? (

@@ -7,9 +7,11 @@ import { getRequestMongoEndpoint } from '../mongodb/endpoint';
 import { getHomeThingsCollection } from '../mongodb/collections';
 import { AI_TASK_KIND } from './backgroundTaskCore';
 import { getGatewaySettings } from '../deployment/environmentGateway';
+import { writtenByProgram } from '../timeline/mutationContext';
 import { runLopuContinuation } from './continuationWorkflow.server';
 
-type WorkflowGrant = { input: Record<string, any>; url: string; sessionId: string };
+/** `program`: an Action sent the request, so no later part is the owner's own work. */
+type WorkflowGrant = { input: Record<string, any>; url: string; sessionId: string; program?: true };
 // Only an authenticated HTTP admission may mint this grant. Workflow arguments
 // contain an opaque task id, never prompts, bearer tokens, cookies or providers.
 export const admitLopuWorkflow = async (request: Request, row: any, input: any, user: NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>) => {
@@ -19,7 +21,7 @@ export const admitLopuWorkflow = async (request: Request, row: any, input: any, 
 	const claims = token ? await verifyJwt(token) : null;
 	if (!claims || claims.sub !== user.id) return { ok: false as const, error: 'Sign in again before starting server management.' };
 	const things = await getHomeThingsCollection();
-	const grant: WorkflowGrant = { input, url: request.url, sessionId: claims.jti };
+	const grant: WorkflowGrant = { input, url: request.url, sessionId: claims.jti, ...(writtenByProgram() ? { program: true as const } : {}) };
 	const stored = await things.updateOne(
 		{ shareId: row.shareId, ownerId: user.id, thingtime: AI_TASK_KIND, cancelRequested: { $ne: true }, 'crystal.workflowStatus': 'running' },
 		{ $set: { workflowInput: new Binary(Buffer.from(JSON.stringify(grant))),

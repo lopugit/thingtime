@@ -69,13 +69,15 @@ test('the Thing that answers to a name that several hold', { skip: !base && 'Set
 	};
 
 	// Every place that finds a Thing by a name, and the id or the value it used.
+	// An Action that a limited credential made waits for its owner, and the refusal names it.
+	const usedBy = (answer: Json) => answer.review?.documents[0] ?? answer.result;
 	type Place = { name: string; kind: Kind; ask: (name: string) => Promise<unknown>; tells?: 'value' };
 	const places: Place[] = [
-		{ name: 'an Action, run by key', kind: 'action', tells: 'value', ask: async (name) => (await run(owner, name)).result },
-		{ name: 'an Action, called by key from an Action', kind: 'action', tells: 'value', ask: async (name) => (await run(owner, (await save(owner, 'action', calling(name), PRIVATE)).id)).result },
+		{ name: 'an Action, run by key', kind: 'action', tells: 'value', ask: async (name) => usedBy(await run(owner, name)) },
+		{ name: 'an Action, called by key from an Action', kind: 'action', tells: 'value', ask: async (name) => usedBy(await run(owner, (await save(owner, 'action', calling(name), PRIVATE)).id)) },
 		{ name: 'an Action, pressed on a page of its owner', kind: 'action', tells: 'value', ask: async (name) => {
 			const page = await save(owner, 'webpage', { name: 'P', blocks: [button(name)] }, PRIVATE);
-			return (await run(owner, name, { source: 'component', page: page.id })).result;
+			return usedBy(await run(owner, name, { source: 'component', page: page.id }));
 		} },
 		{ name: 'an Action, pressed by a visitor of a shared page', kind: 'action', tells: 'value', ask: async (name) => {
 			const page = await save(owner, 'webpage', { name: 'P', blocks: [button(name)] }, PUBLIC);
@@ -94,7 +96,10 @@ test('the Thing that answers to a name that several hold', { skip: !base && 'Set
 		{ name: 'a page by key, for its owner', kind: 'webpage', ask: async (name) => (await resolve(`id=${name}`, owner)).page?.id },
 		{ name: 'a page by key, for another person', kind: 'webpage', ask: async (name) => (await resolve(`id=${name}`, visitor)).page?.id }
 	];
-	const uses = async ({ ask, tells, name: place }: Place, name: string, thing: Json, label = place) => assert.equal(await ask(name), tells ? thing.crystal.name : thing.id, label);
+	const uses = async ({ ask, tells, name: place }: Place, name: string, thing: Json, label = place) => {
+		const used = await ask(name);
+		assert.equal(used, tells && used !== thing.id ? thing.crystal.name : thing.id, label);
+	};
 
 	const origin = 'https://ranking.example';
 	const { data: app } = await request('/api/v1/apps', 'POST', { name: 'Ranking', origins: [origin] }, owner);

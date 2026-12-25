@@ -532,7 +532,7 @@ const TemplateElementInspector = ({ draft, component, element, onElement }: {
 		setConverting(true);
 		try {
 			if (usesThingArguments(converted.component)) await requireThingtimeCapability('api.things', THING_ARGUMENT_REQUIREMENTS['api.things']);
-			const resp: any = await api.v1.things.create({ thingtime: ['component'], crystal: { name, render: converted.component.render, ...(converted.component.args.length ? { args: converted.component.args } : {}) }, acl: ['tt:user'] });
+			const resp: any = await api.v1.things.create({ thingtime: ['component'], crystal: { name, render: converted.component.render, ...(converted.component.args.length ? { args: converted.component.args } : {}) }, acl: ['tt:user'], madeFrom: component.id });
 			if (!resp?.ok) throw new Error(resp?.error || 'The new Component was not saved.');
 			draft.editComponentRender!(component.id, converted.render);
 			select(null);

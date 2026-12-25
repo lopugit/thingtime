@@ -204,7 +204,7 @@ const LivePane = ({
 				data-testid="demo-live-pane"
 				data-live="true"
 			>
-				<WebpageRuntimeProvider pageId={pageId} pageKey={pageKey} suiteKey={suiteKey} source={source} onInstall={onInstall}>
+				<WebpageRuntimeProvider pageId={pageId} pageKey={pageKey} suiteKey={suiteKey} source={source} onInstall={onInstall} drawn={{ code: true }}>
 					<Box width="100%" maxWidth="960px" marginX="auto" minWidth={0}>
 						<WebpageBlocksRenderer {...rendererProps} />
 					</Box>

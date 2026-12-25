@@ -32,9 +32,11 @@ async function runLopuPartAdmitted(rootId: string, previousRequestId: string | n
 	const { executeBackgroundTask, startBackgroundTask } = await import('./backgroundTasks');
 	const { canAutomaticallyResume, continuationContext, continuationRequestId, LOPU_CONTINUE_PROMPT } = await import('./continuationCore');
 
+	const { withProgramRequest } = await import('../timeline/mutationContext');
+
 	const things = await getHomeThingsCollection();
 	const root = await things.findOne({ shareId: rootId, thingtime: AI_TASK_KIND });
-	let grant: { input: Record<string, any>; url: string; sessionId: string } | null = null;
+	let grant: { input: Record<string, any>; url: string; sessionId: string; program?: true } | null = null;
 	try {
 		grant = root?.workflowInput instanceof Binary ? JSON.parse(Buffer.from(root.workflowInput.value()).toString('utf8')) : null;
 	} catch {
@@ -43,6 +45,8 @@ async function runLopuPartAdmitted(rootId: string, previousRequestId: string | n
 	if (!root || root.cancelRequested || !grant) return { next: null, reason: 'stopped', delay: 0 };
 	const user = await resolveSessionUser(grant.sessionId, root.ownerId);
 	if (!user || user.temporary || user.accountKind !== 'user') return { next: null, reason: 'stopped', delay: 0 };
+	const answer = (req: Request) => replyAsUser(req, user, { actor: null, resolveActionActor: () => resolveSessionUser(grant.sessionId, root.ownerId) });
+	const reply = (req: Request) => (grant.program ? withProgramRequest(() => answer(req)) : answer(req));
 	const input = previousRequestId
 		? {
 				chatId: root.targetId,
@@ -73,7 +77,7 @@ async function runLopuPartAdmitted(rootId: string, previousRequestId: string | n
   if (!reserved.matchedCount) return {next:null,reason:'stopped',delay:0};
  }
 	if (!task) {
-		const accepted = await startBackgroundTask(request, (req) => replyAsUser(req, user, { actor: null, resolveActionActor: () => resolveSessionUser(grant.sessionId, root.ownerId) }), {
+		const accepted = await startBackgroundTask(request, reply, {
 			user,
 			scope: root.taskScope,
 			rootTaskId: rootId,
@@ -111,7 +115,7 @@ async function runLopuPartAdmitted(rootId: string, previousRequestId: string | n
    // Another delivery finished between our stale read and this claim. Fall
    // through to acknowledged-reservation cleanup and its saved checkpoint.
   } else {
-   await executeBackgroundTask(request, (req) => replyAsUser(req, user, { actor: null, resolveActionActor: () => resolveSessionUser(grant.sessionId, root.ownerId) }), task, user, JSON.stringify(input));
+   await executeBackgroundTask(request, reply, task, user, JSON.stringify(input));
    task = await things.findOne({ shareId: task.shareId, thingtime: AI_TASK_KIND });
   }
 	}
