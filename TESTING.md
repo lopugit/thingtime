@@ -10604,6 +10604,13 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
 - [ ] Select a block with a long inspector and scroll the Builder drawer to the
       bottom, at desktop and 360 px. Transfer is as tall as Save (32px), not
       squeezed to the height of its text.
+- [ ] At 360 px, scroll the Builder drawer to its end and keep scrolling. The
+      page behind the drawer does not move.
+- [ ] Add an argument to a Component block, switch it to Number, click the
+      field and type 42. The field reads 42, not 042.
+- [ ] Select a Component block the page can resolve. The inspector names it in
+      the heading and shows no id line. A block whose Component cannot be found
+      still shows its reference.
 - [ ] Open structure for the whole page, up to parent and this block. Each scope
       shows the correct live subtree. Selecting a row selects that exact page
       block and opens its inspector, even if the same block was selected before
