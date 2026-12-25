@@ -281,6 +281,10 @@ not fit into the rest of a window begins in the first later window that has room
 for it. The time between two windows is off. A drive can end one window and its
 stop begin the next.
 
+- The drive back waits as well: when a stop ends at 10:34 and the drive back takes 34
+  minutes, a window until 11:00 is too short, so it begins at 16:00. The solver uses
+  as few days as it can and then drives as little as it can, and does not count
+  where somebody spends the time off.
 - `windows` replaces `dayStart`, `dayEnd` and `maxMinutesPerDay`. Sending `windows`
   with one of them, in `days` or in one entry of `days.dates`, returns 400. An
   entry with `windows` replaces the hours of `days` for its date, and an entry with
