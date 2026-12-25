@@ -8241,18 +8241,16 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       Authorization-carrying request, so without the Vary a warm anon entry
       reaches a fenced token without the origin ever being asked. Same
       section F.
-- [ ] Hidden visibility ('hidden', acl ['tt:hidden','tt:user'] + random
-      linkKey): composer/post-menu offer 🕵️ Hidden; the created/edited thing
-      returns owner-only linkKey (never in non-owner projections); anonymous
-      GET ?id= 404s without the key, 200s with ?key=<linkKey>, wrong keys stay
-      blind; the post never appears in the public feed, other users' profile
-      view, or search — the owner still sees it in their own feed/listings;
-      body.key admits other users to comment/react/save/share; PATCHing the
-      audience away from hidden kills the link INSTANTLY, and re-hiding mints
-      a FRESH key (old links stay dead — key rotation on every entry into
-      hidden); "Copy hidden link 🕵️" in the post menu copies
-      /post/<id>?key=<linkKey> and the /post page threads ?key= through to
-      the API. Covered by section G of `node scripts/verify-pat-tokens.mjs`.
+- [ ] Hidden visibility ('hidden', acl ['tt:hidden','tt:user']): the created or
+      edited thing returns an owner-only linkKey, never in another person's
+      projection. Anyone opens it by its address (GET ?id= answers 200 without
+      a key, PR #860), can comment and react there, and older ?key= links still
+      open. It never appears in the public feed, in another person's view of
+      the profile or in search; the owner still sees it in their own feed and
+      listings. PATCHing the audience away from hidden closes the address and
+      every link INSTANTLY, for reading and for comments. Setting it to hidden
+      again mints a new key and opens the address again. Covered by section G
+      of `node scripts/verify-pat-tokens.mjs`.
 - [ ] GET bridge (/api/v1/get + per-token allowGet, "Works via GET links 🌍"
       in the minter): only tokens minted with the tick resolve there (others
       403), the token rides ?token= (Bearer also accepted, cookies NEVER —

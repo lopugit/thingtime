@@ -17,6 +17,9 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   spinner took a line of its own, so the page sat 32 px lower until the Action
   finished and a press could land on the wrong control. It now lies over the top
   of the page. — Claude (AI)
+- 2026-12-26: **The access-token check script passes again.** Eight of its checks
+  in `verify-pat-tokens.mjs` expected older answers for hidden links, large bodies
+  and private Things. No product change. — Claude (AI)
 
 - 2026-12-26: **A new cloud file follows the same rule for a chosen id as every
   new Thing** (`api.files` 1.13.3). — Claude (AI)
