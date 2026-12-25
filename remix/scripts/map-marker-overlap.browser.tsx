@@ -20,6 +20,7 @@ import type { WebpageBlock } from '../app/components/Builder/webpageBlocks';
 // ?named is a map of made-up stops with a name under each pin, out of order; ?labels
 // and ?order set markerOverlapLabels and markerOverlapOrderPath;
 // ?scale sets markerScale and puts Place 4 beside Place 1, inside its box;
+// ?plain draws markers without a button, with a title and a :hover rule;
 // ?controls draws zoom buttons and an attribution as the SDK does.
 const search = new URLSearchParams(window.location.search);
 const DEGREE = 1024; // pixels per degree at zoom 10
@@ -135,6 +136,7 @@ fixture.points = search.has('named') ? named() : search.has('plan') ? [...spread
 ];
 
 const pin = { id: 'pin', type: 'element', tag: 'button', props: { type: 'button', 'data-tt-action': '$ui', 'data-tt-action-inputs': { op: 'query', params: { place: '{point.id}' } }, 'aria-label': '{point.label}', className: 'pin', style: { background: '{point.color}' } }, children: [{ id: 'pin-text', type: 'element', tag: 'span', text: '{point.markerLabel}' }, ...(search.has('named') ? [{ id: 'pin-name', type: 'element', tag: 'span', props: { 'data-tt-map-overlap-label': 'true', className: 'name' }, text: '{point.label}' }] : [])] };
+const plain = { id: 'plain', type: 'element', tag: 'div', text: '{point.markerLabel}', props: { title: '{point.label}', className: 'pin plain', style: { background: '{point.color}' } } };
 const draft = { id: 'draft', type: 'element', tag: 'input', props: { name: 'draft', 'aria-label': 'Draft for {point.label}', className: 'draft' } };
 // 220 px for four markers and 44 for two; other counts lie between.
 const wide = { id: 'wide', type: 'element', tag: 'span', part: 'overlap', text: '{markerGroup.count}', props: { style: { display: 'block', width: { ttExpr: ['if', { ttExpr: ['eq', '{markerGroup.count}', 4] }, '220px', { ttExpr: ['if', { ttExpr: ['eq', '{markerGroup.count}', 2] }, '20px', { ttExpr: ['concat', { ttExpr: ['add', 30, { ttExpr: ['mul', 13, { ttExpr: ['mod', '{markerGroup.count}', 7] }] }] }, 'px'] }] }] } } } };
@@ -145,7 +147,7 @@ const styled = (map: unknown) => (search.has('styled') ? [{ id: 'style', type: '
 const blocks = (points: unknown[]) => styled([
 	{ id: 'map', type: 'element', tag: 'tt-mapbox', props: { title: 'Places', vaultId: 'synthetic-vault', height: Math.min(640, window.innerHeight), center: [145, -37], zoom: Number(search.get('zoom') || 10), fitBounds: false, points, ...(search.has('pad') ? { fitPadding: { top: 90, right: 20, bottom: 120, left: 20 } } : {}),
 		...(search.has('scale') ? { markerScale: Number(search.get('scale')) } : {}), ...(search.has('overlap') ? { markerOverlap: search.get('overlap') } : {}), ...(search.has('labels') ? { markerOverlapLabels: search.get('labels') } : {}), ...(search.has('order') ? { markerOverlapOrderPath: search.get('order') } : {}), onMapClick: [{ op: 'query', params: { place: 'none' } }] },
-	children: [...(search.has('pins') ? [] : [pin, ...(search.has('draft') ? [draft] : [])]), ...(search.has('other') ? [other] : []), ...(search.has('wide') ? [wide] : []), ...(search.has('slot') ? [slot] : []), ...(search.has('long') ? [long] : [])] }
+	children: [...(search.has('pins') ? [] : [search.has('plain') ? plain : pin, ...(search.has('draft') ? [draft] : [])]), ...(search.has('other') ? [other] : []), ...(search.has('wide') ? [wide] : []), ...(search.has('slot') ? [slot] : []), ...(search.has('long') ? [long] : [])] }
 ]) as unknown as WebpageBlock[];
 
 const refs = {};

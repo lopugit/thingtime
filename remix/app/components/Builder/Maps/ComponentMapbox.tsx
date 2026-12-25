@@ -70,10 +70,12 @@ type MapProps = {
 };
 
 // The SDK positions the unscaled anchor. Its empty area can overlap another
-// marker or the map after scaling. Only authored interaction targets hit-test.
+// marker or the map after scaling. What the marker draws takes the pointer; a
+// template that turns it off keeps it on its interaction targets.
 // Mapbox GL writes an inline pointer-events: auto on the anchor, hence !important.
 const markerHitTargets = `
 	div[data-tt-map-point] { pointer-events: none !important; }
+	:where(div[data-tt-map-point] > [data-tt-map-marker-visual] > *) { pointer-events: auto; }
 	div[data-tt-map-point] :where(
 		button, a[href], input, select, textarea, label, summary,
 		audio[controls], video[controls], [data-tt-menu-slot="target"],

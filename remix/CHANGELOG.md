@@ -15,9 +15,8 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 - 2026-12-25: **Map markers no longer block the marker beside them.** The empty
   box around a `tt-mapbox` marker took the mouse, so a small marker's neighbour
-  could not be hovered or pressed. Now only the buttons, links, fields and other
-  action targets in a marker take the pointer (`api.webpages-resolve` 1.42.1).
-  **Claude (AI)**
+  could not be hovered or pressed. Now only what a marker draws takes the
+  pointer (`api.webpages-resolve` 1.42.1). **Claude (AI)**
 - 2026-12-25: **Map grids can follow the route order on screen.** Each route stop
   of a `tt-mapbox` carries `point.position`, its place in the order shown over
   the whole route, also for a suggested order that is not saved. Set
