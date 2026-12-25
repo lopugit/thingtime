@@ -98,6 +98,53 @@ A plan of one day is one route. On 6 routes of 100 stops, `tiered` without `days
 or with one listed day drove 1.6% further than the same route without days in
 1.7.1, and 5.1% in the worst case. In 1.7.2 that is 0.2% and 0.8%.
 
+## Full days first
+
+`days.fill:'front'` (1.8.0) moves stops to earlier days until none fits there any
+more, so a short day is normally the last one ([rule](maps.md#full-days-first-apimaps-180)).
+These are 16 made-up routes of 51 stops in each row, seeds 1 to 8 in both layouts,
+where 70% of the stops have a priority. Each cell shows `driving` / `front`, added up
+over the 16 routes. Free time is what is left of the working hours on every day but
+the last.
+
+| Listed free days | Days | Driving, hours | Free time before the last day, hours | First days that end before 11:00 | Time, median |
+| --- | --- | --- | --- | --- | --- |
+| `prefer`, start point | 168 / 163 | 648.5 / 636.1 | 66.1 / 39.8 | 0 / 0 | 0.7 s / 1.2 s |
+| `prefer`, no start point | 133 / 133 | 346.8 / 350.6 | 57.6 / 29.4 | 0 / 0 | 0.7 s / 1.1 s |
+| `strict`, start point | 171 / 169 | 617.5 / 627.6 | 133.7 / 81.5 | 1 / 0 | 0.4 s / 0.9 s |
+| `strict`, no start point | 145 / 144 | 373.7 / 384.9 | 128.0 / 83.1 | 1 / 0 | 0.4 s / 1.2 s |
+| `tiered`, start point | 159 / 159 | 572.6 / 581.2 | 74.6 / 43.4 | 0 / 0 | 0.4 s / 1.0 s |
+| `tiered`, no start point | 142 / 142 | 395.6 / 406.4 | 78.4 / 47.5 | 0 / 0 | 0.4 s / 1.2 s |
+
+| `startDate` instead of `dates` | Days | Driving, hours | Free time before the last day, hours | First days that end before 11:00 | Time, median |
+| --- | --- | --- | --- | --- | --- |
+| `prefer`, start point | 172 / 165 | 656.9 / 648.7 | 84.7 / 37.6 | 0 / 0 | 0.4 s / 0.8 s |
+| `prefer`, no start point | 150 / 143 | 470.6 / 446.3 | 81.3 / 34.1 | 0 / 0 | 0.6 s / 0.9 s |
+| `strict`, start point | 176 / 169 | 629.2 / 626.3 | 153.8 / 81.6 | 0 / 0 | 0.4 s / 0.8 s |
+| `strict`, no start point | 170 / 163 | 552.2 / 554.0 | 168.3 / 82.1 | 1 / 0 | 0.4 s / 0.8 s |
+
+Per group, `front` drives between 5% less and 3% more, and leaves 35% to 58% less
+free time before the last day. `strict` keeps the most, because a less important
+stop has to wait for every more important one. No plan broke a rule. For
+`tiered` that includes the best places of the plan without `fill`.
+
+```sh
+npm --prefix remix run benchmark:route-quality -- --fill
+npm --prefix remix run benchmark:route-quality -- --fill --unlisted
+```
+
+Longer routes with listed free days, start point: 6 routes of 200 stops
+(`--sizes 200 --seeds 3`) and 2 of 1,000 (`--sizes 1000 --seeds 1`).
+
+| Stops | Days | Driving, hours | Free time before the last day, hours | Time, median |
+| --- | --- | --- | --- | --- |
+| 200, `prefer` | 213 / 211 | 714.8 / 707.3 | 67.4 / 42.2 | 0.6 s / 1.0 s |
+| 200, `strict` | 233 / 230 | 796.9 / 806.7 | 143.7 / 86.3 | 0.9 s / 1.8 s |
+| 200, `tiered` | 211 / 211 | 721.5 / 725.7 | 63.9 / 49.8 | 0.6 s / 1.6 s |
+| 1,000, `prefer` | 354 / 352 | 1,225.9 / 1,219.8 | 74.4 / 57.1 | 1.3 s / 1.9 s |
+| 1,000, `strict` | 368 / 364 | 1,240.9 / 1,241.4 | 145.1 / 97.7 | 2.1 s / 2.8 s |
+| 1,000, `tiered` | 339 / 338 | 1,052.5 / 1,053.2 | 83.3 / 72.3 | 1.2 s / 2.5 s |
+
 ## What changed in the solver
 
 - **Ruin and recreate.** Moving and swapping stops ends where no small step

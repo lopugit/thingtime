@@ -9824,9 +9824,13 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       (`https://metadata.google.internal`, `*.internal`, `*.local`) is refused
       with a 400 — the server must never be steerable at its own network by a
       signed-in user. `http://localhost:<port>` stays allowed for the
-      dev-against-dev flow above. Covered by `npm run test:deployments`
+      dev-against-dev flow above, on a local server only. Covered by `npm run test:deployments`
       (`app/api/utils/deployments/remote.test.ts`); this row is the live check
       that the route surfaces the refusal instead of attempting the fetch.
+- [ ] Health checks for unknown targets end at the CDN (on a preview or live):
+      `/api/v1/health/frontend?targetOrigin=http://localhost:22` answers 400
+      with no function call, and the status panel still shows Current Tab,
+      Development, Staging and Prod. Covered by `npm run test:vercel-config`.
 - [ ] Two isolated stacks for testing: second mongod (`mongod --port 27018
       --dbpath <tmp> --fork ...`) + second dev stack (`TT_WEB_PORT=11120
       TT_HMR_PORT=11121 TT_API_PORT=11122
@@ -18671,6 +18675,9 @@ separate from deterministic discovery/lease tests.
   only has `api.maps` 1.5.0: the client must not offer these fields there.
   `MAPS_FUZZ=25` runs the random checks on 25 times as many routes.
   `MAPS_TIMING=1` also fails when 200, 350 or 500 stops take 5 seconds.
+- [ ] Optimize with `days.fill:'front'` (`test:maps`): no stop of a later day fits
+  into an earlier day with work, there are never more days than without it, and
+  without the field, or with `driving`, the reply is the same as before.
 - [ ] After a change to the route search, measure it: `benchmark:route-quality`
   with seeds 1 and 2 compares days and distance with the numbers in
   `docs/route-plan-quality.md`, and other seeds show whether the change only fits
