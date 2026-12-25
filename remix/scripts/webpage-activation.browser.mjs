@@ -109,11 +109,16 @@ async function exercise(context, mode) {
 	blockNext = new Promise(resolveBlock => { release = resolveBlock; });
 	await page.reload();
 	await page.getByRole('status', { name: 'Preparing this page' }).waitFor();
+	const surfaceTop = () => page.getByTestId('seamless-page').evaluate(element => element.getBoundingClientRect().top + window.scrollY);
+	const waitingTop = await surfaceTop();
+	await page.screenshot({ path: join(screenshots, mode + '-preparing.png') });
 	await page.getByRole('button', { name: 'Choose different record' }).click();
 	await page.getByText('Selection: manual', { exact: true }).waitFor();
 	release();
 	await page.getByRole('status', { name: 'Preparing this page' }).waitFor({ state: 'hidden' });
 	await page.getByText('Selection: manual', { exact: true }).waitFor();
+	await page.screenshot({ path: join(screenshots, mode + '-prepared.png') });
+	assert.equal(waitingTop, await surfaceTop(), 'the page stays in place while its setup runs');
 
 	await page.goto(pagePath + '?selectedId=linked');
 	await page.getByRole('status', { name: 'Preparing this page' }).waitFor({ state: 'hidden' });
