@@ -19,6 +19,7 @@ dialog { position: fixed; inset: 0; margin: auto; width: min(512px, calc(100vw -
 	visibility: visible; background: var(--tt-card); color: var(--tt-ink); border-radius: var(--tt-radius-lg); box-shadow: var(--tt-shadow-popover); font: 400 15px/22px ${FONT}; }
 dialog[open] { display: flex; flex-direction: column; }
 dialog::backdrop { background: rgba(0, 0, 0, 0.48); }
+p { margin: 0; }
 h2 { margin: 0; padding: 16px 16px 8px; font-size: 16px; font-weight: 600; line-height: 24px; overflow-wrap: anywhere; outline: none; }
 .body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding-block: 0 8px; }
 .actions { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; }
@@ -33,22 +34,32 @@ export const appTokens = (style: Pick<CSSStyleDeclaration, 'getPropertyValue'>):
 	'--tt-font-heading': FONT, '--tt-font-body': FONT, '--tt-font-display': FONT, '--tt-font-mono': MONO
 });
 
-export const ReviewLayer = ({ title, busy, pressed, onClose, actions, children }: {
+/** An agreeing press counts only once what it agrees to has been on screen for this long. */
+const SHOWN_MS = 700;
+export const useShown = (what: unknown): boolean => {
+	const [shown, setShown] = React.useState<{ what: unknown } | null>(null);
+	React.useEffect(() => { const timer = setTimeout(() => setShown({ what }), SHOWN_MS); return () => clearTimeout(timer); }, [what]);
+	// Compared here, so that what is new counts as not shown in its first frame too.
+	return !!shown && shown.what === what;
+};
+
+export const ReviewLayer = ({ title, testId = 'content-review', busy = false, pressed, onClose, actions, children }: {
+	testId?: string;
 	/** The control whose press brought the review, for when its opener is gone after it. */
 	pressed?: React.RefObject<Element | null>;
-	title: string; busy: boolean; onClose: () => void; actions: React.ReactNode; children: React.ReactNode;
+	title: string; busy?: boolean; onClose: () => void; actions: React.ReactNode; children: React.ReactNode;
 }) => {
 	const [root, setRoot] = React.useState<ShadowRoot | null>(null);
 	const cache = React.useMemo(() => root && createEmotionCache(root), [root]);
 	React.useLayoutEffect(() => {
 		const host = document.createElement('div');
 		host.style.cssText = HOST;
-		host.setAttribute('data-testid', 'content-review');
+		host.setAttribute('data-testid', testId);
 		for (const name of EVENTS) host.addEventListener(name, stop);
 		document.body.append(host);
 		setRoot(host.attachShadow({ mode: 'open' }));
 		return () => host.remove();
-	}, []);
+	}, [testId]);
 	const dialog = React.useRef<HTMLDialogElement>(null), heading = React.useRef<HTMLHeadingElement>(null);
 	const titleId = React.useId();
 	React.useLayoutEffect(() => {

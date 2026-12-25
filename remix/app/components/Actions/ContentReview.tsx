@@ -5,7 +5,7 @@ import { QuietButton, QuietCopy, QuietDisclosure, QuietRegion, QuietRow, QuietSe
 import { useApi } from '~/hooks/useApi';
 import { quietStyle } from '~/theme/quiet';
 import { connectionsWithoutRuns, kindTitle, namedActions, NO_REVIEW, plainText, readWaiting, reviewTitle, saidBy, waitText } from '~/utils/contentReview';
-import { ReviewLayer } from './ReviewLayer';
+import { ReviewLayer, useShown } from './ReviewLayer';
 
 // The notice that changed content waits for the person who opened it, and the review
 // that shows all of it as text. Approving happens in the review alone and is bound to
@@ -33,15 +33,11 @@ const Shown = ({ document, first, open }: { document: ReviewedDocument; first: b
 	);
 };
 
-/** Approve answers a press only once this content has been on screen for this long. */
-const SHOWN_MS = 700;
-
 const ReviewDialog = ({ documents, lead, pressed, busy, problem, onApprove, onClose }: {
 	documents: ReviewedDocument[]; lead: string; pressed: React.RefObject<Element | null>; busy: boolean; problem: string; onApprove: () => void; onClose: () => void;
 }) => {
 	const connections = connectionsWithoutRuns(documents);
-	const [shown, setShown] = React.useState(false);
-	React.useEffect(() => { setShown(false); const timer = setTimeout(() => setShown(true), SHOWN_MS); return () => clearTimeout(timer); }, [documents]);
+	const shown = useShown(documents);
 	return (
 		<ReviewLayer title={reviewTitle(documents)} pressed={pressed} busy={busy} onClose={onClose} actions={<>
 			<QuietButton weight="buttonPlain" disabled={busy} onClick={onClose}>Not now</QuietButton>

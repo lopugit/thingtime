@@ -2,6 +2,7 @@ import React from 'react';
 
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
 import type { PageDelegation } from '~/api/utils/actions/delegatedRun';
+import { ReviewLayer, useShown } from '~/components/Actions/ReviewLayer';
 import { QuietButton, QuietRegion, QuietRow } from '~/components/Quiet';
 import { quietStyle } from '~/theme/quiet';
 
@@ -63,6 +64,8 @@ export const PageDelegationNotice = () => {
 	const delegation = React.useContext(PageDelegationContext);
 	const [busy, setBusy] = React.useState(false);
 	const [error, setError] = React.useState('');
+	const [asking, setAsking] = React.useState(false);
+	const shown = useShown(asking);
 	if (!delegation) return null;
 	const { owner, agreed, actions, choose, unknown } = delegation;
 	const loads = actions.some((action) => action.load && action.ready);
@@ -71,7 +74,7 @@ export const PageDelegationNotice = () => {
 	const set = async (next: boolean) => {
 		setBusy(true);
 		setError('');
-		try { await choose(next); }
+		try { await choose(next); setAsking(false); }
 		catch (failure: any) { setError(failure?.message || 'Could not save this. Try again.'); }
 		finally { setBusy(false); }
 	};
@@ -84,7 +87,7 @@ export const PageDelegationNotice = () => {
 							<span style={quietStyle('rowTitle')}>{agreed ? `Showing rows @${owner} shared with you` : `@${owner} shared rows with you`}</span>
 							<span style={quietStyle('rowHint')}>{agreed ? `@${owner} can see that you open this.` : `To load them when this app opens, agree once. @${owner} will see that you opened this.`}</span>
 						</span>
-						<QuietButton weight="buttonQuiet" disabled={busy} aria-busy={busy} onClick={() => void set(!agreed)}>{agreed ? 'Stop' : 'Agree and load'}</QuietButton>
+						<QuietButton weight="buttonQuiet" disabled={busy} aria-busy={busy} onClick={() => (agreed ? void set(false) : setAsking(true))}>{agreed ? 'Stop' : 'Load them'}</QuietButton>
 					</QuietRow>
 				)}
 				{unknown && (
@@ -98,8 +101,19 @@ export const PageDelegationNotice = () => {
 				)}
 				{!!pressed.length && <p style={quietStyle('rowHint', { padding: '8px 0' })}>Runs for @{owner} when you press it: {pressed.join(', ')}. @{owner} sees that you ran it.</p>}
 				{!!paused.length && <p style={quietStyle('rowHint', { padding: '8px 0' })}>Paused until @{owner} reviews it: {paused.join(', ')}.</p>}
-				{error && <p role="alert" style={quietStyle('rowHint', { color: 'var(--tt-danger)' })}>{error}</p>}
+				{error && !asking && <p role="alert" style={quietStyle('rowHint', { color: 'var(--tt-danger)' })}>{error}</p>}
 			</section>
+			{asking && !agreed && (
+				<ReviewLayer testId="page-load-consent" title={`Load what @${owner} shared with you?`} busy={busy} onClose={() => setAsking(false)} actions={<>
+					<QuietButton weight="buttonPlain" disabled={busy} onClick={() => setAsking(false)}>Not now</QuietButton>
+					<QuietButton weight="buttonPrimary" disabled={busy || !shown} aria-busy={busy} onClick={() => void set(true)}>Agree and load</QuietButton>
+				</>}>
+					<QuietRegion>
+						<p style={quietStyle('rowHint')}>This app then loads the rows each time you open it. @{owner} will see that you opened it. You can stop at any time.</p>
+						{error && <p role="alert" style={quietStyle('rowHint', { 'margin-top': '12px', color: 'var(--tt-danger)' })}>{error}</p>}
+					</QuietRegion>
+				</ReviewLayer>
+			)}
 		</QuietRegion>
 	);
 };

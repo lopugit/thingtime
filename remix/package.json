@@ -160,6 +160,7 @@
     "test:builder-edit-live:browser": "node scripts/builder-edit-live.browser.mjs",
     "test:notification-mutes:browser": "node scripts/notification-mutes.browser.mjs",
     "test:content-review:browser": "node scripts/content-review.browser.mjs",
+    "test:consent-layer:browser": "node scripts/test-consent-layer-ui.mjs",
     "test:url-name-address:browser": "node scripts/url-name-address.browser.mjs",
     "test:notification-destinations:browser": "node scripts/notification-destinations.browser.mjs",
     "test:app-page:browser": "node scripts/app-page-viewport.browser.mjs",

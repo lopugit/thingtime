@@ -1,6 +1,9 @@
 import React from 'react';
-import { AlertDialog, AlertDialogBody, AlertDialogContent, AlertDialogFooter, AlertDialogHeader, AlertDialogOverlay, Box, Button, Checkbox, Text } from '@chakra-ui/react';
 
+import { QuietButton, QuietRegion } from '~/components/Quiet';
+import { quietStyle } from '~/theme/quiet';
+import { plainText } from '~/utils/contentReview';
+import { ReviewLayer, useShown } from './ReviewLayer';
 import type { TtActionConfirmHandler } from './useTtActionClicks';
 
 // The catalog-side confirmation (claude-todo/20-tester-runs-actions.md): on
@@ -16,6 +19,8 @@ import type { TtActionConfirmHandler } from './useTtActionClicks';
 // reference and the inputs as JSON, and offers a per-action skip that lasts
 // only for this page session (never persisted, never global). Surfaces that
 // render the viewer's OWN authored thing may pass `skipForOwn` to bypass it.
+//
+// It is a ReviewLayer, so nothing that the surface draws can lie over it.
 
 const MAX_INPUT_PREVIEW_CHARS = 600;
 
@@ -37,7 +42,7 @@ export const useActionRunConfirm = (options?: { enabled?: boolean; resolveAction
 	// per-action, per-page-session skips — a plain Set in a ref, so a reload
 	// (or a different page) asks again
 	const skippedRef = React.useRef<Set<string>>(new Set());
-	const cancelRef = React.useRef<HTMLButtonElement | null>(null);
+	const shown = useShown(pending);
 	const resolveNameRef = React.useRef(options?.resolveActionName);
 	resolveNameRef.current = options?.resolveActionName;
 
@@ -64,39 +69,23 @@ export const useActionRunConfirm = (options?: { enabled?: boolean; resolveAction
 	};
 
 	const name = pending ? resolveNameRef.current?.(pending.action) || null : null;
-	const dialog = (
-		<AlertDialog isOpen={!!pending} leastDestructiveRef={cancelRef} onClose={() => settle(false)} isCentered>
-			<AlertDialogOverlay>
-				<AlertDialogContent borderRadius="var(--tt-radius-lg, 16px)" data-testid="action-run-confirm">
-					<AlertDialogHeader fontSize="md" fontWeight={800}>
-						Run {name ? `“${name}”` : 'this program'}?
-					</AlertDialogHeader>
-					<AlertDialogBody fontSize="sm" color="var(--tt-text, #5a5a66)">
-						<Text>
-							This control runs <strong>your own</strong> action{' '}
-							<Box as="code" fontFamily="var(--tt-font-mono, ui-monospace, monospace)" fontSize="12px" background="var(--tt-surface, #fafafb)" padding="1px 6px" borderRadius="6px">
-								{pending?.action}
-							</Box>{' '}
-							as you — it can only touch your own things, and the run lands in your action history. The button label is decoration; this is what executes.
-						</Text>
-						<Box as="pre" marginTop={3} fontSize="11px" fontFamily="var(--tt-font-mono, ui-monospace, monospace)" whiteSpace="pre-wrap" background="var(--tt-surface, #fafafb)" padding={2} borderRadius="8px" maxHeight="160px" overflow="auto">
-							{pending ? describeInputs(pending.inputs) : ''}
-						</Box>
-						<Checkbox size="sm" marginTop={3} isChecked={skipThis} onChange={(event) => setSkipThis(event.target.checked)}>
-							Don’t ask again for this action on this page
-						</Checkbox>
-					</AlertDialogBody>
-					<AlertDialogFooter columnGap={2}>
-						<Button ref={cancelRef} size="sm" variant="ghost" onClick={() => settle(false)} data-testid="action-run-cancel">
-							Cancel
-						</Button>
-						<Button size="sm" onClick={() => settle(true)} data-testid="action-run-approve">
-							Run ⚡
-						</Button>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialogOverlay>
-		</AlertDialog>
+	const code: Record<string, string> = { background: 'var(--tt-surface-alt)', color: 'var(--tt-ink)', 'font-family': 'var(--tt-font-mono)', 'overflow-wrap': 'anywhere' };
+	const dialog = pending && (
+		<ReviewLayer testId="action-run-confirm" title={`Run ${name ? `“${plainText(name)}”` : 'this program'}?`} onClose={() => settle(false)} actions={<>
+			<QuietButton weight="buttonPlain" onClick={() => settle(false)} data-testid="action-run-cancel">Cancel</QuietButton>
+			<QuietButton weight="buttonPrimary" disabled={!shown} onClick={() => settle(true)} data-testid="action-run-approve">Run</QuietButton>
+		</>}>
+			<QuietRegion>
+				<p style={quietStyle('rowHint')}>
+					This control runs <strong>your own</strong> Action <code style={code}>{plainText(pending.action)}</code> as you. It can only change your own Things, and the run is saved in your Action history. The text on the button can say anything; this is what runs.
+				</p>
+				<pre tabIndex={0} aria-label="What is sent to the Action" style={quietStyle('rowHint', { ...code, margin: '12px 0', padding: '12px', 'max-height': '160px', overflow: 'auto', 'white-space': 'pre-wrap', 'border-radius': 'var(--tt-radius-sm)' })}>{plainText(describeInputs(pending.inputs))}</pre>
+				<label style={quietStyle('rowHint', { display: 'flex', gap: '8px', 'align-items': 'center' })}>
+					<input type="checkbox" checked={skipThis} onChange={(event) => setSkipThis(event.target.checked)} style={{ width: 16, height: 16, margin: 0, accentColor: 'var(--tt-ink)' }} />
+					Don’t ask again for this Action on this page
+				</label>
+			</QuietRegion>
+		</ReviewLayer>
 	);
 	return { confirm, dialog };
 };
