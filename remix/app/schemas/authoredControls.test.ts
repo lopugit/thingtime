@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { MARKER_OVERLAP_ORDER_REQUIREMENTS, usesMarkerOverlapOrder, AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings, usesMarkerOverlap } from './authoredControls';
+import { OVERLAY_PADDING_REQUIREMENTS, usesOverlayPadding, MARKER_OVERLAP_ORDER_REQUIREMENTS, usesMarkerOverlapOrder, AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings, usesMarkerOverlap } from './authoredControls';
 import { sanitizeActionCrystal, sanitizeWebpageBlocks } from './registry';
 import { validateRunInputs } from '../api/utils/actions/actionInputs';
 import { capabilitySatisfies } from '../api/utils/capabilities/capabilityContract';
@@ -129,4 +129,15 @@ test('grid order and hidden labels on a map are saved and need a runtime that kn
 	assert.equal(capabilitySatisfies('1.41.0', minimum), true);
 	assert.equal(capabilitySatisfies('1.50.0', minimum), true);
 	assert.equal(capabilitySatisfies('2.0.0', minimum), false);
+});
+
+test('overlayPadding on a map is saved as written and needs a runtime that knows it', () => {
+	const props = { fitPadding: { bottom: '65%' }, overlayPadding: { top: 0, right: 0, bottom: '{query.sheet}', left: 0 } };
+	const saved = sanitizeWebpageBlocks([{ id: 'map', type: 'element', tag: 'tt-mapbox', props }]);
+	assert.equal(saved.ok, true);
+	if (saved.ok) assert.deepEqual(saved.blocks[0].props, props);
+	assert.equal(usesOverlayPadding([{ tag: 'tt-mapbox', props }]), true);
+	assert.equal(usesOverlayPadding([{ tag: 'tt-mapbox', props: { fitPadding: 24 } }]), false);
+	const minimum = OVERLAY_PADDING_REQUIREMENTS['api.webpages-resolve'];
+	for (const [actual, fits] of [['1.45.0', false], ['1.48.0', true], ['1.60.0', true], ['2.0.0', false]] as const) assert.equal(capabilitySatisfies(actual, minimum), fits, actual);
 });

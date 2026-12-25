@@ -22,6 +22,7 @@ import type { WebpageBlock } from '../app/components/Builder/webpageBlocks';
 // ?focus centres on Place 1, ?percent keeps the sides of a sheet clear in percent;
 // ?scale sets markerScale and puts Place 4 beside Place 1, inside its box;
 // ?plain draws markers without a button, with a title and a :hover rule;
+// ?sheet fits the points above a sheet over 65% of the map, setOverlay sets overlayPadding;
 // ?controls draws zoom buttons and an attribution as the SDK does.
 const search = new URLSearchParams(window.location.search);
 const DEGREE = 1024; // pixels per degree at zoom 10
@@ -106,7 +107,7 @@ class FlatMarker {
 const frames: number[] = [];
 const nextFrame = window.requestAnimationFrame.bind(window);
 window.requestAnimationFrame = (run) => nextFrame((time) => { const start = performance.now(); run(time); frames.push(performance.now() - start); });
-const fixture: { map?: FlatMap; gl: unknown; frames: number[]; commits: number; setPoints?: (points: unknown[]) => void; points: any[]; mapClicks: number } =
+const fixture: { map?: FlatMap; gl: unknown; frames: number[]; commits: number; setPoints?: (points: unknown[]) => void; setOverlay?: (overlay: unknown) => void; points: any[]; mapClicks: number } =
 	{ gl: { Map: FlatMap, Marker: FlatMarker, LngLatBounds: Bounds, NavigationControl: class {} }, frames, commits: 0, points: [], mapClicks: 0 };
 (window as any).overlapFixture = fixture;
 
@@ -147,8 +148,8 @@ const other = { id: 'other', type: 'element', tag: 'i', part: 'before', text: 'n
 const slot = { id: 'slot', type: 'element', tag: 'span', part: 'overlap', value: { ttExpr: ['coalesce', { ttExpr: ['ranges', '{markerGroup.rows}', '$item.point.markerLabel'] }, '{markerGroup.count}'] } };
 const long = { id: 'long', type: 'element', tag: 'span', part: 'overlap', text: 'Places {markerGroup.first.point.markerLabel} to {markerGroup.last.point.markerLabel} are all here' };
 const styled = (map: unknown) => (search.has('styled') ? [{ id: 'style', type: 'element', tag: 'tt-style', props: { rules: [{ selector: '.tt-map-overlap-face', declarations: { background: '#2f6f5e', padding: '10px 14px' } }, { selector: '.tt-map-overlap-grid .pin', declarations: { height: '24px' } }] }, children: map }] : map);
-const blocks = (points: unknown[]) => styled([
-	{ id: 'map', type: 'element', tag: 'tt-mapbox', props: { title: 'Places', vaultId: 'synthetic-vault', height: Math.min(640, window.innerHeight), center: [145, -37], zoom: Number(search.get('zoom') || 10), fitBounds: false, points, ...(search.has('focus') ? { focusPoint: place(1, -140, -150).coordinates, focusZoom: 11 } : {}), ...(search.has('percent') ? { fitPadding: { top: '10%', bottom: '46%' } } : {}), ...(search.has('pad') ? { fitPadding: { top: 90, right: 20, bottom: 120, left: 20 } } : {}),
+const blocks = (points: unknown[], overlay?: unknown) => styled([
+	{ id: 'map', type: 'element', tag: 'tt-mapbox', props: { title: 'Places', vaultId: 'synthetic-vault', height: Math.min(640, window.innerHeight), center: [145, -37], zoom: Number(search.get('zoom') || 10), fitBounds: false, points, ...(search.has('focus') ? { focusPoint: place(1, -140, -150).coordinates, focusZoom: 11 } : {}), ...(search.has('percent') ? { fitPadding: { top: '10%', bottom: '46%' } } : {}), ...(search.has('sheet') ? { fitBounds: true, fitPadding: { top: 0, bottom: '65%' }, ...(overlay === undefined ? {} : { overlayPadding: overlay }) } : {}), ...(search.has('pad') ? { fitPadding: { top: 90, right: 20, bottom: 120, left: 20 } } : {}),
 		...(search.has('scale') ? { markerScale: Number(search.get('scale')) } : {}), ...(search.has('overlap') ? { markerOverlap: search.get('overlap') } : {}), ...(search.has('labels') ? { markerOverlapLabels: search.get('labels') } : {}), ...(search.has('order') ? { markerOverlapOrderPath: search.get('order') } : {}), onMapClick: [{ op: 'query', params: { place: 'none' } }] },
 	children: [...(search.has('pins') ? [] : [search.has('plain') ? plain : pin, ...(search.has('draft') ? [draft] : [])]), ...(search.has('other') ? [other] : []), ...(search.has('wide') ? [wide] : []), ...(search.has('slot') ? [slot] : []), ...(search.has('long') ? [long] : [])] }
 ]) as unknown as WebpageBlock[];
@@ -157,7 +158,9 @@ const refs = {};
 const Fixture = () => {
 	const [points, setPoints] = React.useState(fixture.points);
 	fixture.setPoints = (next) => flushSync(() => setPoints(next));
-	const drawn = React.useMemo(() => blocks(points), [points]);
+	const [overlay, setOverlay] = React.useState<unknown>();
+	fixture.setOverlay = (next) => flushSync(() => setOverlay(next));
+	const drawn = React.useMemo(() => blocks(points, overlay), [points, overlay]);
 	return <ChakraProvider><WebpageRuntimeProvider pageId="overlap" pageKey={null} suiteKey={null} source="user" shared={false}>
 		<PageActionSurface actionEnabled><React.Profiler id="page" onRender={() => { fixture.commits++; }}><WebpageBlocksRenderer blocks={drawn} componentsByRef={refs} interactive /></React.Profiler></PageActionSurface>
 	</WebpageRuntimeProvider></ChakraProvider>;

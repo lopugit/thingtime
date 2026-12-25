@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { mapboxOverlayArea } from './mapboxData';
 import { hiddenOverlapLabels, openOverlapGrid, overlapGridShape, overlapSets, placeOverlapGrids, type OverlapBox, type OverlapMarker, type OverlapSet, type OverlapSide, type OverlapSize } from './mapboxOverlapLayout';
 
 const square = () => ({ width: 44, height: 44 });
@@ -25,6 +26,15 @@ const assertApart = (boxes: OverlapBox[]) => boxes.forEach((a, index) => boxes.s
 const assertInside = (placed: ReturnType<typeof place>, area: OverlapBox) => {
 	for (const { place: grid } of placed) if (grid) assert.ok(grid.left >= area.left - 1e-6 && grid.right <= area.right + 1e-6 && grid.top >= area.top - 1e-6 && grid.bottom <= area.bottom + 1e-6, 'a grid leaves the area');
 };
+test('a low group has its grid when overlayPadding leaves that part of the map free', () => {
+	const grid = (overlay: unknown) => {
+		const { top, right, bottom, left } = mapboxOverlayArea(overlay, { bottom: '65%' }, 360, 640);
+		return place(cluster(4, 120, 420), { left, top, right: 360 - right, bottom: 640 - bottom })[0].place;
+	};
+	assert.equal(grid(undefined), null, 'fitPadding keeps it closed');
+	assert.ok(grid({ top: 0, right: 0, bottom: 64, left: 0 }));
+	assert.equal(grid({ top: 0, right: 0, bottom: '50%', left: 0 }), null);
+});
 test('markers that do not cover each other form no set', () => {
 	assert.deepEqual(setsOf([]), []);
 	assert.deepEqual(setsOf([at(100, 100)]), []);

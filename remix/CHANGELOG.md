@@ -13,6 +13,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-25: **Marker grids have their own clear area on a map.** `tt-mapbox`
+  takes `overlayPadding`, in the forms of `fitPadding`. It decides only where the
+  grids of `markerOverlap: "group"` may lie, so a page can change it while a sheet
+  is dragged and the map never moves (`api.webpages-resolve` 1.48.0, template
+  schema 1.24.0). **Claude (AI)**
 - 2026-12-25: **A Builder sheet or drawer can be dragged between sizes.** Put
   `ttSnap` on the element: name the side it is fixed to and two or more sizes.
   It follows the finger, goes to the nearest size or one further after a flick,
