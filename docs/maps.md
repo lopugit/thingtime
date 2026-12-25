@@ -676,6 +676,13 @@ to 0–4096, and the pair on an axis shrinks to 90% of the map when it would lea
 no room, because the SDK ignores such a fit. Bindings to page state work; a new
 value fits again.
 
+Since 1.43.0 a side is also a percentage, such as `{ bottom: "46%" }`: top and
+bottom of the map's height, left and right of its width, clamped to 0–100%. It is
+turned into pixels each time the padding is used, with the size the map has then.
+A resize alone places the grids of `markerOverlap` again and does not move the
+camera, so nobody loses their own view. `focusPoint` lands in the middle of the
+part that the padding leaves clear, for pixels as well, at the zoom of `focusZoom`.
+
 `onMapClick` takes one `$ui` step or a list of steps, run when the visitor taps
 the map itself. A tap on a marker or a map control does not run it, and it never
 runs an Action. Give the page a button for the same change, since the map

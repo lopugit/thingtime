@@ -19,6 +19,7 @@ import type { WebpageBlock } from '../app/components/Builder/webpageBlocks';
 // ?spot puts the tight group on one point, ?max=<z> is the closest zoom and
 // ?named is a map of made-up stops with a name under each pin, out of order; ?labels
 // and ?order set markerOverlapLabels and markerOverlapOrderPath;
+// ?focus centres on Place 1, ?percent keeps the sides of a sheet clear in percent;
 // ?controls draws zoom buttons and an attribution as the SDK does.
 const search = new URLSearchParams(window.location.search);
 const DEGREE = 1024; // pixels per degree at zoom 10
@@ -73,6 +74,8 @@ class FlatMap {
 		const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), 1e-6);
 		return { zoom: Math.min(options.maxZoom, this.getMaxZoom(), 10 + Math.log2((this.size.width * 0.6) / span / DEGREE)), center: [(Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...ys) + Math.min(...ys)) / 2] };
 	}
+	/** Without a duration only: the point lands beside the middle by the offset. */
+	easeTo({ center: [lng, lat], zoom, offset: [x, y] }: { center: [number, number]; zoom: number; offset: [number, number] }) { const scale = DEGREE * 2 ** (zoom - 10); this.step({ zoom, center: [lng - x / scale, lat + y / scale] }, true); }
 	fitBounds(bounds: Bounds, options: { maxZoom: number }) { this.fits.push(options); this.step(this.cameraForBounds(bounds, options), true); }
 	getSource() {}
 	resize() {}
@@ -140,7 +143,7 @@ const slot = { id: 'slot', type: 'element', tag: 'span', part: 'overlap', value:
 const long = { id: 'long', type: 'element', tag: 'span', part: 'overlap', text: 'Places {markerGroup.first.point.markerLabel} to {markerGroup.last.point.markerLabel} are all here' };
 const styled = (map: unknown) => (search.has('styled') ? [{ id: 'style', type: 'element', tag: 'tt-style', props: { rules: [{ selector: '.tt-map-overlap-face', declarations: { background: '#2f6f5e', padding: '10px 14px' } }, { selector: '.tt-map-overlap-grid .pin', declarations: { height: '24px' } }] }, children: map }] : map);
 const blocks = (points: unknown[]) => styled([
-	{ id: 'map', type: 'element', tag: 'tt-mapbox', props: { title: 'Places', vaultId: 'synthetic-vault', height: Math.min(640, window.innerHeight), center: [145, -37], zoom: Number(search.get('zoom') || 10), fitBounds: false, points, ...(search.has('pad') ? { fitPadding: { top: 90, right: 20, bottom: 120, left: 20 } } : {}),
+	{ id: 'map', type: 'element', tag: 'tt-mapbox', props: { title: 'Places', vaultId: 'synthetic-vault', height: Math.min(640, window.innerHeight), center: [145, -37], zoom: Number(search.get('zoom') || 10), fitBounds: false, points, ...(search.has('focus') ? { focusPoint: place(1, -140, -150).coordinates, focusZoom: 11 } : {}), ...(search.has('percent') ? { fitPadding: { top: '10%', bottom: '46%' } } : {}), ...(search.has('pad') ? { fitPadding: { top: 90, right: 20, bottom: 120, left: 20 } } : {}),
 		...(search.has('overlap') ? { markerOverlap: search.get('overlap') } : {}), ...(search.has('labels') ? { markerOverlapLabels: search.get('labels') } : {}), ...(search.has('order') ? { markerOverlapOrderPath: search.get('order') } : {}), onMapClick: [{ op: 'query', params: { place: 'none' } }] },
 	children: [...(search.has('pins') ? [] : [pin, ...(search.has('draft') ? [draft] : [])]), ...(search.has('other') ? [other] : []), ...(search.has('wide') ? [wide] : []), ...(search.has('slot') ? [slot] : []), ...(search.has('long') ? [long] : [])] }
 ]) as unknown as WebpageBlock[];
