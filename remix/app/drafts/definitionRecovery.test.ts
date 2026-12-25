@@ -37,7 +37,7 @@ test('a stale recovered definition never flushes or publishes over newer content
 });
 
 test('a server conflict preserves both account and Timeline drafts', async () => {
-	let submitted: any, sentWith: any, error = '', cleared = false, released = false;
+	let submitted: any, sentWith: any = 'nothing', error = '', cleared = false, released = false;
 	await evaluate('save', {
 		waits: { hash: 'shown-hash' },
 		pending: { current: false }, active: { current: true }, thing: { thingtime: ['component'], updatedAt: 'new-version' },
@@ -48,11 +48,26 @@ test('a server conflict preserves both account and Timeline drafts', async () =>
 		apiRef: { current: { v1: { things: { update: async (input: any, options: any) => { submitted = input; sentWith = options; return { ok: false, error: 'Version conflict' }; } } } } }
 	})();
 	assert.equal(submitted.expectedUpdatedAt, 'old-version');
-	assert.equal(sentWith.ownerEdit, 'shown-hash', 'A save that approves names the content that was shown');
+	assert.equal(sentWith, undefined, 'A save approves nothing');
 	assert.deepEqual(submitted.thingtime, ['component', 'builder-thing'], 'The original content kind and Builder provenance accompany the guarded save');
 	assert.equal(error, 'Version conflict');
 	assert.equal(cleared, false);
 	assert.equal(released, false);
+});
+
+test('after the save of an Action that waits, its review opens', async () => {
+	for (const waits of [null, { hash: 'shown-hash' }]) {
+		const done: string[] = [], thing = { id: 'action-id', author: { id: 'owner-id' }, thingtime: ['action'], updatedAt: 'version' };
+		await evaluate('save', {
+			waits, setReviewing: () => { done.push('review'); }, onSaved: () => { done.push('saved'); }, onClose: () => { done.push('closed'); },
+			pending: { current: false }, active: { current: true }, thing, parsed: {}, parseError: '', staleDraft: false, draftBase: 'version', id: 'action-id', actor: 'owner-id',
+			withBuilderThingKind, validateThingtimeCrystal: () => ({ ok: true }), setSaving: () => {}, setError: () => {},
+			accountDraft: { flush: async () => {}, clear: async () => {} }, draft: { flush: async () => 'event-id', release: async () => {} },
+			apiRef: { current: { v1: { things: { update: async () => ({ ok: true }), get: async () => ({ ok: true, thing }) } } } }
+		})();
+		assert.deepEqual(done, ['saved', waits ? 'review' : 'closed']);
+	}
+	assert.doesNotMatch(text, /Save and approve/);
 });
 
 test('starting from the latest definition cannot drop a recovered draft if its History backup fails', async () => {

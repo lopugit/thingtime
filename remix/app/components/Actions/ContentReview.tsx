@@ -72,7 +72,7 @@ export function ReviewNotice({ ids, asked = 0, dialog = false, onApproved, onClo
 	ids: readonly string[];
 	/** Counts the presses that this refused; each one brings the notice into view. */
 	asked?: number;
-	/** For a surface without room for a notice: only the review opens. */
+	/** The review opens without a notice, for a surface without room for one. */
 	dialog?: boolean;
 	/** Everything here is approved now, by this review or before it. */
 	onApproved: () => void;
@@ -119,7 +119,7 @@ export function ReviewNotice({ ids, asked = 0, dialog = false, onApproved, onClo
 	});
 	const close = () => { setOpen(false); if (dialog) onClose?.(); };
 	const review = open && documents ? <ReviewDialog documents={documents} busy={busy} problem={problem} onApprove={() => void approve()} onClose={close} /> : null;
-	if (dialog || (!documents && !problem)) return review;
+	if (dialog ? documents || !problem : !documents && !problem) return review;
 	return (
 		<QuietRegion css={{ width: '100%', 'box-sizing': 'border-box' }}>
 			<section ref={notice} tabIndex={-1} aria-label="Changes that wait for you" data-testid="review-notice" style={{ outline: 'none' }}>
@@ -132,7 +132,10 @@ export function ReviewNotice({ ids, asked = 0, dialog = false, onApproved, onClo
 					{documents ? (
 						// Approving belongs to the review alone.
 						<QuietButton weight="buttonPrimary" disabled={busy} aria-busy={busy} onClick={() => setOpen(true)}>Review</QuietButton>
-					) : <QuietButton weight="buttonQuiet" disabled={busy} aria-busy={busy} onClick={() => void attempt(load)}>Retry</QuietButton>}
+					) : <>
+						{dialog && <QuietButton weight="buttonPlain" onClick={close}>Not now</QuietButton>}
+						<QuietButton weight="buttonQuiet" disabled={busy} aria-busy={busy} onClick={() => void attempt(load)}>Retry</QuietButton>
+					</>}
 				</QuietRow>
 				{problem && !review && <p role="alert" style={quietStyle('rowHint', { color: 'var(--tt-danger)' })}>{problem}</p>}
 			</section>

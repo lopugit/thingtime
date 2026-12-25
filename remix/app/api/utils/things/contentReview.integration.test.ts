@@ -4,8 +4,8 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 import { MongoClient } from 'mongodb';
-import { ACTION_REQUEST_HEADER } from '../../../schemas/browserActions';
 import { waitToRetry } from '../../../tests/waitToRetry';
+import { ACTION_REQUEST_HEADER } from '../../../schemas/browserActions';
 import { OWNER_EDIT_HEADER, usedPartsHash } from '../../../utils/ownerEdit';
 
 // The owner looks at what waits and approves exactly what the screen showed.
@@ -133,31 +133,31 @@ test('what waits for its owner', { skip: !(base && mongoUrl) && 'Set TT_SHARED_T
 		await done('/api/v1/actions/run-scope', 'POST', body, { ...auth, ...mark });
 	});
 
-	await t.test('save and approve is one request that names the content before it', async () => {
+	await t.test('a save of an Action that waits leaves it waiting, and the review approves it', async () => {
 		const go = await action('one', editable), auth = { ...owner.auth, Origin: new URL(base!).origin };
 		await save(go.id, returns('theirs'), editor.auth);
-		await save(go.id, { version: 2 }, auth);
-		await waits(run(go.id), [go.id]);
-		const [before] = await look([go.id]);
-		await save(go.id, { version: 3 }, editor.auth);
-		const late = await request('/api/v1/things', 'PATCH', { id: go.id, crystal: returns('mine') }, { ...auth, [OWNER_EDIT_HEADER]: before.hash });
-		assert.equal(late.status, 409);
-		const [shown] = await look([go.id]);
-		assert.deepEqual(shown.content.steps, returns('theirs').steps, 'nothing was saved');
-		for (const other of [{ ...auth, [ACTION_REQUEST_HEADER]: '1' }, { ...auth, Origin: 'https://example.invalid' }]) {
-			await done('/api/v1/things', 'PATCH', { id: go.id, crystal: { name: word() } }, { ...other, [OWNER_EDIT_HEADER]: shown.hash });
+		for (const crystal of [{ version: 2 }, returns('mine')]) for (const named of [false, true]) {
+			const [shown] = await look([go.id]);
+			await done('/api/v1/things', 'PATCH', { id: go.id, crystal, expectedUpdatedAt: (await done(`/api/v1/things?id=${go.id}`, 'GET', undefined, owner.auth)).thing.updatedAt }, { ...auth, ...(named ? { [OWNER_EDIT_HEADER]: shown.hash } : {}) });
 			await waits(run(go.id), [go.id]);
 		}
-		await done('/api/v1/things', 'PATCH', { id: go.id, crystal: returns('mine') }, { ...auth, [OWNER_EDIT_HEADER]: shown.hash });
+		await approve([go.id]);
 		await ran(run(go.id), 'mine');
-		// Also when the owner changes nothing that the hash covers. A page takes no such request.
-		await save(go.id, returns('theirs'), editor.auth);
-		await done('/api/v1/things', 'PATCH', { id: go.id, crystal: { name: 'Fine' } }, { ...auth, [OWNER_EDIT_HEADER]: (await look([go.id]))[0].hash });
-		await ran(run(go.id), 'theirs');
-		const home = await page([], editable);
+	});
+
+	await t.test('the own save of a page runs what the person had on screen, unless the page waited', async () => {
+		const go = await action(), home = await page([], editable), button = (text: string) => [{ id: text, type: 'element', tag: 'button', text, props: { 'data-tt-action': go.id } }];
+		const saveNamed = async (blocks: Json[]) => done('/api/v1/things', 'PATCH', { id: home.id, crystal: { blocks }, expectedUpdatedAt: (await done(`/api/v1/things?id=${home.id}`, 'GET', undefined, owner.auth)).thing.updatedAt }, owner.auth);
+		await saveNamed(button('first'));
+		await ran(press(go.id, home.id), 'one');
+		// Another person wrote it once and the owner approved that: the save that names the version still counts.
 		await save(home.id, { name: 'Theirs' }, editor.auth);
-		await done('/api/v1/things', 'PATCH', { id: home.id, crystal: { name: 'Mine' } }, { ...auth, [OWNER_EDIT_HEADER]: (await look([home.id]))[0].hash });
-		assert.equal((await look([home.id]))[0].approved, false);
+		await approve([home.id]);
+		await saveNamed(button('second'));
+		await ran(press(go.id, home.id), 'one');
+		await save(home.id, { name: 'Theirs again' }, editor.auth);
+		await saveNamed(button('third'));
+		await waits(press(go.id, home.id), [home.id]);
 	});
 
 	await t.test('one question for each change, at a press and never at a save', async () => {

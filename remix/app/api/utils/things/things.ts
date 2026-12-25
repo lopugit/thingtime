@@ -4,7 +4,7 @@ import { jsonByteLength, measureDefinition } from '../../../schemas/definitionMe
 import { HOST_RUN_MS } from '../../../utils/workGuard';
 import type { GrantFamily } from './relationalAcl';
 import { accessRowsOf } from './appConsent';
-import { approvalHash, approvalKind, copyWaits, keepApproval, readApproval, savesAsApprover, type ContentSave } from './contentApproval';
+import { approvalKind, copyWaits, keepApproval, readApproval, savesAsApprover, type ContentSave } from './contentApproval';
 import { writtenByProgram } from '../timeline/mutationContext';
 import { forgetAnswers } from './requestReceipt';
 import { ACL_ENTRY_KIND, aclMarkerClause, aclWithoutMarkersClause, legacyAclFence, nextAclUpdatedAt, validRelationalAclRoot, aclEntryId, aclEntryPrefix, aclSubject, assertRelationalAclSnapshot, evaluatedAcl, hasRelationalAclEntries, grantBaseline, grantFields, grantFamilyMatch, sanitizeRunEntries, legacyTokenAcl, tokenGrantAllows, partitionAcl, prepareRelationalAcls, prepareTokenReadGrants, tokenReadFenceBlocks, tokenReadFenceOf, tokenReadProven, readAllThingAclEntries as readStoredAclEntries, relationalAclCandidateStages, replaceRelationalAcl, rootAcl } from './relationalAcl';
@@ -6710,13 +6710,8 @@ export const updateThing = async (
 	const approvalChange = approvalKind(doc) || approvalKind({ ...doc, ...set });
 	const approvalSave = approvalSaveOf(typeof viewerInput === 'string' ? null : viewer, app, doc, { ...doc, ...set }, options.timeline?.capture ?? timelineCapture, options.expectedUpdatedAt !== undefined && options.expectedUpdatedAt !== null);
 	if (options.fromElsewhere) Object.assign(approvalSave, savedElsewhere(approvalSave));
-	// The Action editor's "Save and approve" names the whole content that it showed.
-	if (timelineCapture?.ownerSaved && !writtenByProgram() && approvalKind(doc) === 'action' && approvalKind({ ...doc, ...set }) === 'action') {
-		if (approvalHash(doc) !== timelineCapture.ownerSaved) return fail(409, 'This Action changed. Look at it again, then save and approve.');
-		approvalSave.seen = timelineCapture.ownerSaved;
-	}
 	// The history decides before a save that depends on what was approved.
-	if (approvalKind(doc) === 'action' && (approvalSave.seen || approvalSave.limited)) await readApproval(things, doc, doc.ownerId);
+	if (approvalKind(doc) === 'action' && approvalSave.limited) await readApproval(things, doc, doc.ownerId);
   let writeResult;
   let afterCommit: (() => Promise<void>)[] = [];
   try {

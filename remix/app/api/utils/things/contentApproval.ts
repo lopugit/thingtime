@@ -35,8 +35,6 @@ export type ContentSave = {
 	restored?: 'version' | 'copy';
 	/** The limited access token that makes this change with its own request. */
 	limited?: string | null;
-	/** The hash of the content before this save, which the owner's screen showed in full. */
-	seen?: string;
 	by?: SavedBy;
 };
 /** Who made the latest save, for the owner's review. Ids only: `savedLast` finds the names. */
@@ -219,7 +217,7 @@ const approvalOf = async (things: any, doc: Doc, approverId: string, row: any, t
 export const keepApproval = async (things: any, before: Doc | null, after: Doc, save: ContentSave, session?: unknown): Promise<void> => {
 	if (!approvalKind(after) || isBuiltIn(after)) return;
 	const hash = approvalHash(after), hadHash = before && approvalHash(before);
-	if (hadHash === hash && !save.seen) return;
+	if (hadHash === hash) return;
 	const row: (State & { limitedWriter?: { credential: string; hash: string } | null }) | null = await readRow(things, after.shareId, after.ownerId, session);
 	const decided = !!row && row.everChangedByOthers !== null, wasApproved = !!row?.hash && row.hash === hadHash;
 	// A limited token may run an Action that it wrote: one that it made, or that it
@@ -229,8 +227,6 @@ export const keepApproval = async (things: any, before: Doc | null, after: Doc, 
 	// Every change says who made it. A change of approved content is a new question for the owner.
 	const change = { savedBy: save.by ?? null, limitedWriter: writes ? { credential: save.limited, hash } : null, ...(!before || wasApproved ? { asked: false } : {}) };
 	const write = (fields: Record<string, unknown>, first: Record<string, unknown> = {}) => writeRow(things, after.shareId, after.ownerId, { ...change, ...fields }, first, session);
-	if (save.own && save.seen && save.seen === hadHash) { await write(approvedRow(hash, row, after)); return; }
-	if (hadHash === hash) return;
 	if (save.own && save.restored === 'version' && decided && row.hash === hash) { await write({}); return; }
 	// Nobody knows who wrote an earlier version of an incomplete history.
 	const unknown = decided && !!row.incomplete && !row.everChangedByOthers;
