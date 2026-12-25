@@ -18679,6 +18679,9 @@ separate from deterministic discovery/lease tests.
   outside a window or split between two, time off is not counted as waiting or free
   time, and one window gives the same reply as `dayStart` and `dayEnd`. `windows`
   together with `dayEnd` returns 400.
+- [ ] Optimize with `days.fill:'front'` (`test:maps`): no stop of a later day fits
+  into an earlier day with work, there are never more days than without it, and
+  without the field, or with `driving`, the reply is the same as before.
 - [ ] After a change to the route search, measure it: `benchmark:route-quality`
   with seeds 1 and 2 compares days and distance with the numbers in
   `docs/route-plan-quality.md`, and other seeds show whether the change only fits

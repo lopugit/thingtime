@@ -18,6 +18,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   every drive and stop inside a window and keeps the time in between free. A date
   can have windows of its own. Without the field nothing changes
   (`api.maps` 1.9.0). **Claude (AI)**
+- 2026-12-25: **Planned routes can fill the days from the first one on.** With
+  `days.fill: "front"`, `optimize` puts no stop on a later day while an earlier
+  day with work still has room for it, so a short day is normally the last one
+  instead of the first. It never needs more days. Without the field the plan is
+  the same as before (`api.maps` 1.8.0). **Claude (AI)**
 - 2026-12-25: **Health checks for unknown addresses no longer start a function.**
   On Thingtime's own hosts the CDN now answers `400` for a `targetOrigin` that
   the server does not know. The status panel works as before. Linked deployments

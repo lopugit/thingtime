@@ -1268,6 +1268,11 @@ solver, run `benchmark:route-quality` with the seeds of
 tune on. 1.7.2 gives the long route its full search again where its order decides
 the plan: with priorities in `prefer` mode, and when there can only be one day.
 
+`api.maps` 1.8.0 adds `days.fill`: with `front` no stop waits for a later day while
+an earlier one has room for it. In `routeDays.ts` the usual plan is made first, and
+`fillDays()` and a second `explore()` go on from there. `benchmark:route-quality
+-- --fill` compares both. Without the field nothing changes.
+
 `api.maps` 1.9.0 adds `days.windows`: several working windows a day, also for one
 date of `days.dates`. `windowHours()` in `mapbox.ts` checks them, and `soonest()` in
 `routeDays.ts` starts each drive, stop and break in the first window with room for it.

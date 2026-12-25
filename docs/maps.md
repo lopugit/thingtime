@@ -138,8 +138,8 @@ come from the same travel table as the schedule.
 Rules and strict priorities always hold. Unknown stop IDs, loops, and rules
 that contradict a fixed end or a strict priority return 400 naming the stops.
 There is one exception: a start that the solver picks itself
-(`fixedStart:false`) and that has dates is visited on its own date, which in
-`strict` mode can be after stops of a less important level.
+(`fixedStart:false`) can have a day of its own, because of its dates or its
+window. In `strict` mode it can then come after stops of a less important level.
 Windows are soft: the search strongly avoids lateness and reports what remains.
 The solver is a heuristic (nearest-neighbour start, 2-opt, Or-opt, then seeded
 restarts), so it returns a good order rather than a proven optimum. Its time
@@ -172,6 +172,7 @@ leaves from the start point. It also selects Thingtime's own solver.
 | `breakMinutes` | One break per day, inside the hours. It follows the first stop finished in the second half of the available day, or the last stop of a shorter day. |
 | `returnToStart` | Drive back each day, inside the hours. Defaults to `roundtrip`. |
 | `maxDays` | Most days to use. Absent means no limit. |
+| `fill` | `driving`, the default, or `front`: see [full days first](#full-days-first-apimaps-180) (1.8.0). |
 | `startDate`, `skipWeekdays` | `YYYY-MM-DD` and weekday numbers, 0 (Sunday) to 6. They only label days with dates; `skipWeekdays` does nothing without `startDate`. |
 
 The reply adds:
@@ -226,6 +227,42 @@ With soft priorities the order of the whole route decides which stops stay out
 when the days are too few. From 1.7.2 on it is searched as long as before 1.7.1,
 and whole days change places when that brings important stops forward.
 
+### Full days first (api.maps 1.8.0)
+
+By default the solver uses as few days as it can and then drives as little as it
+can. It does not mind which day is short, so the first day can hold a single
+job. `days.fill:'front'` asks for full days from the first one on, with a short
+day, if there is one, at the end.
+
+The rule: the solver first makes the plan it gives without `fill`, and then
+moves stops to earlier days until no single stop of a later day fits into an
+earlier day that has work. A stop fits when it has a place somewhere in the order
+of that day, travel, stop time, break and drive back included, and both days still
+keep every rule: hours, dates, arrival windows, `rules`, the start and the end,
+and the priorities. The result never has more days than the plan without `fill`,
+and never leaves out more, or more important, stops. Among the full plans it finds
+it takes the one with the lowest cost, which is mostly driving. The same request
+gives the same plan.
+
+- Only one stop at a time is tried, and the other stops of the day stay in their
+  order. Changing two days completely could sometimes still save some room.
+- A day can end early when no stop of a later day fits any more. With dates,
+  `strict` priorities or long drives that can still be hours. In `strict` mode a
+  less important stop waits until every more important one has been done.
+- `tiered` keeps its promise: the best place of a stop is the one it has in the
+  plan without `fill`, and `priorityDelay` counts from there. A less important
+  stop moves forward only when that delays no more important one past it.
+- A listed free day without work stays empty when using it would take a day more.
+- `driving` and `front` give a reply with the same fields. `driving`, or no
+  `fill`, is the reply of 1.7.2. Another value returns 400.
+- A client must negotiate `api.maps` 1.8.0 before it sends `fill`: an older server
+  ignores the field.
+
+What it costs: on made-up routes of 51 stops, `front` drove between 5% less and 3%
+more, left 35% to 58% less free time before the last day, and took about twice as
+long to calculate. [How good are planned routes](route-plan-quality.md#full-days-first)
+has the numbers.
+
 ### Several windows a day (api.maps 1.9.0)
 
 `days.windows` lists the working windows of a day, for example a morning and an
@@ -261,6 +298,8 @@ stop begin the next.
   reached in time, but cannot start before its window closes, goes to another day.
 - A stop is `too-long` when its drive, its work or the drive back does not fit into
   any window of a day.
+- With `fill:'front'` a stop fits into an earlier day when one of its windows has room
+  for it, so a day can keep time at the end of a window that no stop fits into.
 - The reply has the same fields. `days[].start` is the start of the first window,
   and `end` is when the day is over. `waitMinutes` and `freeMinutes` count working
   time only, so they leave out the time off. Between two stops, `arrive` can be
@@ -376,7 +415,11 @@ on choosing a start point when `fixedStart` is false, and 2.85 on the days.
 Without one it is 1.5, 0.4 and 1.5, and also with priorities in `prefer` mode
 and when there can only be one day, because then the order of the whole route
 decides more. The levels of a `tiered` plan share that time. Working out the
-travel times and giving every stop its first place come on top.
+travel times and giving every stop its first place come on top. `days.fill:'front'`
+searches the days a second time: up to 2.85 seconds more with a schedule field and
+1.5 without. When the clock ends that second search before it has a complete
+plan, the reply is the plan without `fill`, with `budgetReached: true`. When it
+ends later, a stop may still fit into an earlier day.
 
 The search is counted as work rather than measured by the clock, so the same
 request gives the same plan. On a server that is too slow for that, the clock
@@ -432,7 +475,16 @@ the stops dated, a tenth with a window, and 7 to 73 free days.
 | 350 | 0.7 to 1.9 s | 1.1 to 3.0 s | 1.7 to 2.8 s | 0.7 to 1.0 s | 1.1 to 1.7 s | 1.6 to 2.2 s |
 | 500 | 0.7 to 1.1 s | 0.8 to 2.0 s | 1.2 to 1.8 s | 0.7 to 0.8 s | 1.0 to 2.6 s | 1.7 to 2.5 s |
 
-`budgetReached` was set in 1 of these 144 runs. Larger requests, `tiered` with a
+With `days.fill:'front'` and listed free days, 51 stops took 0.9 to 1.2 seconds
+instead of 0.4 to 0.7 (medians), 200 took 1.0 to 1.8 instead of 0.6 to 1.3, and
+1,000 took 1.9 to 2.8 instead of 1.2 to 2.1.
+
+Two `windows` a day took about as long as one with the same working time: medians
+of 0.4 to 0.7 seconds for 51 stops, 0.8 to 1.2 for 200 and 1.4 to 2.3 for 1,000,
+against 0.4 to 0.8, 0.7 to 1.1 and 1.3 to 2.1. The plans needed up to 4 percent
+more days, because no drive or stop can go on past the end of a window.
+
+`budgetReached` was set in 1 of the 144 runs in the table. Larger requests, `tiered` with a
 fixed start, measured once: 1,000 stops took 1.7 seconds, 2,000 took 2.4, 4,000
 took 5.8 and 7,000 took 21.5. Version 1.7.0 took as long for the last three.
 

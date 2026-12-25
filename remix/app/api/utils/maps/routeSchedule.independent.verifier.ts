@@ -22,7 +22,7 @@ export type ScheduleInput = {
 	fixedEnd?: boolean;
 	priorityMode?: 'prefer' | 'strict' | 'tiered';
 	priorityTolerance?: { days?: number; minutes?: number };
-	days?: Omit<FreeDay, 'date'> & { dates?: (string | FreeDay)[]; startDate?: string; skipWeekdays?: number[]; maxDays?: number; returnToStart?: boolean };
+	days?: Omit<FreeDay, 'date'> & { dates?: (string | FreeDay)[]; startDate?: string; skipWeekdays?: number[]; maxDays?: number; returnToStart?: boolean; fill?: 'driving' | 'front' };
 };
 export type SchedulePlan = {
 	orderedStopIds: string[];
