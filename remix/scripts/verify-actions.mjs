@@ -326,6 +326,18 @@ const run = async () => {
 	check('concurrent ensure calls return one Data Thing', typeof ensuredId === 'string' &&
 		ensured.every(({ body }) => body?.status === 'ok' && body?.result?.id === ensuredId),
 		JSON.stringify(ensured.map(({ status, body }) => ({ status, runStatus: body?.status, error: body?.error }))).slice(0, 400));
+	// A page skips its second read when the trace says that each ensured Thing was there a minute before.
+	const madeAt = Date.now();
+	const ensureReads = ({ body }) => body?.trace?.find(({ op, note }) => op === 'things.ensure' && note !== 'skipped')?.reads;
+	check('ensure is no read while its Thing is new', ensured.every((result) => ensureReads(result) === undefined));
+	const ensureEach = (await createThing(alice.cookie, { thingtime: ['action'], acl: ['tt:user'], crystal: {
+		name: 'Ensure each test Data', inputs: [{ name: 'keys', type: 'json', required: true }],
+		capabilities: [{ capability: 'things.create', schemas: [CUSTOMER_ID] }, { capability: 'things.read', schemas: [CUSTOMER_ID] }],
+		steps: [{ op: 'things.ensure', schema: CUSTOMER_ID, key: '$item', each: '$input.keys', values: { name: '$item' } }, { op: 'return', value: '$step.1' }]
+	} })).body?.thing?.id;
+	const runEach = (...keys) => runAction(alice.cookie, { action: ensureEach, inputs: { keys } });
+	const firstBatch = await runEach('one', 'two');
+	check('a batch that makes its Things is no read', firstBatch.body?.status === 'ok' && ensureReads(firstBatch) === undefined, JSON.stringify(firstBatch.body).slice(0, 300));
 	const readEnsured = (cookie) => api(`/api/v1/things?id=${encodeURIComponent(ensuredId || 'missing')}`, { cookie });
 	const ensuredBefore = (await readEnsured(alice.cookie)).body?.thing;
 	check('ensured Thing has exact schema, private ACL and owned folder', ensuredBefore?.folderId === folderId &&
@@ -1088,6 +1100,11 @@ const run = async () => {
 	const oversized = await activate(await createActivationPage(oversizedAction.body?.thing?.id, ['tt:user'], {}, batchOwner), batchOwner);
 	check('oversized batches refuse before charging or writing an item', oversized.body?.status === 'error' &&
 		oversized.body?.opsUsed === 1 && /remaining operation budget/.test(oversized.body?.error || ''));
+
+	await new Promise((resolve) => setTimeout(resolve, Math.max(0, madeAt + 65_000 - Date.now())));
+	const foundOne = await runEnsure(alice.cookie), foundBatch = await runEach('two', 'one'), mixedBatch = await runEach('one', 'three');
+	check('ensure says that it only read when every Thing was there before', ensureReads(foundOne) === true && ensureReads(foundBatch) === true, JSON.stringify([foundOne.body, foundBatch.body]).slice(0, 400));
+	check('one new Thing in a batch makes the step a write', mixedBatch.body?.status === 'ok' && ensureReads(mixedBatch) === undefined);
 
 	// ---- docs twins ----------------------------------------------------------
 	const runDocs = await api('/api/v1/actions/run-docs');

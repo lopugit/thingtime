@@ -1,5 +1,5 @@
 import { parseTransientBinding, TRANSIENT_BLOCK_ACTION } from './transientBlockActions';
-import { componentScopeValue, defaultsFromArgs, isReorderSpec, listValues, mapParts, resolveTemplate, sanitizeArgSpecs, slotsOf, templateDefinitions, templatesBody, TEMPLATE_NAME, withoutDataSources } from '../ComponentsLibrary/componentTemplate';
+import { componentScopeValue, defaultsFromArgs, isReorderSpec, isSnapSpec, listValues, mapParts, resolveTemplate, sanitizeArgSpecs, slotsOf, templateDefinitions, templatesBody, TEMPLATE_NAME, withoutDataSources } from '../ComponentsLibrary/componentTemplate';
 import { listLength } from '../ComponentsLibrary/listSelection';
 import { DEFAULT_FEATURE_LIMITS, type FeatureLimits } from '../../api/utils/subscriptions/featureLimits';
 import type { WebpageBlock, WebpageBlockPart } from './webpageBlocks';
@@ -84,13 +84,15 @@ export function templateToBlocks(template: unknown, id: (kind: string) => string
     children: [...visit(row, at), ...inPart(visit(before, at), 'before'), ...inPart(visit(after, at), 'after'), ...(emptyText ? [] : inPart(visit(empty, at), 'empty'))] }];
   }
   if (node.ttFormat) return [{ id: id('value'), type: 'element', tag: 'span', format: node.ttFormat }];
-  if (!node.tag || Object.keys(node).some(key => key.startsWith('tt') && !['ttAction', 'ttActionInputs', 'ttReorder'].includes(key))) throw new Error('This template operator cannot yet be expanded into blocks.');
+  if (!node.tag || Object.keys(node).some(key => key.startsWith('tt') && !['ttAction', 'ttActionInputs', 'ttReorder', 'ttSnap'].includes(key))) throw new Error('This template operator cannot yet be expanded into blocks.');
   if (node.ttReorder !== undefined && !isReorderSpec(node.ttReorder)) throw new Error('This ttReorder needs { action, inputs?, handle? } before it can be expanded into blocks.');
+  if (node.ttSnap !== undefined && !isSnapSpec(node.ttSnap)) throw new Error('This ttSnap needs { edge, at, handle?, disabled?, stops } with $ui steps in each run before it can be expanded into blocks.');
   const { itemTemplate, ...props } = node.props || {};
   if (node.ttAction) props['data-tt-action'] = node.ttAction;
   if (node.ttActionInputs !== undefined) props['data-tt-action-inputs'] = node.ttActionInputs;
   // Kept whole, unresolved, like ttActionInputs; resolveBlockProps turns it into the live props.
   if (node.ttReorder !== undefined) props['data-tt-reorder'] = node.ttReorder;
+  if (node.ttSnap !== undefined) props['data-tt-snap'] = node.ttSnap;
   if (node.tag === 'tt-collection') return [{ id: id('collection'), type: 'collection', props, children: visit(itemTemplate, at) }];
   // These are existing guarded Builder primitives. Keep the intrinsic node as
   // an editable boundary and expand its authored children independently.
@@ -182,6 +184,11 @@ export function resolveBlockProps(props: Record<string, unknown>, scope: Record<
    if (live[key] === undefined) delete resolved[key];
    else resolved[key] = live[key];
   }
+ }
+ if (props['data-tt-snap'] !== undefined) {
+  const live = (resolveTemplate({ tag: 'div', ttSnap: props['data-tt-snap'] }, scope) as any)?.props?.['data-tt-snap'];
+  if (live === undefined) delete resolved['data-tt-snap'];
+  else resolved['data-tt-snap'] = live;
  }
  // An Action source or row template must be written on the block, not read from data.
  return withoutDataSources(resolved);

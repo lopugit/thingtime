@@ -13,6 +13,41 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-25: **A Builder sheet or drawer can be dragged between sizes.** Put
+  `ttSnap` on the element: name the side it is fixed to and two or more sizes.
+  It follows the finger, goes to the nearest size or one further after a flick,
+  and then runs that size's `$ui` steps once. A button in the handle keeps its
+  tap. See `/docs/builder/change-and-drag` (`api.webpages-resolve` 1.45.0,
+  template schema 1.22.0). **Claude (AI)**
+- 2026-12-25: **An agent's question no longer waits for the phone.** Saving a
+  question, or sending a notification from a connection, answered only after the
+  push was delivered. A slow push made the MCP report "Thingtime endpoint could not
+  be reached" although everything was saved. The push now goes on after the reply.
+  **Claude (AI)**
+- 2026-12-25: **"Don't show again" on one error keeps the other errors.** Many
+  failures share the title "That didn't work", and turning one off hid them all. An
+  error is now turned off by its title and its reason, and a press on a page also by
+  its Action. Errors that were turned off before show again once. **Claude (AI)**
+- 2026-12-25: **A question for you rings your phone.** When an agent task saves a
+  question, the owner of its workspace gets one notification that names the task
+  and opens it. An answer marks it read. A personal access token or MCP
+  connection with the new permission **Send notifications to your own account**
+  can notify its own account, always under its own name, with
+  `send_thingtime_notification`. Push and email now show a Character's display
+  name instead of its generated username (`api.notifications-send` 1.0.0,
+  `api.notifications-list` and `api.notifications-settings` 1.12.0,
+  `api.notifications-mutes` 1.1.0, `api.agent-reporting` 1.4.0, `api.tokens`
+  1.5.0, `api.user-request-token` and `api.tokens-requests` 1.3.0,
+  `api.chatgpt-mcp` 2.4.0, `api.chatgpt-oauth-authorize` 1.7.0). **Claude (AI)**
+- 2026-12-25: **A page with a setup Action reads its data once.** After a private
+  page's `activationAction` ran, every source on the page was read a second time,
+  also when the run had changed nothing. Now that second round is left out when
+  the run only found Things that were there at least a minute before, one by one
+  or as a batch (`api.actions-run` 1.56.0), or, for a browser Action, when each request was
+  `GET /api/v1/things` or `GET /api/v1/things/search`. A run that made a Thing, or
+  that cannot be shown to have only read, still makes every source read again.
+  Two sources with the same Action and inputs also share one read when their
+  inputs are written in another order. Saved pages need no change. **Claude (AI)**
 - 2026-12-25: **You approve what runs with your access.** A page, Component, Action,
   app folder or schema drawing that somebody or something else changed starts
   nothing with your access until you approve it. A notice on the page opens the

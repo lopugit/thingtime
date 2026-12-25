@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { NOTIFICATION_TYPES } from './registry';
-import { TURNED_OFF_NOTICE_TYPE, canTurnOff, isMuted, isPersonNotification, muteKeysFor, normalizeNoticeText, noticeIdentity, notificationIdentity, parseMuteInput, type NotificationMuteKey } from './notificationMutes';
+import { TURNED_OFF_NOTICE_TYPE, canTurnOff, failureMark, isMuted, isPersonNotification, muteKeysFor, normalizeNoticeText, noticeIdentity, notificationIdentity, parseMuteInput, type NotificationMuteKey } from './notificationMutes';
 
 const mute = (type: string, subType: string | null = null, actorId: string | null = null): NotificationMuteKey => ({ surface: 'notification', type, subType, actorId });
 
@@ -60,6 +60,26 @@ test('a saved toast has the same key as the toast itself', () => {
 	assert.deepEqual(notificationIdentity({ type: 'system-message', title: 'Saved “Peas” ✨', outcome: 'ok' }), live);
 	assert.deepEqual(notificationIdentity({ type: 'system-message', title: 'x', noticeType: live.type, noticeSubType: live.subType }), live);
 	assert.deepEqual(notificationIdentity({ type: 'system-message', title: 'x', noticeType: 'chat-message', noticeSubType: 'chat1' }), mute('chat-message', 'chat1'));
+});
+
+test('turning one error off leaves every other error on', () => {
+	const error = (description?: string) => noticeIdentity({ status: 'error', title: 'That didn’t work 😔', description });
+	const off = [error('Pick a date first.')];
+	assert.equal(isMuted(off, error('Pick a date first.')), true);
+	for (const other of [error('The address was not found.'), error()]) assert.equal(isMuted(off, other), false);
+	assert.equal(isMuted([error()], error('Pick a date first.')), false);
+	// The same reason with another number is still the same error.
+	assert.deepEqual(error('Row 4 is empty.'), error('Row 5 is empty.'));
+	// The reason itself is not part of the key.
+	assert.doesNotMatch(error('Token abc-secret was refused.').subType || '', /secret|token|refused/);
+	assert.equal(noticeIdentity({ status: 'error', title: '😔' }).subType, null);
+	// An older history row holds the reason but no key.
+	assert.deepEqual(notificationIdentity({ type: 'system-message', title: 'That didn’t work 😔', detail: 'Pick a date first.', outcome: 'error' }), off[0]);
+	// Two Actions that fail for the same reason are two messages.
+	const press = (action: string) => noticeIdentity({ status: 'error', title: 'That didn’t work 😔', description: 'No access.', subType: `${action} ${failureMark('No access.')}` });
+	assert.equal(isMuted([press('save-stop')], press('delete-stop')), false);
+	// Other messages keep their title as the key.
+	assert.deepEqual(noticeIdentity({ status: 'success', title: 'Saved', description: 'One' }), noticeIdentity({ status: 'success', title: 'Saved', description: 'Two' }));
 });
 
 test('the confirmation, and a message with no words, offer nothing to turn off', () => {

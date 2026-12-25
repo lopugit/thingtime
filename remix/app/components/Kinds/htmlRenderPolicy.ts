@@ -239,6 +239,9 @@ export const ALLOWED_PROPS = new Set([
 	'data-tt-reorder',
 	'data-tt-reorder-inputs',
 	'data-tt-reorder-handle',
+	// The resolved ttSnap spec as JSON: sizes, a handle selector and $ui steps,
+	// checked again by the live renderer (Kinds/TemplateSnap.tsx).
+	'data-tt-snap',
 	// Inert composition slots adopted only by the trusted authored menu.
 	'data-tt-menu-slot',
 	'data-tt-map-overlap-label',

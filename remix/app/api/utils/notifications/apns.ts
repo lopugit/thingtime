@@ -3,6 +3,7 @@ import { connect } from 'node:http2';
 import { createHash, createPrivateKey, sign } from 'node:crypto';
 
 import { clampPreview } from './notifications';
+import { isPersonNotification } from '~/schemas/notificationMutes';
 import { notificationDestination } from '~/utils/notificationDestination';
 import type { EmitNotificationInput } from './notifications';
 import { listPushDevicesForUser, removePushDeviceById, type PushDevice } from './pushDevices';
@@ -29,6 +30,8 @@ const ACTIONS: Record<string, string> = {
   reaction: 'reacted to your post',
   share: 'shared your post',
   mention: 'mentioned you',
+  question: 'has a question for you',
+  'connection-message': 'sent you a message',
   groups: 'sent a group update'
 };
 
@@ -81,12 +84,14 @@ export const buildApnsPayload = (notification: PushEnvelope) => {
   const actor = notification.actor.displayName || notification.actor.username || 'Someone';
   const action = ACTIONS[notification.type] || 'sent you a Thingtime notification';
   const preview = clampPreview(notification.preview);
+  const title = clampPreview(notification.title);
+  // Only a system note speaks through its title alone; everything else names its sender.
+  const fromSender = isPersonNotification(notification.type);
   return {
     aps: {
       alert: {
-        title: (notification.title || notification.type === 'recording-reminder')
-          ? clampPreview(notification.title) || 'A little reminder from Lopu'
-          : `${actor} ${action}`,
+        title: !fromSender && (title || notification.type === 'recording-reminder') ? title || 'A little reminder from Lopu' : `${actor} ${action}`,
+        ...(fromSender && title ? { subtitle: title } : {}),
         ...(preview ? { body: preview } : {})
       },
       ...(notification.delivery === 'quiet' ? {} : { sound: 'default' }),

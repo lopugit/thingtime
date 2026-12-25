@@ -35,9 +35,11 @@ const READING_STEPS = new Set(['compute', 'fail', 'return', 'things.get', 'thing
 
 /** Whether a finished activation can have changed what the page's sources
  * already read. True whenever the run's trace does not show that every step
- * only read: a full trace may have lost its last steps. */
+ * only read: a full trace may have lost its last steps. `reads` marks a request
+ * that only reads, and an ensure step whose Things were all there before. */
 export function activationMayHaveWritten(run: unknown): boolean {
 	const trace = (run as { trace?: unknown } | null | undefined)?.trace;
 	return !Array.isArray(trace) || trace.length >= MAX_ACTION_TRACE_ENTRIES || trace.some((step) =>
-		!(READING_STEPS.has(step?.op) || step?.note === 'skipped' || step?.status === 'skipped'));
+		!(READING_STEPS.has(step?.op) || ((step?.op === 'http.request' || step?.op === 'things.ensure') && step.reads === true) ||
+			step?.note === 'skipped' || step?.status === 'skipped'));
 }

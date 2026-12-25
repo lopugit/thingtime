@@ -260,9 +260,19 @@ safe:
 | Any other source, with `readAfter` present | Read | Not read again |
 
 - "Only read" means that the run's trace is complete and holds nothing but
-  `compute`, `fail`, `return`, `things.get` and `things.search` steps. Any other
-  step, including `things.ensure` and `http.request`, a missing trace, or a
-  trace of 60 entries (the most one holds) counts as "may have written".
+  `compute`, `fail`, `return`, `things.get` and `things.search` steps, or, in a
+  browser Action, `http.request` steps for `GET /api/v1/things` and
+  `GET /api/v1/things/search`. Any other step or request, a missing trace, or a
+  trace of 60 entries (the most one holds) counts as "may have written". So does
+  `things.ensure`, unless its trace entry says `reads: true`: every Thing it
+  answers with, one or a whole batch (`each`), was there at least a minute
+  before the step (`api.actions-run` 1.56.0). So the opening that makes the
+  Things, and any within the next minute, reads again and the later ones do not.
+  To read once on every opening, list the sources that show the Things in
+  `readAfter`.
+- Sources with the same Action and the same inputs share one read, whatever the
+  order in which each writes its inputs. A press, a refresh or a run that may
+  have written starts new reads.
 - `readAfter` is an optional list of saved Action keys, written as the sources
   write them, for example `"readAfter": ["list-today"]`. Use it when the activation writes and you know
   which sources show what it wrote. An empty list says that none do. A source

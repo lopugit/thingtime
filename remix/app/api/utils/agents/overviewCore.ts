@@ -125,6 +125,10 @@ export function parseOverviewInput(params: URLSearchParams): OverviewInput {
 		activeStatuses: statuses('activeStatuses', defaultStatuses.active), blockedStatuses: statuses('blockedStatuses', defaultStatuses.blocked), completeStatuses: statuses('completeStatuses', defaultStatuses.complete) };
 }
 
+/** Whether a question still waits for its answer. */
+export const isOpenQuestion = (row: { status: string; answer: string }): boolean =>
+	!['answered', 'complete', 'resolved'].includes(row.status.toLowerCase()) && !row.answer.trim();
+
 export function overviewRow(thing: OverviewThing, role: OverviewRole) {
 	const c = thing.crystal;
 	const usage = measurement(c.tokenUsage ?? c.totalTokens);
@@ -193,7 +197,6 @@ export function buildOverview(input: OverviewInput, records: Record<OverviewRole
 		for (const row of rows) { const at = date(row.updatedAt) ?? date(row.createdAt); if (at) latest = Math.max(latest ?? 0, Date.parse(at)); }
 		return latest === null ? null : new Date(latest).toISOString();
 	};
-	const isOpenQuestion = (row: OverviewRow) => !['answered', 'complete', 'resolved'].includes(row.status.toLowerCase()) && !row.answer.trim();
 	const inlineQuestion = (row: OverviewRow): InlineQuestion => ({ id: row.id, title: row.title, body: row.body, answer: row.answer, status: row.status, answered: !isOpenQuestion(row), taskId: row.taskId, createdAt: row.createdAt, updatedAt: row.updatedAt });
 	const childCount = (rows: OverviewRow[]) => { const out = new Map<string, number>(); for (const row of rows) { const parent = row.taskId || row.parentId; out.set(parent, (out.get(parent) || 0) + 1); } return out; };
 	const questionCounts = childCount(questions), reportCounts = childCount(reports);

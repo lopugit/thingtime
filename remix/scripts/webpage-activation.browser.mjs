@@ -207,6 +207,13 @@ async function exerciseReads() {
 		assert.ok(run.log.indexOf('read-selected:daily') > run.log.indexOf('activated'));
 		await run.close();
 	});
+	await check('a browser activation whose requests only read: three sources read once', async () => {
+		const run = await open(pagePath, { reply: { ...answer, trace: [{ step: 'pick:1', op: 'http.request', ms: 1, status: 'ok', reads: true }, { step: 'pick:2', op: 'return', ms: 0, status: 'ok' }] }, hold: false });
+		await run.page.getByText('Selected: daily (ok)', { exact: true }).waitFor();
+		await run.settle();
+		assert.deepEqual(run.reads().sort(), ['list-other', 'list-today', 'read-selected:daily']);
+		await run.close();
+	});
 	await check('a list and a bound Component wait, without an empty list; the last content stays on the next visit', async () => {
 		const context = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true });
 		const url = origin + '/p/fixture-activation?reads=list';
@@ -245,6 +252,17 @@ async function exerciseReads() {
 			await run.page.getByText('Selected: daily (ok)', { exact: true }).waitFor();
 			await run.settle();
 			assert.deepEqual(run.reads().sort(), ['list-other', 'list-other', 'list-today', 'list-today', 'read-selected:daily']);
+			await run.close();
+		}
+	});
+	await check('an activation that ensures: once when its Things were there before, again when one is new', async () => {
+		for (const [reads, more] of [[3, { target: 'daily', reads: true }], [3, { note: '7 items', reads: true }], [5, { target: 'daily' }], [5, { note: '7 items' }]]) {
+			const run = await open(pagePath, { reply: { ...answer, trace: [{ step: '1', op: 'things.ensure', ms: 1, ...more }, wrote[1]] } });
+			await run.settle();
+			run.release();
+			await run.page.getByText('Selected: daily (ok)', { exact: true }).waitFor();
+			await run.settle();
+			assert.equal(run.reads().length, reads, JSON.stringify(more));
 			await run.close();
 		}
 	});

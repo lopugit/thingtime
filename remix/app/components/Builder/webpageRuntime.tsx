@@ -188,6 +188,11 @@ export const evictSharedLoads = <T,>(promises: Map<string, T>, max: number = MAX
 	}
 };
 
+/** The key of a source read in `runtime.load`. Sources that name the same inputs
+ * in another order share the read; `turn` tells a repeated read from the first. */
+export const sourceLoadKey = (action: string, inputs: Record<string, unknown>, turn: Record<string, unknown> = {}): string =>
+	JSON.stringify({ a: action, i: Object.fromEntries(Object.entries(inputs).sort(([a], [b]) => (a < b ? -1 : 1))), t: 0, l: 0, ...turn });
+
 // URL search params as a string map: templates read `{query.id}`,
 // source inputs interpolate `{query.<name>}`. Values are plain strings —
 // they only ever become action INPUTS, which the executor validates.

@@ -10,6 +10,7 @@ import {
 import { createTemplateResolver, writtenRecord } from '../ComponentsLibrary/componentTemplate';
 import { activationMayHaveWritten, awaitedInputs } from './activationWait';
 import { buildActionRunBody } from '../Actions/actionRunRequest';
+import { finishBrowserAction } from '../Actions/actionFlowResult';
 
 const authored = {
 	action: 'ensure-daily', cadence: 'day', timeZone: 'Australia/Melbourne',
@@ -134,6 +135,34 @@ test('a run counts as read-only only when its trace shows every step', () => {
 		assert.equal(activationMayHaveWritten({ trace }), false);
 	for (const run of [undefined, null, {}, { trace: 'none' }, { trace: [null] }, { trace: [step('things.ensure')] }, { trace: [step('http.request')] }, { trace: [step('later.step')] },
 		{ trace: Array.from({ length: 60 }, () => step('compute')) }]) assert.equal(activationMayHaveWritten(run), true);
+});
+
+test('an ensure step only read when the run says so for each of its Things', () => {
+	const ensure = (more: Record<string, unknown>) => ({ step: '1', op: 'things.ensure', ms: 1, ...more });
+	const found = [ensure({ target: 'today', reads: true }), ensure({ note: '7 items', reads: true })];
+	assert.equal(activationMayHaveWritten({ trace: found }), false);
+	for (const wrote of [ensure({ target: 'new' }), ensure({ note: '7 items' }), { ...ensure({ reads: true }), op: 'things.create' }])
+		assert.equal(activationMayHaveWritten({ trace: [...found, wrote] }), true);
+});
+
+test('a browser run leaves the sources as they are only when each of its requests is known to read', async () => {
+	const run = async (requests: [method: string, path: string, more?: Record<string, unknown>][]) => {
+		const answer = await finishBrowserAction({ ok: true, status: 'prepared', execution: 'browser', actionId: 'pick', viewer: { id: 'owner' }, inputs: {}, program: {
+			name: 'Pick', runtime: 'browser', capabilities: [{ capability: 'http.request', endpoints: [...new Set(requests.map(([method, path]) => `${method} ${path}`))] }],
+			steps: [...requests.map(([method, path, more]) => ({ op: 'http.request', method, path, feature: 'api.things', minimumVersion: '1.0.0', ...(method === 'GET' ? {} : { body: {} }), ...more })), { op: 'return', value: { id: 'one' } }]
+		} }, { assertIdentity: () => {}, prepare: async () => { throw new Error('No child expected'); },
+			request: async (step) => ({ things: [{ id: String(step.query.cursor ?? 'first') }], nextCursor: step.query.cursor ? null : 'second' }) });
+		assert.equal(answer.status, 'ok', answer.error);
+		return answer;
+	};
+	const things: [string, string] = ['GET', '/api/v1/things'];
+	const paged = await run([[...things, { pagination: { itemsPath: 'things', cursorPath: 'nextCursor', cursorParam: 'cursor' } }]]);
+	assert.equal(paged.trace.filter((step: { op: string }) => step.op === 'http.request').length, 2, 'the second page is a step of its own');
+	assert.equal(activationMayHaveWritten(paged), false);
+	assert.equal(activationMayHaveWritten(await run([things, ['GET', '/api/v1/things/search']])), false);
+	assert.equal(activationMayHaveWritten(await run([['POST', '/api/v1/things', { when: false }]])), false, 'a skipped write');
+	for (const other of [['POST', '/api/v1/things'], ['GET', '/api/v1/things-get'], ['GET', '/api/v1/moderation/sweep']] as [string, string][])
+		assert.equal(activationMayHaveWritten(await run([things, other])), true, other.join(' '));
 });
 
 test('a source waits only for a key that it names in what is saved', () => {

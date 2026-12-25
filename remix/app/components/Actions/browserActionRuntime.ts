@@ -5,6 +5,7 @@ import { actionRunLimits, parseActionRef, sanitizeActionCrystal } from '~/schema
 import { UNLIMITED, exceedsLimit, featureLimitsFromWire, isUnlimited, tighterLimit, type LimitValue } from '~/api/utils/subscriptions/featureLimits';
 import {
 	actionHttpEndpoint,
+	isReadRequest,
 	refusedActionRequest,
 	type BrowserExpressionLimits,
 	type PreparedBrowserAction
@@ -20,7 +21,8 @@ type RequestStep = {
 	maxResultBytes: LimitValue;
 	runtimeVersion?: string;
 };
-export type BrowserActionTrace = { step: string; op: string; ms: number; status: 'ok' | 'skipped' | 'error' };
+/** `reads`: a request that changes nothing. */
+export type BrowserActionTrace = { step: string; op: string; ms: number; status: 'ok' | 'skipped' | 'error'; reads?: true };
 export type BrowserActionHost = {
 	// The host pins every authenticated request to this identity on the server.
 	assertIdentity: (id: string) => void;
@@ -164,7 +166,7 @@ export async function executeBrowserAction(prepared: PreparedBrowserAction, host
 			ensure();
 			spend(shared.frames, 'remaining', 'The action operation budget was exceeded');
 			const started = now();
-			const trace: BrowserActionTrace = { step: `${shared.stack.join('/')}:${index + 1}`, op: step.op, ms: 0, status: 'error' };
+			const trace: BrowserActionTrace = { step: `${shared.stack.join('/')}:${index + 1}`, op: step.op, ms: 0, status: 'error', ...(step.op === 'http.request' && isReadRequest(step.method, step.path) ? { reads: true } : {}) };
 			try {
 				if (step.when != null && !truthy(resolve(step.when))) {
 					steps.push(null);
@@ -180,7 +182,7 @@ export async function executeBrowserAction(prepared: PreparedBrowserAction, host
 						ensure();
 						if (page > 1) spend(shared.frames, 'remaining', 'The action operation budget was exceeded');
 						const started = now();
-						const pageTrace: BrowserActionTrace = { step: `${trace.step}.page.${page}`, op: step.op, ms: 0, status: 'error' };
+						const pageTrace: BrowserActionTrace = { ...trace, step: `${trace.step}.page.${page}` };
 						try {
 							const body = resolve(step.body);
 							const refused = refusedActionRequest(step.path, body, step.method);

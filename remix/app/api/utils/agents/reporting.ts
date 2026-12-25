@@ -18,6 +18,10 @@ import { createThing, getThing, updateThing, grantThingAclEntries, readAllThingA
 import { hasRelationalAclEntries } from '../things/relationalAcl';
 import { StorageMutationError } from '../storage/storageCore';
 import { runAction, type ActionOperationPolicy } from '../actions/execute';
+import { emitQuestionNotification, markQuestionNotificationRead } from '../notifications/questions';
+import { isOpenQuestion } from './overviewCore';
+import { withGatewayWork } from '../deployment/environmentGateway';
+import { waitUntil } from '@vercel/functions';
 import { REPORT_ACTION_ROLES, privateReportingAcl, reportingDigest, reportingUuid, validReportingWorkspace, type ReportAction, type ReportingWorkspace } from './reportingCore';
 import type { TokenPermissionId } from '../auth/permissions';
 
@@ -229,6 +233,7 @@ export async function agentReporting(request: Request, input: any) {
     if (!locked.modifiedCount) return fail(409, 'Another reporting operation is active or has an uncertain outcome; inspect its receipt before continuing');
     let receipt: any;
     let mutationAttempted = false;
+    let touchedQuestions: string[] = [];
     try {
       binding = await things.findOne({ ...filter, 'crystal.activeOperation': input.requestId } as any);
       if (!binding) throw new ReportingError(409, 'Reporting task changed before execution');
@@ -260,6 +265,7 @@ export async function agentReporting(request: Request, input: any) {
       await things.updateOne(filter as any, { $set: { 'crystal.records': records, updatedAt: new Date() } });
       binding.crystal.records = records;
       await things.updateOne(receiptFilter as any, { $set: { 'crystal.status': 'complete', 'crystal.result': { ids }, updatedAt: new Date() } });
+      if (REPORT_ACTION_ROLES[actionName] === 'question') touchedQuestions = [...ids, ...policy.updatedIds];
       return { ok: true as const, binding: safeBinding(binding), receipt: { requestId: input.requestId, status: 'complete', result: { ids } } };
     } finally {
       // Release only complete operations or failures proven to precede every
@@ -268,11 +274,43 @@ export async function agentReporting(request: Request, input: any) {
         const final = await things.findOne(receiptFilter as any);
         if (final?.crystal.status === 'complete' || (final?.crystal.status === 'failed' && final.crystal.noDataEffects === true)) await things.updateOne({ ...filter, 'crystal.activeOperation': input.requestId } as any, { $unset: { 'crystal.activeOperation': '' } });
       }
+      // The report is saved and the task is free again. A push can take longer than
+      // an agent waits for its answer, so the notification goes on after the reply.
+      if (touchedQuestions.length) waitUntil(withGatewayWork(async () => {
+        for (const id of touchedQuestions) await syncQuestionNotification(things, binding, verified.character, ownerId, id);
+      }).catch(() => {}));
     }
   } catch (error) {
     if (error instanceof ReportingError) return fail(error.status, error.message);
     return fail(503, 'Private reporting could not complete; inspect the stable request receipt before retrying');
   }
+}
+
+/** An open question rings its owner once; one that is no longer open leaves the bell. */
+async function syncQuestionNotification(things: any, binding: any, character: any, ownerId: string, questionId: string) {
+  const readData = (id: string) => things.findOne({ shareId: id, ownerId: String(character._id), thingtime: 'data' });
+  const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
+  try {
+    const { taskId } = binding.crystal.records;
+    const task = await readData(taskId);
+    const taskTitle = text(task?.crystal?.title) || text(task?.crystal?.name);
+    const readOpen = async () => {
+      const { crystal } = await readData(questionId) || {};
+      return crystal && isOpenQuestion({ status: text(crystal.status), answer: text(crystal.answer) }) ? crystal : null;
+    };
+    await emitQuestionNotification(questionId, async () => {
+      const crystal = await readOpen();
+      return crystal && {
+        recipientId: ownerId,
+        asker: { id: String(character._id), username: character.username, displayName: character.displayName },
+        // The asker is often named after its task: do not say it twice.
+        about: taskTitle === text(character.displayName) ? null : taskTitle,
+        question: [...new Set([text(crystal.title) || text(crystal.name), text(crystal.body)])].filter(Boolean).join(' — '),
+        href: `/p/${encodeURIComponent(binding.crystal.workspace.pages.taskDetail)}?taskId=${encodeURIComponent(taskId)}`
+      };
+    });
+    if (!await readOpen()) await markQuestionNotificationRead(ownerId, questionId);
+  } catch { /* The report is saved; its notification is best effort. */ }
 }
 
 function receiptResponse(receipt: any, digest: string, binding: any) {
@@ -363,16 +401,17 @@ async function resolveReportingSubspace(viewer: Viewer, workspace: ReportingWork
   return findSubspaceById(exact[0].id);
 }
 
-function reportingPolicy(things: any, binding: any, character: any, ownerUsername: string, actionName: ReportAction, requestId: string, onAttempt: (ids: string[]) => Promise<void> = async () => {}): ActionOperationPolicy & { createdIds: string[] } {
+function reportingPolicy(things: any, binding: any, character: any, ownerUsername: string, actionName: ReportAction, requestId: string, onAttempt: (ids: string[]) => Promise<void> = async () => {}): ActionOperationPolicy & { createdIds: string[]; updatedIds: string[] } {
   const workspace: ReportingWorkspace = binding.crystal.workspace;
   const schemaIds = Object.values(workspace.schemas);
-  const createdIds: string[] = [];
+  const createdIds: string[] = [], updatedIds: string[] = [];
   const role = REPORT_ACTION_ROLES[actionName];
   const records = binding.crystal.records || {};
   const primaryUpdate = actionName === 'updateWorkItem' || actionName.startsWith('record');
   const creates = ['createProject', 'createTask', 'createAgent', 'addTodo', 'addProgress', 'askQuestion'].includes(actionName);
   return {
     createdIds,
+    updatedIds,
     step: async op => { if (!['return', 'compute', 'fail', 'things.get', 'things.search', 'things.update', 'things.create'].includes(op)) throw new ReportingError(403, 'This operation is outside private reporting'); },
     create: async (schemaId, values, step) => {
       if (!creates || !role || schemaId !== workspace.schemas[role] || (['project', 'task', 'agent'].includes(role) && records[`${role}Id`])) throw new ReportingError(409, 'This task already has that reporting record or the Action creates the wrong schema');
@@ -410,6 +449,7 @@ function reportingPolicy(things: any, binding: any, character: any, ownerUsernam
       const doc = await things.findOne({ shareId: id, ownerId: String(character._id), thingtime: 'data' });
       for (const field of ['parentId', 'projectId', 'taskId', 'agentId', 'schema', 'schemaId'])
         if (Object.prototype.hasOwnProperty.call(values, field) && values[field] !== doc?.crystal?.[field]) throw new ReportingError(403, 'Reporting cannot reparent or relabel a workspace record');
+      updatedIds.push(id);
       await onAttempt([...createdIds]);
     },
     search: async (schema, searchScope) => { if ((searchScope && searchScope !== 'own') || !schemaIds.includes(String(schema))) throw new ReportingError(403, 'Reporting search requires an exact workspace schema and own scope'); }

@@ -164,6 +164,12 @@ export const PERMISSIONS = [
     description: 'Read recordings, manage recording automation and todos, and request processing. Uploading audio also requires Create Things.',
     token: { id: 'lopu.recordings', capability: true },
     app: { id: 'lopu.recordings', kind: 'capability', exact: true } },
+  // Token screens only: an app token has no name that its user chose, so its messages could not say who sent them.
+  { key: 'notifications.send',
+    emoji: '🔔',
+    title: 'Send notifications to your own account',
+    description: 'Save a notification for you and send it to your devices. It names this connection as the sender and never reaches another person. Your notification settings apply.',
+    token: { id: 'notifications.send', capability: true } },
   { key: 'profile',
     title: 'Full public profile',
     description: 'Everything public on your profile — username, display name, avatar, bio, banner.',
