@@ -9,6 +9,8 @@ export type ActivationWait = {
 	keys: ReadonlySet<string>;
 	/** Actions of the sources that the page lists in `readAfter`. */
 	sources: ReadonlySet<string>;
+	/** Things that this browser saw a run ensure before the page opened. */
+	ensured: ReadonlySet<string>;
 };
 
 /** A source as its author wrote it. `bindings` are the block arguments that its
@@ -31,13 +33,23 @@ export function awaitedInputs(activation: ActivationWait | undefined, action: st
 export const withoutInputs = (inputs: Record<string, unknown>, names: readonly string[]): Record<string, unknown> =>
 	Object.fromEntries(Object.entries(inputs).filter(([name]) => !names.includes(name)));
 
+const traceOf = (run: unknown) => (run as { trace?: unknown } | null | undefined)?.trace;
+/** The Things that a finished run ensured one by one. A batch does not name its own. */
+export const ensuredThings = (run: unknown): string[] => {
+	const trace = traceOf(run);
+	return Array.isArray(trace) ? trace.flatMap((step) => (step?.op === 'things.ensure' && typeof step.target === 'string' ? [step.target] : [])) : [];
+};
+
 const READING_STEPS = new Set(['compute', 'fail', 'return', 'things.get', 'things.search']);
 
 /** Whether a finished activation can have changed what the page's sources
  * already read. True whenever the run's trace does not show that every step
- * only read: a full trace may have lost its last steps. */
-export function activationMayHaveWritten(run: unknown): boolean {
-	const trace = (run as { trace?: unknown } | null | undefined)?.trace;
+ * only read: a full trace may have lost its last steps. A Thing that `ensured`
+ * names was there before the sources read, and a new Thing gets a new random id,
+ * so the step that answers with it only found it. */
+export function activationMayHaveWritten(run: unknown, ensured: ReadonlySet<string> = new Set()): boolean {
+	const trace = traceOf(run);
 	return !Array.isArray(trace) || trace.length >= MAX_ACTION_TRACE_ENTRIES || trace.some((step) =>
-		!(READING_STEPS.has(step?.op) || step?.note === 'skipped' || step?.status === 'skipped'));
+		!(READING_STEPS.has(step?.op) || (step?.op === 'http.request' && step.reads === true) ||
+			(step?.op === 'things.ensure' && ensured.has(step.target)) || step?.note === 'skipped' || step?.status === 'skipped'));
 }

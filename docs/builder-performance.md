@@ -128,7 +128,9 @@ when it has to:
 - Every other source reads at once. It is read again after the run only when
   the Action may have written something and the page has no `readAfter`.
 
-An activation that ensures today's record is one that writes, so give such a
+An activation that ensures today's record writes on the first opening of the day.
+In the same browser, later openings that find the same record read once. To read
+once on the first opening too, give such a
 page a `readAfter` with the Actions of the sources that show the record. See
 [Run an Action when a private page opens](builder-browser-actions.md#run-an-action-when-a-private-page-opens).
 

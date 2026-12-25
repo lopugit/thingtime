@@ -188,6 +188,11 @@ export const evictSharedLoads = <T,>(promises: Map<string, T>, max: number = MAX
 	}
 };
 
+/** The key of a source read in `runtime.load`. Sources that name the same inputs
+ * in another order share the read; `turn` tells a repeated read from the first. */
+export const sourceLoadKey = (action: string, inputs: Record<string, unknown>, turn: Record<string, unknown> = {}): string =>
+	JSON.stringify({ a: action, i: Object.fromEntries(Object.entries(inputs).sort(([a], [b]) => (a < b ? -1 : 1))), t: 0, l: 0, ...turn });
+
 // URL search params as a string map: templates read `{query.id}`,
 // source inputs interpolate `{query.<name>}`. Values are plain strings —
 // they only ever become action INPUTS, which the executor validates.
@@ -418,13 +423,16 @@ export const WebpageRuntimeProvider = ({
 	}, [identity]);
 	const armed = !!savedActivation && enabled && !!pageId && !!dataPlane && viewer.signedIn && !shared;
 	const activationPending = armed && settledIdentity !== identity;
+	// Read while the page opens, so before any of its sources read.
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- identity is the opening
+	const ensured = React.useMemo(() => readEnsuredThings(viewer.id, pageId), [identity]);
 	const isChosen = (key: string) => (localQuery?.identity === queryIdentity ? localQuery.manual.has(key) : Object.prototype.hasOwnProperty.call(urlQuery, key));
 	const waitKey = armed ? JSON.stringify([Object.keys(savedActivation.queryResult ?? {}).filter((key) => !isChosen(key)), savedActivation.readAfter ?? []]) : '';
 	const activation = React.useMemo<ActivationWait | undefined>(() => {
 		if (!waitKey) return undefined;
 		const [keys, sources] = JSON.parse(waitKey) as [string[], string[]];
-		return { pending: activationPending, keys: new Set(keys), sources: new Set(sources) };
-	}, [waitKey, activationPending]);
+		return { pending: activationPending, keys: new Set(keys), sources: new Set(sources), ensured };
+	}, [waitKey, activationPending, ensured]);
 	// A press whose answer was lost keeps its id, so pressing again cannot do it twice.
 	const unanswered = React.useRef<{ press: string; id: string } | null>(null);
 	const [unknownPress, setUnknownPress] = React.useState<{ action: string; id: string } | null>(null);
@@ -653,6 +661,15 @@ export const writeSourceCache = (viewerId: string | null, pageId: string | null,
 		// storage full or unavailable — the live fetch still paints
 	}
 };
+
+// The Things that the last run of a page's activation ensured, kept with the
+// page's results: per viewer, dropped at sign-out, one slot per page.
+const ENSURED_SLOT = 'activation:ensured';
+export const readEnsuredThings = (viewerId: string | null, pageId: string | null): ReadonlySet<string> => {
+	const ids = readSourceCache(viewerId, pageId, ENSURED_SLOT);
+	return new Set(Array.isArray(ids) ? ids : []);
+};
+export const writeEnsuredThings = (viewerId: string | null, pageId: string | null, ids: string[]): void => writeSourceCache(viewerId, pageId, ENSURED_SLOT, ids);
 
 // Read one bounded form group. Explicit empty text clears saved values;
 // disabled controls and native file/password contents never become action inputs.

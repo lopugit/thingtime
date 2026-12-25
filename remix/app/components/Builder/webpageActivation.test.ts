@@ -8,8 +8,9 @@ import {
 	actionActivationWriteMinimum, webpageActivationQuery, stableActivationEnsureBatch, stableActivationEnsureKey, WEBPAGE_ACTIVATION_REQUIREMENTS
 } from '~/schemas/webpageActivation';
 import { createTemplateResolver, writtenRecord } from '../ComponentsLibrary/componentTemplate';
-import { activationMayHaveWritten, awaitedInputs } from './activationWait';
+import { activationMayHaveWritten, ensuredThings, awaitedInputs } from './activationWait';
 import { buildActionRunBody } from '../Actions/actionRunRequest';
+import { finishBrowserAction } from '../Actions/actionFlowResult';
 
 const authored = {
 	action: 'ensure-daily', cadence: 'day', timeZone: 'Australia/Melbourne',
@@ -136,8 +137,43 @@ test('a run counts as read-only only when its trace shows every step', () => {
 		{ trace: Array.from({ length: 60 }, () => step('compute')) }]) assert.equal(activationMayHaveWritten(run), true);
 });
 
+test('an ensure step only read when it answers with a Thing known before the page opened', () => {
+	const run = (...steps: Record<string, unknown>[]) => ({ trace: [...steps.map((more) => ({ step: '1', op: 'things.ensure', ms: 1, ...more })), { step: '9', op: 'return', ms: 0 }] });
+	const known = new Set(ensuredThings(run({ target: 'today' }, { target: 'settings' })));
+	assert.deepEqual([...known], ['today', 'settings']);
+	assert.equal(activationMayHaveWritten(run({ target: 'today' }), known), false);
+	assert.equal(activationMayHaveWritten(run({ target: 'settings' }, { target: 'today' }), known), false);
+	// Made again after a deletion, another day, a batch, and nothing known.
+	for (const other of [run({ target: 'new' }), run({ target: 'today' }, { target: 'new' }), run({ target: 'today' }, { note: '2 items' }), run({})])
+		assert.equal(activationMayHaveWritten(other, known), true);
+	assert.equal(activationMayHaveWritten(run({ target: 'today' })), true);
+	assert.equal(activationMayHaveWritten({ trace: [{ step: '1', op: 'things.create', ms: 1, target: 'today' }] }, known), true, 'only an ensure step finds a Thing');
+	assert.deepEqual(ensuredThings(run({ note: '2 items' })), []);
+	assert.deepEqual(ensuredThings(undefined), []);
+});
+
+test('a browser run leaves the sources as they are only when each of its requests is known to read', async () => {
+	const run = async (requests: [method: string, path: string, more?: Record<string, unknown>][]) => {
+		const answer = await finishBrowserAction({ ok: true, status: 'prepared', execution: 'browser', actionId: 'pick', viewer: { id: 'owner' }, inputs: {}, program: {
+			name: 'Pick', runtime: 'browser', capabilities: [{ capability: 'http.request', endpoints: [...new Set(requests.map(([method, path]) => `${method} ${path}`))] }],
+			steps: [...requests.map(([method, path, more]) => ({ op: 'http.request', method, path, feature: 'api.things', minimumVersion: '1.0.0', ...(method === 'GET' ? {} : { body: {} }), ...more })), { op: 'return', value: { id: 'one' } }]
+		} }, { assertIdentity: () => {}, prepare: async () => { throw new Error('No child expected'); },
+			request: async (step) => ({ things: [{ id: String(step.query.cursor ?? 'first') }], nextCursor: step.query.cursor ? null : 'second' }) });
+		assert.equal(answer.status, 'ok', answer.error);
+		return answer;
+	};
+	const things: [string, string] = ['GET', '/api/v1/things'];
+	const paged = await run([[...things, { pagination: { itemsPath: 'things', cursorPath: 'nextCursor', cursorParam: 'cursor' } }]]);
+	assert.equal(paged.trace.filter((step: { op: string }) => step.op === 'http.request').length, 2, 'the second page is a step of its own');
+	assert.equal(activationMayHaveWritten(paged), false);
+	assert.equal(activationMayHaveWritten(await run([things, ['GET', '/api/v1/things/search']])), false);
+	assert.equal(activationMayHaveWritten(await run([['POST', '/api/v1/things', { when: false }]])), false, 'a skipped write');
+	for (const other of [['POST', '/api/v1/things'], ['GET', '/api/v1/things-get'], ['GET', '/api/v1/moderation/sweep']] as [string, string][])
+		assert.equal(activationMayHaveWritten(await run([things, other])), true, other.join(' '));
+});
+
 test('a source waits only for a key that it names in what is saved', () => {
-	const activation = { pending: true, keys: new Set(['selectedId']), sources: new Set(['list-today']) };
+	const activation = { pending: true, keys: new Set(['selectedId']), sources: new Set(['list-today']), ensured: new Set<string>() };
 	const names = (inputs: unknown, bindings?: Record<string, unknown>, action = 'read') => awaitedInputs(activation, action, { inputs, bindings });
 	assert.deepEqual(names({ id: '{query.selectedId}', size: 5 }), ['id']);
 	assert.deepEqual(names({ id: { ttArg: 'query.selectedId' } }), ['id']);
