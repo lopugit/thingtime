@@ -129,7 +129,7 @@ export const AiConnectionsModal = ({
         if (batch.final) break;
       }
       lopu({
-        title: `${source.label} is connected — its chats are in Messenger ✨`,
+        type: 'toast:ai-chats-connected', title: `${source.label} is connected — its chats are in Messenger ✨`,
         status: 'success',
         duration: 7000
       });

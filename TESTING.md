@@ -9094,6 +9094,33 @@ default` unsets it, and runtime usage reports the effective cap. A custom
       At 390px, the temporary drawer leaves notifications readable and dismissible
       without horizontal overflow. Check both page top and bottom.
 
+## Don't show again (`schemas/notificationMutes.ts`, `components/Notifications/NoticeMuteHost.tsx`, `/api/v1/notifications/mutes`)
+
+- [ ] `npm --prefix remix run test:notifications` and, on a running local stack,
+      `npm --prefix remix run test:notification-mutes:browser` pass.
+- [ ] A toast shows a small grey "Don't show again" under its text at 360 and
+      1280 px, light and dark. It does not cover Close or the countdown ring.
+- [ ] A press on a message from the app closes it and shows "Turned off" with
+      Undo and no "Don't show again". The same message fired again does not show,
+      but is in `/notifications`. Undo brings it back.
+- [ ] A press on a comment, message, follow or other notification from a person
+      opens a dialog with tick boxes and nothing ticked. Ticking "All …" with
+      another box says that it covers the rest. Turn off stays disabled until a
+      box is ticked.
+- [ ] After "From <name> only", the bell, its count and push leave out that
+      person only; another person's notification of the same type still arrives.
+      Everything stays in `/notifications`, marked "Turned off".
+- [ ] "All …" also turns off that type's push switch. Undo, and turning the row
+      back on in Settings, restore the switch. Turning the switch on in Settings
+      ends the whole-type mute.
+- [ ] Settings → Notifications → Turned off is collapsed at first, lists every
+      mute in plain words, turns each back on, and has "Turn all back on". It
+      says "Nothing is turned off." when empty.
+- [ ] A save that fails puts the row back and says so. A second account in the
+      same browser, and a signed-out visitor, are not affected.
+- [ ] A toast whose title holds a name or a count passes `type: 'toast:<name>'`,
+      so one press covers every name.
+
 ## Notification history (`/notifications`, `remix/app/components/Notifications/`, `api/utils/notifications/listQuery.ts`)
 
 - [ ] `/notifications` (auth) lists every notification the viewer has received

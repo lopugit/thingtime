@@ -603,12 +603,12 @@ function GenericThingPage() {
 				navigate('/login');
 				return null;
 			}
-			lopuRef.current({ title: `Installing ${suite.emoji} ${suite.title}…`, description: 'Your own schemas, controls, actions, and pages.', status: 'info', duration: 4000 });
+			lopuRef.current({ type: 'toast:installing', title: `Installing ${suite.emoji} ${suite.title}…`, description: 'Your own schemas, controls, actions, and pages.', status: 'info', duration: 4000 });
 			if (suite.app) {
 				const installed = await kit.install.installSuiteOnServer(suite.key);
 				const href = `/p/${encodeURIComponent(installed.entryPageKey)}`;
 				lopuRef.current({
-					title: `${suite.emoji} ${suite.title} installed ✨`,
+					type: 'toast:installed', title: `${suite.emoji} ${suite.title} installed ✨`,
 					description: `${installed.created} things created · ${installed.updated} refreshed — its controls run as you now.`,
 					status: 'success',
 					duration: 6000,
@@ -619,7 +619,7 @@ function GenericThingPage() {
 			const installed = await kit.install.installSuite((payload) => apiRef.current.v1.things.create(payload), suite, { seeded: true });
 			const href = `/p/${encodeURIComponent(installed.pageId)}`;
 			lopuRef.current({
-				title: `${suite.emoji} ${suite.title} installed ✨`,
+				type: 'toast:installed', title: `${suite.emoji} ${suite.title} installed ✨`,
 				description: 'Your own copy of its page, controls and programs.',
 				status: 'success',
 				duration: 6000,

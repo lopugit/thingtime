@@ -116,7 +116,7 @@ export const useLinkedDeployments = (userId: string) => {
         }
         if (Array.isArray(result?.links)) commitRef.current(result.links);
         lopuRef.current({
-          title: `Linked ${result?.link?.name || 'deployment'} ✨`,
+          type: 'toast:deployment-linked', title: `Linked ${result?.link?.name || 'deployment'} ✨`,
           description: `Signed in over there as @${result?.link?.remoteUsername}.`,
           status: 'success',
           duration: 5000

@@ -13561,8 +13561,10 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // Includes the 1.6.2 APNs collapse-identifier fix.
     // 1.7.0 adds lopu-message for scheduled conversation updates.
     // 1.10.0 adds agent-request (system) — additive.
-    featureVersion: '1.10.0',
-    contractVersion: '1.10.0',
+    // 1.11.0 leaves out what "Don't show again" turned off (never from
+    // history=1) and adds noticeType / noticeSubType — additive.
+    featureVersion: '1.11.0',
+    contractVersion: '1.11.0',
     group: 'notifications',
     title: 'List notifications',
     endpoint: '/api/v1/notifications',
@@ -13579,7 +13581,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'engagement (comment, reply, reaction, share, mention, subspace-post-removed, subspace-report), ' +
       'feed (post-from-followed, ' +
       'post-from-friend), system (action-run, recording-reminder, lopu-reminder, login-success, agent-request, system-message). history=1 includes all saved ' +
-      'notifications independently of push and email preferences; without it the bell applies push settings. ' +
+      'notifications independently of push and email preferences; without it the bell applies push settings and what the account turned off through /api/v1/notifications/mutes. ' +
+      'system-message rows carry noticeType and noticeSubType, the identity of the message they saved (null on older rows). ' +
       'System messages may include detail with the bounded, credential-redacted full text. ' +
       'Optional filters back the /notifications history page: category=<one>, ' +
       'types=<csv> (intersected with category when both are given; unknown names match nothing), ' +
@@ -13694,16 +13697,17 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'notifications-record',
-    featureVersion: '1.0.0',
-    contractVersion: '1.0.0',
     group: 'notifications',
     title: 'Save an in-app notification',
     endpoint: '/api/v1/notifications/record',
+    // 1.1.0 adds the toast's optional noticeType and noticeSubType, for "Don't show again".
+    featureVersion: '1.1.0',
+    contractVersion: '1.1.0',
     summary: 'Save a private system-message for the authenticated account, without another popup, push or email.',
-    detail: 'Body: userId (must equal the current account), eventId (UUID v4 reused only for transport retries), title (1–400 characters), description (optional, up to 48000 characters), status (success/error/info/warning), href (optional internal path). Unknown fields are rejected. The server fixes actor, type, owner and creation time; clients cannot forge login-success or action-run records. Credential-like content is redacted and URL queries/fragments are dropped. Retries are idempotent and never overwrite a record or reset read state. Anonymous requests are refused, and rate limits bound ingestion. A successful response confirms the database write.',
+    detail: 'Body: userId (must equal the current account), eventId (UUID v4 reused only for transport retries), title (1–400 characters), description (optional, up to 48000 characters), status (success/error/info/warning), href (optional internal path), noticeType and noticeSubType (optional since 1.1.0: the identity of the toast, which GET /api/v1/notifications returns and POST /api/v1/notifications/mutes takes as type and subType; the row itself stays a system-message). Unknown fields are rejected. The server fixes actor, type, owner and creation time; clients cannot forge login-success or action-run records. Credential-like content is redacted and URL queries/fragments are dropped. Retries are idempotent and never overwrite a record or reset read state. Anonymous requests are refused, and rate limits bound ingestion. A successful response confirms the database write.',
     auth: { mode: 'session', description: 'Requires the authenticated first-party account; app/PAT credentials remain default-denied.' },
     methods: ['POST'],
-    steps: ['Negotiate api.notifications-record 1.0.0 at this origin.', 'POST the message and a new UUID for each event; reuse that UUID on retries.', 'Read it with GET /api/v1/notifications?history=1&category=system.'],
+    steps: ['Negotiate api.notifications-record 1.0.0 at this origin; 1.1.0 before sending noticeType or noticeSubType.', 'POST the message and a new UUID for each event; reuse that UUID on retries.', 'Read it with GET /api/v1/notifications?history=1&category=system.'],
     requestExamples: [{ name: 'Save a message', description: 'The owner is the current authenticated account.', method: 'POST', body: { userId: 'current-user-id', eventId: 'bb617572-ff32-4c98-b3e4-d668ac000fac', title: 'Saved successfully', status: 'success' } }],
     responseExamples: [{ status: 200, description: 'Saved (or already recorded).', body: { ok: true, id: 'notification-message-…' } }, { status: 400, description: 'Invalid message or account changed.', body: { ok: false, error: 'Invalid notification message or account changed' } }]
   }),
@@ -13806,13 +13810,53 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ]
   }),
   endpoint({
+    id: 'notifications-mutes',
+    featureVersion: '1.0.0',
+    contractVersion: '1.0.0',
+    group: 'notifications',
+    title: 'Notifications turned off',
+    endpoint: '/api/v1/notifications/mutes',
+    summary: 'List, add and remove what the signed-in account turned off with "Don\'t show again".',
+    detail:
+      'A mute is { type, subType?, actorId? }. type is a notification type (comment, chat-message, …) or a toast type (toast:<status>, or a name the app gives). ' +
+      'subType narrows it to one post, comment, conversation, subspace or kind of message; actorId narrows it to one person who has notified you. A part that is absent matches everything. ' +
+      'The answer adds surface (notification or toast), which follows from the type. A matching notification no longer shows as a toast, in the bell, in the unread badge or as a push. ' +
+      'It is still saved and still returned by GET /api/v1/notifications?history=1. Emails are not affected. ' +
+      'Turning off a whole notification type also sets its push switch in /api/v1/notifications/settings to off; removing that mute sets the switch back on if the mute had turned it off. ' +
+      'POST is idempotent: a mute that exists is returned, not duplicated. There is no limit on the number of mutes; GET pages newest first with nextCursor. ' +
+      'system-message is refused as a type, because it is the saved copy of every toast. Mutes are private to the account.',
+    auth: { mode: 'session', description: 'Requires the full signed-in account; scoped app and personal access tokens are refused, as in notification settings.' },
+    methods: ['GET', 'POST', 'DELETE'],
+    steps: [
+      'Negotiate api.notifications-mutes 1.0.0 at this origin.',
+      'GET ?limit=100, then pass nextCursor as cursor until it is null.',
+      'POST { mutes: [{ type, subType?, actorId?, label? }] } to turn things off; label is the text to show in a list (up to 200 characters are kept).',
+      'DELETE { ids: [...] } to turn some back on, or { all: true } for all of them.',
+      'Handle 400 (malformed mute, unknown type), 401 unauthenticated, 404 (that person has not notified you), 429 rate-limited.'
+    ],
+    requestExamples: [
+      { name: 'List what is turned off', description: 'Newest first.', method: 'GET' },
+      { name: 'Turn off comments from one person', description: 'actorId comes from a notification that person caused.', method: 'POST', body: { mutes: [{ type: 'comment', actorId: 'example-user-id' }] } },
+      { name: 'Turn everything back on', description: 'Removes every mute.', method: 'DELETE', body: { all: true } }
+    ],
+    responseExamples: [
+      {
+        status: 200,
+        description: 'What is turned off.',
+        body: { ok: true, mutes: [{ id: 'mute-id', surface: 'notification', type: 'comment', subType: null, actorId: 'example-user-id', label: null, actorName: 'Ada Pine', createdAt: '2026-12-25T09:00:00.000Z' }], nextCursor: null }
+      },
+      { status: 400, description: 'Malformed mute.', body: { ok: false, error: 'Unknown notification type or malformed mute' } }
+    ]
+  }),
+  endpoint({
     id: 'notifications-settings',
     // 1.1.0: six subspace-* switches joined the matrix — additive; 1.2.0:
     // merged with develop's 1.1.0 (action-run switch) — additive
     // 1.7.0 makes action-run delivery opt-in in both channels; saved choices survive.
     // 1.10.0 adds the agent-request switch (push on, email opt-in) — additive.
-    featureVersion: '1.10.0',
-    contractVersion: '1.10.0',
+    // 1.11.0: turning a push type on also removes its whole-type mute.
+    featureVersion: '1.11.0',
+    contractVersion: '1.11.0',
     group: 'notifications',
     title: 'Notification settings',
     endpoint: '/api/v1/notifications/settings',
@@ -13829,7 +13873,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'returns the full matrix. POST merges only the keys you send — the new channel shape ' +
       '{ prefs: { push?, email?, masters? } } or the original flat { prefs: { <type>: boolean } } ' +
       '(which patches the push channel); unknown keys 400. A disabled push type is hidden from your ' +
-      'bell and unread badge immediately, but never from history=1 and never prevents storage; a disabled email type stops future emails. Emails only go ' +
+      'bell and unread badge immediately, but never from history=1 and never prevents storage; turning a push type on also removes its whole-type mute (/api/v1/notifications/mutes); a disabled email type stops future emails. Emails only go ' +
       'to verified addresses and are capped per recipient per hour; every one carries a manage link ' +
       'and a one-click unsubscribe link.',
     auth: {

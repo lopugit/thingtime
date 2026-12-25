@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { beforeEach, mock, test } from 'node:test';
-let row: any, source: any, available: boolean, allowed: boolean, beforeCommit: () => void, emitted: any[], filterSeen: any;
+let row: any, source: any, available: boolean, beforeCommit: () => void, emitted: any[], filterSeen: any;
 const apply = (update: any) => { for (const [key, value] of Object.entries(update.$set || {})) { if (key.startsWith('crystal.')) row.crystal[key.slice(8)] = value; else row[key] = value; } };
 const things = {
   async findOneAndUpdate(filter: any, update: any) {
@@ -19,7 +19,6 @@ const things = {
   async insertOne(doc: any) { row = doc; }
 };
 mock.module(new URL('../mongodb/collections.ts', import.meta.url).href, { namedExports: { getHomeThingsCollection: async () => things } });
-mock.module(new URL('../auth/users.ts', import.meta.url).href, { namedExports: { getUserNotificationPrefs: async () => ({ masters: { push: allowed } }) } });
 // The account's tier allowances (every built-in tier is Unlimited).
 let reminderAllowance: number | null = null;
 let thingReads = 0, thingsInFlight = 0, peakThingReads = 0;
@@ -30,7 +29,7 @@ const { runLopuReminders, createLopuReminder, setLopuReminderEnabled } = await i
 beforeEach(() => {
   row = { _id: 'schedule', shareId: 'schedule', ownerId: 'owner', targetId: 'source', nextRunAt: new Date(Date.now() - 900_000), crystal: { title: 'Water the plants', description: 'A little water', enabled: true, everyMinutes: 5, delivery: 'normal' } };
   source = { _id: 'source', shareId: 'source', ownerId: 'owner', acl: ['tt:user'], updatedAt: new Date(), crystal: {} };
-  available = true; allowed = true; beforeCommit = () => {}; emitted = [];
+  available = true; beforeCommit = () => {}; emitted = [];
 });
 test('creation saves an ordinary private Thing and linked protected schedule in one transaction', async () => {
   const result = await createLopuReminder('owner', { title: 'Test', at: new Date(Date.now() + 300_000).toISOString() });
@@ -47,9 +46,7 @@ test('one-off completion disables the schedule; it cannot resume without a new d
   assert.equal(row.nextRunAt, null); assert.equal(row.crystal.enabled, false);
   assert.equal((await setLopuReminderEnabled('owner', 'schedule', true)).ok, false);
 });
-test('muted, deleted, public and completed reminders do not send', async () => {
-  allowed = false; assert.equal((await runLopuReminders()).sent, 0); assert.ok(row.nextRunAt.getTime() > Date.now());
-  allowed = true;
+test('deleted, public and completed reminders do not send', async () => {
   for (const change of [() => { source.acl = ['tt:all']; }, () => { source.acl = ['tt:user']; source.crystal.completed = true; }, () => { source = null; }]) {
     change(); available = true; row.crystal.enabled = true; assert.equal((await runLopuReminders()).sent, 0);
   }

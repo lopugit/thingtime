@@ -16,7 +16,8 @@ import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { NOTIFICATION_CATEGORIES, NOTIFICATION_CATEGORY_META, isNotificationCategory, isNotificationType } from '~/schemas/registry';
 import { NotificationRow } from './NotificationRow';
-import { notificationRowFields } from './notificationRowFields';
+import { useNotificationMutes } from './notificationMutes.client';
+import { notificationRowFields, turnOffNotification } from './notificationRowFields';
 import {
   NOTIFICATION_TYPES_BY_CATEGORY,
   NOTIFICATION_TYPE_META,
@@ -113,6 +114,7 @@ export const NotificationsPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const { mode: interfaceMode } = useNavVariant();
   const electron = useElectronDesktop();
+  const mutes = useNotificationMutes(user?.id);
 
   const filters = React.useMemo(() => parseNotificationFilters(searchParams), [searchParams]);
   const filtersKey = notificationFiltersToParams(filters).toString();
@@ -561,7 +563,7 @@ export const NotificationsPage = () => {
       title: active ? 'Nothing matches these filters' : 'All quiet — nothing here yet',
       text: active ? 'Loosen a filter or clear them all.' : 'Follows, comments, reactions, mentions, and your action runs will collect here.'
     },
-    rows: page.items.map(notificationRowFields),
+    rows: page.items.map((item) => notificationRowFields(item, mutes)),
     more: { visible: !!page.nextCursor && !loading, busy: loadingMore },
     has: { search: true, type: true, since: true, until: true }
   };
@@ -587,6 +589,10 @@ export const NotificationsPage = () => {
           'notifications.open': ({ input }) => {
             const item = page.items.find((row) => row.id === input.id);
             if (item) handleRowClick(item);
+          },
+          'notifications.turn-off': ({ input }) => {
+            const item = page.items.find((row) => row.id === input.id);
+            if (item) turnOffNotification(item);
           },
           'notifications.settings': () => navigate('/settings'),
           'notifications.login': () => navigate('/login')

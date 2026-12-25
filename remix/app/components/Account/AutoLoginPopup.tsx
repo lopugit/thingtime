@@ -103,7 +103,7 @@ export const AutoLoginPopup = () => {
 				const resp = await apiRef.current.v1.auth.ssoSession({ code });
 				if (resp?.ok) {
 					setDismissed(true);
-					lopu({ title: `Welcome back, ${resp.user?.username || 'friend'}! ✨`, status: 'success', duration: 5000 });
+					lopu({ type: 'toast:welcome-back', title: `Welcome back, ${resp.user?.username || 'friend'}! ✨`, status: 'success', duration: 5000 });
 					return true;
 				}
 			} catch (err: any) {
@@ -219,7 +219,7 @@ export const AutoLoginPopup = () => {
 			const resp = await loginWithPasskey();
 			if (resp?.ok) {
 				setDismissed(true);
-				lopu({ title: `Welcome back, ${resp.user?.username || hint.user.username}! ✨`, status: 'success', duration: 5000 });
+				lopu({ type: 'toast:welcome-back', title: `Welcome back, ${resp.user?.username || hint.user.username}! ✨`, status: 'success', duration: 5000 });
 			}
 		} catch (err: any) {
 			// explicit click → even a cancel/failed cross-device handoff gets

@@ -34,6 +34,8 @@ export type NotificationItem = {
   title?: string | null;
   href?: string | null;
   outcome?: 'ok' | 'error' | null;
+  noticeType?: string | null;
+  noticeSubType?: string | null;
   readAt: string | null;
   createdAt: string;
 };

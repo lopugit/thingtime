@@ -13,6 +13,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-25: **Every notification has "Don't show again".** Lopu messages, the
+  bell and `/notifications` show a small grey button. A message from the app turns
+  off at once, with Undo. One from a person asks whether to stop that person, that
+  post or conversation, or the whole type. Settings → Notifications → Turned off
+  turns each back on. Turned-off notifications stay in the history, and a reminder
+  or system notification whose push switch is off is now saved there too
+  (`api.notifications-mutes` 1.0.0, `api.notifications-list` and
+  `api.notifications-settings` 1.11.0, `api.notifications-record` 1.1.0).
+  **Claude (AI)**
 - 2026-12-25: **Map grids can follow the route order on screen.** Each route stop
   of a `tt-mapbox` carries `point.position`, its place in the order shown over
   the whole route, also for a suggested order that is not saved. Set

@@ -4279,6 +4279,33 @@ const signInAliasThingSchema: ThingtimeSchema = {
 	example: { alias: 'dev', passkeyName: true, lastUsedAt: '2026-12-12T01:21:00.000Z' }
 };
 
+// One thing the owner turned off with "Don't show again". Mutes accumulate, so
+// each is its own row; uniqueness rides uniqueKeys ('notificationMute:<hash>').
+// PROTECTED: only /api/v1/notifications/mutes writes them, so a mute and the
+// push switch in Settings always agree.
+const notificationMuteThingSchema: ThingtimeSchema = {
+	id: 'notification-mute',
+	version: 1,
+	kind: 'crystal',
+	collection: null,
+	title: 'Notification mute',
+	summary: 'One kind of notification its owner turned off with "Don\'t show again".',
+	detail:
+		'Managed via GET/POST/DELETE /api/v1/notifications/mutes. A matching notification no longer shows as a toast, ' +
+		'in the bell or as a push, and is still saved to the notification history. The generic things CRUD refuses ' +
+		'this kind end to end.',
+	createdVia: 'POST /api/v1/notifications/mutes',
+	fields: [
+		{ name: 'surface', type: 'string', required: true, description: 'notification (a server type) or toast (a message on screen).' },
+		{ name: 'type', type: 'string', required: true, description: 'The notification type, or the toast\'s type.' },
+		{ name: 'subType', type: 'string', required: false, description: 'One post, conversation or kind of message; absent means all of them.' },
+		{ name: 'actorId', type: 'string', required: false, description: 'One person; absent means everyone.' },
+		{ name: 'label', type: 'string', required: false, description: 'What the owner saw when they turned it off.' },
+		{ name: 'switchedPush', type: 'boolean', required: false, description: 'True when this mute also turned the type\'s push switch off, so removing it turns that back on.' }
+	],
+	example: { surface: 'notification', type: 'comment', actorId: 'example-ada', switchedPush: false }
+};
+
 // A chosen name in a Thing's address. Names accumulate per Thing, so each is its
 // own row (child of the Thing by targetId). Uniqueness per owner rides uniqueKeys
 // ('urlName:<ownerId>:<name>'). PROTECTED: a name decides which Thing an address opens.
@@ -4429,6 +4456,8 @@ export const PROTECTED_THINGTIME = [
   'follow',
   'friend',
   'notification',
+  // what the owner turned off (api/utils/notifications/mutes.ts)
+  'notification-mute',
   'push-device',
   // auth-plane credentials: a forged passkey doc would BE a working login
   // credential, so these are server-minted end to end (auth/passkeys.ts)
@@ -4818,6 +4847,7 @@ export const thingtimeSchemas: ThingtimeSchema[] = [
   passkeyAppLinkThingSchema,
   signInAliasThingSchema,
   urlNameThingSchema,
+  notificationMuteThingSchema,
   // messenger kinds (dedicated endpoints only — no generic sanitizers)
   communitySchema,
   communityMemberSchema,

@@ -108,7 +108,9 @@ export type NotificationListFilters = {
 export const buildNotificationListFilters = (
   userId: string,
   prefs: NormalizedNotificationPrefs,
-  query: ResolvedNotificationListQuery
+  query: ResolvedNotificationListQuery,
+  // what the owner turned off with "Don't show again" (bellMuteClauses)
+  muted: Record<string, any>[] = []
 ): NotificationListFilters | null => {
   if (!query.history && !prefs.masters.push) return null;
   const disabled = Object.entries(query.history ? {} : prefs.push)
@@ -117,6 +119,7 @@ export const buildNotificationListFilters = (
 
   const base: Record<string, any> = { thingtime: 'notification', ownerId: userId };
   if (!query.history) base.historyOnly = { $ne: true };
+  if (!query.history && muted.length) base.$nor = muted;
 
   if (query.types !== null) {
     const allowed = query.types.filter((type) => !disabled.includes(type));

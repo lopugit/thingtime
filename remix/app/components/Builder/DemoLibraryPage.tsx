@@ -416,7 +416,7 @@ export default function DemoLibraryPage() {
 		setBusyKey(`suite:${suite.key}`);
 		try {
 			const installed = await installSuiteOnServer(suite.key);
-			lopu({ title: `${suite.emoji} ${suite.title} installed ✨`, description: `${installed.created} things created · ${installed.updated} refreshed.`, status: 'success' });
+			lopu({ type: 'toast:installed', title: `${suite.emoji} ${suite.title} installed ✨`, description: `${installed.created} things created · ${installed.updated} refreshed.`, status: 'success' });
 			setPreview(null);
 			navigate(`/p/${encodeURIComponent(installed.entryPageKey)}`);
 			return true;
@@ -437,7 +437,7 @@ export default function DemoLibraryPage() {
 			const suite = key ? ALL_SUITES.find((entry) => entry.key === key) : null;
 			if (!suite || !user?.id) return false;
 			const installed = await installSuiteOnServer(suite.key, { onlyMissing: true });
-			lopu({ title: `${suite.emoji} ${suite.title} installed ✨`, description: 'Running your click now.', status: 'success', link: { label: 'Open my page', href: `/p/${encodeURIComponent(installed.entryPageKey)}` } });
+			lopu({ type: 'toast:installed', title: `${suite.emoji} ${suite.title} installed ✨`, description: 'Running your click now.', status: 'success', link: { label: 'Open my page', href: `/p/${encodeURIComponent(installed.entryPageKey)}` } });
 			return true;
 		},
 		[lopu, preview, user?.id]

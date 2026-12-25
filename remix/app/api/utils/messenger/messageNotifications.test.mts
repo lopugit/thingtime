@@ -18,6 +18,8 @@ const collection = {
   }) }) })
 };
 const home = {
+  // The "Don't show again" lookup: nothing is turned off here.
+  findOne: async () => null,
   insertOne: async (doc: any) => {
     const keys = (doc.uniqueKeys || []).map((key: any) => key.toString());
     if (stored.has(doc.shareId) || keys.some((key: string) => coalesced.has(key))) throw Object.assign(new Error('duplicate'), { code: 11000 });

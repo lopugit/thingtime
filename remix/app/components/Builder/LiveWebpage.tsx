@@ -216,7 +216,7 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 				return null;
 			}
 			lopu({
-				title: `Installing ${suite.emoji} ${suite.title}…`,
+				type: 'toast:installing', title: `Installing ${suite.emoji} ${suite.title}…`,
 				description: 'Your own schemas, controls, actions, and pages.',
 				status: 'info',
 				duration: 4000
@@ -224,7 +224,7 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 			if (suite.app) {
 				const installed = await installSuiteOnServer(suite.key);
 				lopu({
-					title: `${suite.emoji} ${suite.title} installed ✨`,
+					type: 'toast:installed', title: `${suite.emoji} ${suite.title} installed ✨`,
 					description: `${installed.created} things created · ${installed.updated} refreshed — this page is yours now.`,
 					status: 'success',
 					duration: 6000
@@ -233,7 +233,7 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 			}
 			const installed = await installSuite((payload) => apiRef.current.v1.things.create(payload), suite, { seeded: true });
 			lopu({
-				title: `${suite.emoji} ${suite.title} installed ✨`,
+				type: 'toast:installed', title: `${suite.emoji} ${suite.title} installed ✨`,
 				description: 'Opening your own copy of this page.',
 				status: 'success',
 				duration: 6000,

@@ -1796,7 +1796,7 @@ function PostCardImpl(props: PostCardProps) {
     try {
       const resp: any = await api.v1.subspaces.moderate({ id: post.id, action, ...extra } as any);
       if (resp?.post) onChanged?.(post.id, resp.post);
-      lopu({ title: `Done — ${action} 🎩`, status: 'success', duration: 4000 });
+      lopu({ type: 'toast:mod-action', title: `Done — ${action} 🎩`, status: 'success', duration: 4000 });
     } catch (err: any) {
       lopu({ title: err?.error || 'Moderation action failed 😞', status: 'error' });
     }
@@ -2013,7 +2013,7 @@ function PostCardImpl(props: PostCardProps) {
       }
       const meta = CIRCLE_META[next];
       lopu({
-        title: `Privacy set to ${meta.label} ${meta.emoji}`,
+        type: 'toast:post-privacy', title: `Privacy set to ${meta.label} ${meta.emoji}`,
         description: next === 'hidden' ? 'Unlisted everywhere — “Copy hidden link” in the post menu shares its secret URL.' : undefined,
         status: 'success',
         duration: 4000

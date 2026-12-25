@@ -91,7 +91,7 @@ export const ConnectionsFeedPage = () => {
         const failed = (resp.synced || []).filter((entry: any) => entry.error);
         if (failed.length) {
           lopu({
-            title: `Some feeds could not sync: ${failed.map((entry: any) => `${entry.provider} (${entry.error})`).join('; ')}`,
+            type: 'toast:feeds-not-synced', title: `Some feeds could not sync: ${failed.map((entry: any) => `${entry.provider} (${entry.error})`).join('; ')}`,
             status: 'info',
             duration: 8000
           });

@@ -187,7 +187,7 @@ export const SubscriptionEditorModal = ({
         note: note.trim() || undefined
       });
       if (resp?.ok) {
-        lopu({ title: `Subscription saved for ${subjectLabel}`, status: 'success', duration: 5000 });
+        lopu({ type: 'toast:subscription-saved', title: `Subscription saved for ${subjectLabel}`, status: 'success', duration: 5000 });
         onSaved();
         onClose();
       } else {
@@ -205,7 +205,7 @@ export const SubscriptionEditorModal = ({
     try {
       const resp: any = await api.v1.admin.setSubscription({ subjectType, subjectId, clear: true });
       if (resp?.ok) {
-        lopu({ title: `${subjectLabel} reset to the default tier`, status: 'success', duration: 5000 });
+        lopu({ type: 'toast:subscription-reset', title: `${subjectLabel} reset to the default tier`, status: 'success', duration: 5000 });
         onSaved();
         onClose();
       } else {

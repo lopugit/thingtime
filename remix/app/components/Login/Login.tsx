@@ -90,7 +90,7 @@ export const Login = (props) => {
 	const handleLoggedIn = React.useCallback(
 		(user) => {
 			lopu({
-				title: `Welcome back, ${user?.username || 'friend'}! ✨`,
+				type: 'toast:welcome-back', title: `Welcome back, ${user?.username || 'friend'}! ✨`,
 				status: 'success',
 				duration: 5000,
 			});
@@ -212,7 +212,7 @@ export const Login = (props) => {
 				});
 			} else if (resp?.ok) {
 				lopu({
-					title: `Welcome back, ${resp.user?.username || username}! ✨`,
+					type: 'toast:welcome-back', title: `Welcome back, ${resp.user?.username || username}! ✨`,
 					status: 'success',
 					duration: 5000,
 				});

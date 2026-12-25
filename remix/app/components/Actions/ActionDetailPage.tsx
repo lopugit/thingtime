@@ -131,7 +131,7 @@ const RunPanel = ({ action, onRan }: { action: ActionThing; onRan?: () => void }
 			if (response?.history?.status === 'incomplete') {
 				lopuRef.current({ title: 'Action History sync', description: actionTimelineWarning(response.history), status: 'warning' });
 			} else if (response?.status === 'ok') {
-				lopuRef.current({ title: `⚡ ${action.crystal.name || 'Action'} ran ✓`, description: `${response.durationMs}ms · ${response.opsUsed} ops`, status: 'success', duration: 6000 });
+				lopuRef.current({ type: 'toast:action-ran', title: `⚡ ${action.crystal.name || 'Action'} ran ✓`, description: `${response.durationMs}ms · ${response.opsUsed} ops`, status: 'success', duration: 6000 });
 			} else {
 				lopuRef.current({ title: 'Run finished with an error 🧯', description: response?.error || undefined, status: 'error' });
 			}

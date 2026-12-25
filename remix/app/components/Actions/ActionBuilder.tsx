@@ -164,7 +164,7 @@ export const ActionBuilder = ({ onClose, onCreated }: { onClose: () => void; onC
 			const response = await apiRef.current.v1.things.create({ thingtime: ['action'], crystal });
 			const id = response?.thing?.id;
 			if (!id) throw response;
-			lopuRef.current({ title: `⚡ ${crystal.name} created ✨`, status: 'success', duration: 6000 });
+			lopuRef.current({ type: 'toast:action-created', title: `⚡ ${crystal.name} created ✨`, status: 'success', duration: 6000 });
 			onCreated?.(id);
 			navigate(`/actions/${encodeURIComponent(id)}`);
 		} catch (error: unknown) {

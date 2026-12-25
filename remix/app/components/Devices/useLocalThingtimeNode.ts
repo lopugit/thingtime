@@ -335,7 +335,7 @@ export const useLocalThingtimeNode = (
 						const result = await currentBridge?.nodeAddProject?.();
 						if (result?.cancelled === false) {
 							lopuRef.current({
-								title: `${result.project.projectLabel} is available to this Thingtime node ✨`,
+								type: 'toast:project-available', title: `${result.project.projectLabel} is available to this Thingtime node ✨`,
 								description: 'Only its opaque project id and folder name can sync to your account.',
 								status: 'success'
 							});

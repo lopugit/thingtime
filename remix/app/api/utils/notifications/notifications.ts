@@ -25,6 +25,8 @@ import {
   type NotificationListOptions as NotificationListQueryOptions,
   type ResolvedNotificationListQuery
 } from './listQuery';
+import { bellMuteClauses, bellMutesOf, notificationIsMuted } from './mutes';
+import { notificationIdentity } from '~/schemas/notificationMutes';
 import { thingUniqueKey } from '../mongodb/uniqueKeys';
 import { effectiveProfileMediaUrl } from '~/utils/profileMediaUrl';
 
@@ -88,6 +90,9 @@ export type PublicNotification = {
   outcome: 'ok' | 'error' | null;
   readAt: string | null;
   createdAt: string;
+  // system-message rows: the identity of the toast this row saved
+  noticeType: string | null;
+  noticeSubType: string | null;
 };
 
 export const clampPreview = (value: unknown): string | null => {
@@ -109,6 +114,16 @@ export const safeInternalHref = (value: unknown): string | null => {
   return href;
 };
 
+const isSystemActor = (input: EmitNotificationInput) => input.actor.id === SYSTEM_NOTIFICATION_ACTOR_ID;
+const identityOf = (input: EmitNotificationInput) =>
+  notificationIdentity({ type: input.type, actorId: input.actor.id, targetId: input.targetId, postId: input.postId, title: clampPreview(input.title), outcome: input.outcome });
+
+// Whether a push goes out now. The row is saved to history either way.
+const pushWanted = async (input: EmitNotificationInput): Promise<boolean> => {
+  const prefs = normalizeNotificationPrefs(await getUserNotificationPrefs(input.recipientId));
+  return prefs.masters.push && prefs.push[input.type] !== false && !(await notificationIsMuted(input.recipientId, identityOf(input)));
+};
+
 export const notificationDoc = (input: EmitNotificationInput, now: Date) => ({
   shareId: randomUUID(),
   schemaVersion: COLLECTION_SCHEMA_VERSIONS.things,
@@ -126,7 +141,9 @@ export const notificationDoc = (input: EmitNotificationInput, now: Date) => ({
     ...(clampPreview(input.title) ? { title: clampPreview(input.title) } : {}),
     ...(input.detail ? { detail: input.detail } : {}),
     ...(safeInternalHref(input.href) ? { href: safeInternalHref(input.href) } : {}),
-    ...(input.outcome === 'ok' || input.outcome === 'error' ? { outcome: input.outcome } : {})
+    ...(input.outcome === 'ok' || input.outcome === 'error' ? { outcome: input.outcome } : {}),
+    // Which action, reminder or alert a system note is about, for "Don't show again".
+    ...(isSystemActor(input) && input.type !== 'system-message' && identityOf(input).subType ? { subType: identityOf(input).subType } : {})
   },
   ownerId: input.recipientId,
   ...(input.historyOnly ? { historyOnly: true } : {}),
@@ -153,9 +170,7 @@ const emitNotificationNow = async (input: EmitNotificationInput): Promise<void> 
     const doc = notificationDoc(input, new Date());
     await things.insertOne(doc as any);
     if (input.historyOnly) return;
-    const prefs = normalizeNotificationPrefs(await getUserNotificationPrefs(input.recipientId));
-    const pushOn = prefs.masters.push && prefs.push[input.type] !== false;
-    if (pushOn) {
+    if (await pushWanted(input)) {
       await sendNotificationPush({ ...input, notificationId: doc.shareId }).catch((err: any) => {
         console.error('[notifications] APNs delivery failed:', err?.message || err);
       });
@@ -185,8 +200,7 @@ export const emitNotificationOnce = (eventKey: string, resolve: () => Promise<Em
       catch (error: any) { if (error?.code === 11000) return; throw error; }
       const fresh = await resolve();
       if (!fresh || fresh.recipientId !== input.recipientId || fresh.actor.id !== input.actor.id || fresh.type !== input.type || input.historyOnly || fresh.historyOnly) return;
-      const prefs = normalizeNotificationPrefs(await getUserNotificationPrefs(fresh.recipientId));
-      if (prefs.masters.push && prefs.push[fresh.type] !== false)
+      if (await pushWanted(fresh))
         await sendNotificationPush({ ...fresh, notificationId: doc.shareId }).catch(() => {});
       await maybeEmailNotification(fresh).catch(() => {});
     } catch (error: any) {
@@ -286,9 +300,10 @@ export const emitSystemNotificationOnce = async (
 	onPush?: (report: PushDeliveryReport) => void
 ): Promise<boolean> => {
 	const prefs = normalizeNotificationPrefs(await getUserNotificationPrefs(input.recipientId));
-	if (!prefs.masters.push || prefs.push[input.type] === false) return false;
 	const things = await getThingsCollection();
 	const fullInput = { ...input, actor: SYSTEM_NOTIFICATION_ACTOR };
+	const switchedOn = prefs.masters.push && prefs.push[input.type] !== false;
+	const muted = await notificationIsMuted(input.recipientId, identityOf(fullInput));
 	const doc = { ...notificationDoc(fullInput, new Date()), shareId: uniqueId };
 	const inserted = await withHomeMongoTransaction(async (session) => {
 		if (await things.findOne({ shareId: uniqueId }, { session })) return false;
@@ -299,7 +314,9 @@ export const emitSystemNotificationOnce = async (
 	if (!inserted) return false;
 	// Fan out only after the deduplicated bell/checkpoint transaction commits.
 	// Push is best-effort; a delivery failure must not duplicate the daily row.
-	const report = await sendNotificationPush({ ...fullInput, notificationId: uniqueId }).catch(() => ({ status: 'failed' as const, attempted: 0, accepted: 0, rejected: 0, ios: 0, watchos: 0, reasons: ['TransportError'] }));
+	// Turned off (the push switch or "Don't show again"): saved to history only.
+	if (!switchedOn) return true;
+	const report = muted ? undefined : await sendNotificationPush({ ...fullInput, notificationId: uniqueId }).catch(() => ({ status: 'failed' as const, attempted: 0, accepted: 0, rejected: 0, ios: 0, watchos: 0, reasons: ['TransportError'] }));
 	if (report) onPush?.(report);
 	if (!input.skipEmail) await maybeEmailNotification(fullInput).catch(() => {});
 	return true;
@@ -344,10 +361,8 @@ const emitNotificationsBulkNow = async (
     const eligible = docs.filter(doc => !doc.historyOnly);
     for (let offset = 0; offset < eligible.length; offset += 4) {
       await Promise.allSettled(eligible.slice(offset, offset + 4).map(async doc => {
-        const prefs = normalizeNotificationPrefs(await getUserNotificationPrefs(String(doc.ownerId)));
-        if (prefs.masters.push && prefs.push[doc.crystal.type] !== false) {
-          await sendNotificationPush({ ...base, recipientId: String(doc.ownerId), type: doc.crystal.type as NotificationType, notificationId: doc.shareId });
-        }
+        const input = { ...base, recipientId: String(doc.ownerId), type: doc.crystal.type as NotificationType };
+        if (await pushWanted(input)) await sendNotificationPush({ ...input, notificationId: doc.shareId });
       }));
     }
     // Email retains its existing delivery boundary.
@@ -359,7 +374,7 @@ const emitNotificationsBulkNow = async (
 
 // Batch actor enrichment (dual-era, one query per store). Live profile data
 // wins over the write-time snapshot so renames/avatars stay fresh.
-const loadActors = async (
+export const loadActors = async (
   actorIds: string[]
 ): Promise<Map<string, { username: string | null; displayName: string | null; avatarUrl: string | null }>> => {
   const ids = [...new Set(actorIds)].filter(Boolean);
@@ -441,7 +456,7 @@ const parseOptionalDate = (value: unknown): Date | null | undefined => {
 export const notificationCursorFor = (createdAt: Date, shareId: string): string =>
   Buffer.from(JSON.stringify({ createdAt: createdAt.toISOString(), shareId }), 'utf8').toString('base64url');
 
-const parseNotificationCursor = (value: unknown): NormalizedNotificationListOptions['cursor'] | undefined => {
+export const parseNotificationCursor = (value: unknown): NormalizedNotificationListOptions['cursor'] | undefined => {
   if (value === undefined || value === null || value === '') return null;
   if (typeof value !== 'string' || value.length > MAX_CURSOR_CHARS) return undefined;
   try {
@@ -507,7 +522,9 @@ const publicNotification = (
     href: safeInternalHref(doc.crystal?.href),
     outcome: outcome === 'ok' || outcome === 'error' ? outcome : null,
     readAt: doc.readAt ? new Date(doc.readAt).toISOString() : null,
-    createdAt: new Date(doc.createdAt).toISOString()
+    createdAt: new Date(doc.createdAt).toISOString(),
+    noticeType: typeof doc.crystal?.noticeType === 'string' ? doc.crystal.noticeType : null,
+    noticeSubType: typeof doc.crystal?.noticeSubType === 'string' ? doc.crystal.noticeSubType : null
   };
 };
 
@@ -519,17 +536,19 @@ export const listNotifications = async (
   if (normalized.ok === false) return { ok: false, status: 400, error: normalized.error };
   const { cursor, from, to, query, withTotal } = normalized.value;
 
-  const prefs = normalizeNotificationPrefs(await getUserNotificationPrefs(userId));
+  const [stored, bellMutes] = await Promise.all([getUserNotificationPrefs(userId), bellMutesOf(userId)]);
+  const prefs = normalizeNotificationPrefs(stored);
+  const muted = bellMuteClauses(bellMutes);
   // Push master off = the bell goes quiet entirely (list AND badge), without
   // touching the stored per-type switches. The same short-circuit covers a
   // filter that asks only for disabled or unknown types.
-  const filters = buildNotificationListFilters(userId, prefs, query);
+  const filters = buildNotificationListFilters(userId, prefs, query, muted);
   if (!filters) {
     return { ok: true, notifications: [], unreadCount: 0, ...(query.history ? { historyUnreadCount: 0 } : {}), total: withTotal ? 0 : null, nextBefore: null, nextCursor: null };
   }
 
   // The badge count is filter-agnostic: everything enabled and unread.
-  const unreadFilter = buildNotificationListFilters(userId, prefs, resolveNotificationListQuery({ unread: '1' }));
+  const unreadFilter = buildNotificationListFilters(userId, prefs, resolveNotificationListQuery({ unread: '1' }), muted);
 
   // `before`, `since` and `until` are already folded into filters.base/.page.
   // The Watch's inclusive `from` / exclusive `to` window rides alongside as its

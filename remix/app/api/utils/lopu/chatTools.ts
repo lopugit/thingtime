@@ -1765,7 +1765,7 @@ const executeLopuTool = async (call: LopuToolCall, ctx: LopuToolContext): Promis
         if (!ctx.requestScope) return { ok: false, error: 'Notification request identity is unavailable. Please send a new message.' };
         const id = `lopu-recording-notification-${createHash('sha256').update(`${ctx.viewer.id}:${ctx.requestScope}:${call.id}`).digest('hex')}`;
         const saved = await runWithMongoEndpoint(null, () => emitSystemNotificationOnce({ recipientId: ctx.viewer.id, type: 'lopu-reminder', title: input.title, preview: input.description, delivery: input.delivery, href: '/notifications' }, id, async () => true));
-        return { ok: true, summary: saved ? 'Notification saved. Device delivery is best-effort.' : 'No new notification: this type is muted or this request was already saved.', data: { id, saved } };
+        return { ok: true, summary: saved ? 'Notification saved. Device delivery is best-effort and follows the notification settings.' : 'No new notification: this request was already saved.', data: { id, saved } };
       }
       case 'create_reminder':
       case 'list_reminders':
