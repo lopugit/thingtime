@@ -22,6 +22,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   1.4.0). It needs the next iPhone app release; Apple Watch banners do not have
   it yet. — Claude (AI)
 
+- 2026-12-26: **Lopu's confirm card says again when an Action can delete things.**
+  The words went away in September, when every Action started to ask first. They
+  also cover an Action that runs another one (`api.lopu-chats-reply` 1.30.1). The
+  Lopu check script follows the current reply stream, model lists and
+  ask-first rule. — Claude (AI)
 - 2026-12-26: **A request in the first seconds of a release waits instead of
   failing.** The network can name the previous deployment a little longer than
   the first fix allowed for. The new deployment now waits up to three seconds for
@@ -1047,6 +1052,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-26: **A selected MongoDB endpoint has clearer edges.** Answers read
+  from a database that a request selects itself are private to that request. A
+  selected database that cannot be reached or read answers 424 with a plain
+  message instead of a server error. Its URL may set the usual connection
+  options, and Thingtime sets the pool size. Choosing or saving an endpoint
+  needs a JSON request. Chats and subspaces in a selected database ring nobody
+  on the home side. `mongodb-endpoint` 1.2.1, `mongodb-endpoints` 1.1.1.
+  **Claude (AI)**
 - 2026-12-25: **A click on a notification opens what it is about.** "Rick sent
   you a message" opens that chat, and its thread when the message is a thread
   reply; also from the requests list, for a chat that is newer than the list on

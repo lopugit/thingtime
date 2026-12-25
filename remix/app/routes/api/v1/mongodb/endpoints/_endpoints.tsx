@@ -1,7 +1,7 @@
 import { accountConfigurationVaultReady } from '~/api/utils/auth/accountConfiguration';
 import { Flex } from '@chakra-ui/react';
 import { useLocation } from 'react-router';
-import { JSON_BODY_WITHOUT_APPLICATION_LIMIT, json, readJsonBody } from '~/api/http';
+import { JSON_BODY_WITHOUT_APPLICATION_LIMIT, json, readJsonBody, requireJsonContentType } from '~/api/http';
 
 import { getCurrentUser } from '~/api/utils/auth/getCurrentUser';
 import type { SavedMongoEndpoint } from '~/api/utils/auth/users';
@@ -58,6 +58,9 @@ export const loader = async ({ request }: { request: Request }) => {
 // session currently has that endpoint active, the override cookie is cleared
 // too so the session falls back to the Thingtime default.
 export const action = async ({ request }: { request: Request }) => {
+  const invalidType = request.method === 'DELETE' ? null : requireJsonContentType(request);
+  if (invalidType) return invalidType;
+
   const user = await getCurrentUser(request);
   if (!user) {
     return json({ ok: false, error: 'Unauthorized' }, { status: 401 });

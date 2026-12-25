@@ -5,7 +5,7 @@ import { requireGatewayDatabaseAccess, registerGatewayDrain, withGatewayWork } f
 import { INDEX_LIFECYCLE_ID, indexExecutionPolicy, type IndexExecutionOptions, budgetIndexCommands, indexPlanFingerprint, recordIndexPlan, runDurableIndexPlan, invalidateDurableIndexPlan } from './indexLifecycle';
 import { getMongoUri } from './config';
 import { mongoConnectionTracker } from './connectionTracker';
-import { getActiveMongoDbName, getActiveMongoUri, isCustomMongoEndpointActive } from './endpoint';
+import { SELECTED_CLIENT_LIMITS, assertSelectedUrlOptions, getActiveMongoDbName, getActiveMongoUri, isCustomMongoEndpointActive } from './endpoint';
 import { getMongoDb } from './mongodb';
 import { COLLECTIONS, physicalCollectionName } from './collectionNames';
 import { EPHEMERAL_CONTROL_THINGTIMES } from '../../../schemas/registry';
@@ -42,6 +42,7 @@ const getClientCachedFor = async (uri: string, isHome: boolean) => {
     return client;
   }
 
+  if (!isHome) assertSelectedUrlOptions(uri);
   const entry = (async () => {
     const { MongoClient } = await getMongoDb();
     // Home gets serverless-tuned options: driver defaults are maxPoolSize 100
@@ -72,7 +73,7 @@ const getClientCachedFor = async (uri: string, isHome: boolean) => {
             socketTimeoutMS: 30000,
             appName: 'thingtime-api'
           }
-        : { serverSelectionTimeoutMS: 5000, connectTimeoutMS: 5000, appName: 'thingtime-api-custom' }
+        : { ...SELECTED_CLIENT_LIMITS, serverSelectionTimeoutMS: 5000, connectTimeoutMS: 5000, appName: 'thingtime-api-custom' }
     );
     const observation = mongoConnectionTracker.track(client, isHome ? 'home' : 'custom', isHome ? 'thingtime-api' : 'thingtime-api-custom');
     try { await client.connect(); observation.ready(); }
