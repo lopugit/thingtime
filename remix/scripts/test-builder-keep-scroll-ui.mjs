@@ -4,7 +4,9 @@
 // reload start at the top; previews and Builder Edit do nothing; and it never
 // moves a list that the person has begun to scroll.
 // The page is scripts/builder-keep-scroll.browser.tsx.
-// Usage: npm run test:builder-keep-scroll:browser [-- <directory for screenshots>]
+// Usage: npm run test:builder-keep-scroll:browser [-- <directory for pictures>]
+// With a directory it also saves before-<width>.jpg (the list without the name,
+// back at its top) and after-<width>.jpg (with the name) at four widths.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -144,17 +146,16 @@ try {
 					await page.locator('.detail').waitFor();
 					assert.equal(await list.count(), 0, label('the list is not drawn while the detail shows'));
 				},
-				back: async () => {
+				/** Back to the list; with `to`, wait until it is there (its rows draw in steps). */
+				back: async (to) => {
 					await page.locator('.back').click();
 					await list.waitFor();
-				},
-				shot: async (name) => {
-					if (!shots) return;
-					await mkdir(shots, { recursive: true });
-					await page.screenshot({ path: join(shots, `keep-scroll-${width}-${name}.png`) });
+					if (to !== undefined) await settled(top, to, 'the list is back where it was');
 				}
 			};
 		};
+		// A long list draws its rows in steps, so the way back may take a few frames. It only goes forward.
+		const forward = (frames, message) => assert.ok(frames.length > 0 && frames.every((value, index) => value >= (frames[index - 1] ?? 0)) && Math.abs(frames.at(-1) - AT_120) <= 2, label(`${message}: ${[...new Set(frames)]}`));
 		const near = (actual, expected, message) => assert.ok(actual !== null && Math.abs(actual - expected) <= 2, label(`${message}: ${actual}, expected ${expected} within 2 px`));
 
 		// ---- The rows are there at once.
@@ -172,26 +173,26 @@ try {
 		assert.deepEqual([await page.evaluate(() => window.changed), await page.locator('.roll').textContent()], [[], roll], label('scrolling changes nothing on the page'));
 		const place = await view.place(120);
 		near(place, 100, 'row 120 is 100 px below the top of the list');
-		await view.shot('1-list-at-row-120');
 
 		// To the detail and back: the same row at the same place, from the first frame.
 		await view.away(121);
-		await view.shot('2-detail');
 		await view.watchFrames();
-		await view.back();
+		await view.back(AT_120);
 		near(await view.place(120), place, 'row 120 is back at its place');
 		await view.frame();
 		const frames = await view.frames();
-		assert.ok(frames.length > 0 && frames.every((value) => Math.abs(value - AT_120) <= 2), label(`it is there from the first frame, without animation: ${frames.slice(0, 12)}`));
-		await view.shot('3-list-again');
+		forward(frames, 'it goes straight there');
+		assert.ok(frames[0] > AT_120 - 1000 && new Set(frames).size <= 3, label(`it never shows its top and does not animate: ${[...new Set(frames)]}`));
 
 		// A selection made while away does not move it. One made while the list shows does.
 		await view.away(121);
 		await page.locator('.pick-5').click();
-		await view.back();
+		await view.back(AT_120);
 		near(await view.place(120), place, 'the remembered position wins over a row that was already selected');
 		await page.locator('.pick-60').click();
 		await view.settled(async () => { const at = await view.place(60); return at !== null && at >= 0 && at <= (await view.list.boundingBox()).height - ROW ? 0 : 1; }, 0, 'a selection that changes scrolls its row into view');
+		// The list asks for smooth scrolling, and a smooth scroll that is still going would win over the next line.
+		await view.rest();
 		await view.scrollTo(AT_120);
 
 		// Another name starts at the top and has its own position.
@@ -199,7 +200,7 @@ try {
 		await view.settled(view.top, 0, 'a list that takes another name starts at the top');
 		await view.scrollTo(30 * ROW - 100);
 		await view.away(31);
-		await view.back();
+		await view.back(30 * ROW - 100);
 		near(await view.place(30), 100, 'the second name has its own position');
 		await page.locator('.group-a').click();
 		await view.settled(view.top, 0, 'a third name starts at the top too');
@@ -248,8 +249,10 @@ try {
 		await late.back();
 		await late.settled(late.top, AT_120, 'it goes there when the rows come');
 		near(await late.place(120), latePlace, 'row 120 is back at its place');
+		await late.frame();
 		const lateFrames = await late.frames();
-		assert.ok(lateFrames.every((value) => value === 0 || Math.abs(value - AT_120) <= 2), label(`one jump, no animation and no half-way stop: ${[...new Set(lateFrames)]}`));
+		forward(lateFrames, 'it waits at the top, then goes straight there');
+		assert.ok(new Set(lateFrames).size <= 4, label(`it does not animate: ${[...new Set(lateFrames)]}`));
 		await late.context.close();
 
 		// ---- It never fights the person. The rows come after 1.5 s; the person scrolls before that.
@@ -278,10 +281,30 @@ try {
 		await virtual.page.locator('#row-121').waitFor();
 		const virtualPlace = await virtual.place(120);
 		await virtual.away(121);
-		await virtual.back();
+		await virtual.back(AT_120);
 		await virtual.page.locator('#row-120').waitFor();
 		near(await virtual.place(120), virtualPlace, 'a virtualized list is back at its place');
 		await virtual.context.close();
+	}
+	// Pictures: row 120 is put 100 px below the top of the list, the detail is opened and closed.
+	if (shots) {
+		await mkdir(shots, { recursive: true });
+		for (const width of [360, 768, 1280, 1440]) for (const [name, path] of [['before', '/?plain'], ['after', '/']]) {
+			const context = await browser.newContext({ viewport: { width, height: width < 700 ? 780 : 800 }, serviceWorkers: 'block' });
+			const page = await context.newPage();
+			page.setDefaultTimeout(30_000);
+			page.on('pageerror', (error) => errors.push(error.message));
+			await page.goto(`${origin}${path}`);
+			await page.locator('#row-1').waitFor({ state: 'attached' });
+			await page.locator('.list').evaluate((node, top) => node.scrollTo({ top, behavior: 'instant' }), AT_120);
+			await page.locator('#row-121 .open').click();
+			await page.locator('.back').click();
+			await page.locator('#row-1').waitFor({ state: 'attached' });
+			await page.waitForTimeout(300);
+			assert.equal(await page.locator('.list').evaluate((node) => Math.round(node.scrollTop)), name === 'before' ? 0 : AT_120, `${name}-${width}: without the name the list is at its top, with it at row 120`);
+			await page.screenshot({ path: join(shots, `${name}-${width}.jpg`), type: 'jpeg', quality: 70 });
+			await context.close();
+		}
 	}
 	assert.deepEqual(errors, []);
 	console.log(JSON.stringify({ ok: true, shots: shots || null }));

@@ -10,11 +10,13 @@ import { WebpageRuntimeProvider } from '../app/components/Builder/webpageRuntime
 // A page with two views, a list of 200 made-up places and a detail, for
 // data-tt-keep-scroll. Driven by scripts/test-builder-keep-scroll-ui.mjs.
 // ?late=300: the rows come that many ms after the list is drawn. ?virtual: windowed rows.
+// ?plain: the list has no name, as before this attribute, for the "before" pictures.
 
 const names = ['Harbour steps', 'Glass pavilion', 'Fern gully', 'Old signal box', 'Paper mill', 'Tidal pool', 'North lookout', 'Clay studio', 'Orchard gate', 'Sundial court'];
 const items = Array.from({ length: 200 }, (_, index) => ({ id: `row-${index + 1}`, title: `${index + 1}. ${names[index % names.length]}` }));
 const late = Number(new URLSearchParams(location.search).get('late')) || 0;
 const virtual = location.search.includes('virtual');
+const plain = location.search.includes('plain');
 
 const press = (className: string, label: string, inputs: unknown) => ({ tag: 'button', props: { type: 'button', className }, ttAction: '$ui', ttActionInputs: inputs, children: [label] });
 const set = (key: string, value: string) => ({ op: 'set', scope: 'page', key, value });
@@ -35,7 +37,7 @@ const list = {
 		{
 			tag: 'ul',
 			// scroll-behavior: a restore must still be instant.
-			props: { className: 'list', 'data-tt-keep-scroll': 'places-{query.group}', style: { height: '60vh', overflowY: 'auto', scrollBehavior: 'smooth', margin: 0, padding: 0, listStyle: 'none' } },
+			props: { className: 'list', ...(plain ? {} : { 'data-tt-keep-scroll': 'places-{query.group}' }), style: { height: '60vh', overflowY: 'auto', scrollBehavior: 'smooth', margin: 0, padding: 0, listStyle: 'none' } },
 			children: [
 				// Stays in sight, so it can be pressed from anywhere in the list.
 				{ tag: 'li', props: { style: { position: 'sticky', top: 0, height: '44px', padding: '0 16px', background: 'var(--page)' } }, children: [press('top', 'To the top', { op: 'scroll', target: 'top', behavior: 'auto' })] },
@@ -53,6 +55,7 @@ const detail = { tag: 'section', props: { className: 'detail', style: { padding:
 	...(late ? [{ tag: 'tt-effect', props: { on: 'mount', run: set('rows', '') } }] : [])
 ] };
 const render = { tag: 'main', children: [
+	{ tag: 'p', props: { style: { padding: '8px 16px 0', fontWeight: 600 } }, children: [plain ? 'A list without a name' : 'A list with data-tt-keep-scroll'] },
 	{ tag: 'nav', props: { style: { display: 'flex', gap: '8px', padding: '8px 16px' } }, children: [
 		press('group-a', 'Group A', set('group', 'a')), press('group-b', 'Group B', set('group', 'b')), press('pick-60', 'Pick row 60', set('picked', 'row-60'))
 	] },
