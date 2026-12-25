@@ -140,6 +140,11 @@ test('the approval of a page, Component or Action', { skip: !(base && mongoUrl) 
 			await patch(id, edits.webpage(word()), auth);
 			assert.deepEqual(await state(id), PENDING, `${name} saves`);
 		}
+		const origin = 'https://approval.example', { app } = await done('/api/v1/apps', 'POST', { name: 'Approval', origins: [origin] }, owner.auth);
+		for (const [scopes, wanted] of [[['account.things', 'actions.run'], APPROVED], [['account.things'], PENDING], [['account.things.create', 'account.things.read', 'actions.run'], PENDING], [['app-data'], PENDING]] as const) {
+			const granted = ['profile', ...scopes], { token } = await done('/api/v1/oauth/authorize', 'POST', { clientId: app.clientId, origin, scope: granted.join(' '), scopes: granted }, owner.auth);
+			assert.deepEqual(await state(await make('webpage', { Authorization: `Bearer ${token}` })), wanted, `an app with ${scopes.join(', ')}`);
+		}
 		const browser = { runtime: 'browser', capabilities: [], steps: [{ op: 'return', value: 1 }] };
 		const id = await make('action', owner.auth);
 		await patch(id, browser);
@@ -236,6 +241,20 @@ test('the approval of a page, Component or Action', { skip: !(base && mongoUrl) 
 		const review = await request(`/api/v1/actions/run-scope?action=${id}`, 'GET', undefined, owner.auth);
 		await done('/api/v1/actions/run-scope', 'POST', { action: id, program: review.data.program, expectedRevision: null, scope: { read: [], create: [], update: [] } }, { ...owner.auth, Origin: base! });
 		assert.deepEqual(await state(id), APPROVED);
+	});
+
+	await t.test('a run scope is saved when its approval cannot be', async () => {
+		const { reviewRunScope, saveRunScope } = await import('../actions/delegatedRun');
+		const id = await make('action'), person = { id: owner.id, username: owner.username };
+		await share(id);
+		await patch(id, edits.action(word()), editor.auth);
+		const review: any = await reviewRunScope(person, id), db = client.db();
+		await db.command({ collMod: things.collectionName, validator: { 'crystal.family': { $ne: 'approval' } }, validationLevel: 'strict' });
+		try {
+			const saved: any = await saveRunScope(person, { action: id, program: review.program, expectedRevision: null, scope: { read: [], create: [], update: [] } });
+			assert.equal(saved.ok, true, saved.error);
+		} finally { await db.command({ collMod: things.collectionName, validator: {}, validationLevel: 'off' }); }
+		assert.deepEqual(await state(id), PENDING);
 	});
 
 	await t.test('a run scope that an Action saves approves nothing', async () => {

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { randomUUID } from 'node:crypto';
+import { MongoClient } from 'mongodb';
 import { buildActionRunBody } from '../../../components/Actions/actionRunRequest';
 import { effectInput, effectSpec } from '../../../components/Actions/effectTriggers';
 import { localQueryParams, reduceLocalUi } from '../../../components/Actions/localUiAction';
@@ -10,9 +11,10 @@ import { EXPECTED_ACTOR_HEADER } from '../auth/expectedActor';
 import { markerValueForms, valueForms } from './referencePositions.fixture';
 
 // Opt-in real API test of press context and approved references. Set
-// TT_SHARED_TEST_URL to a dev stack on its own disposable MongoDB replica set.
+// TT_SHARED_TEST_URL to a dev stack on its own disposable MongoDB replica set, and
+// TT_SHARED_TEST_MONGO to that database.
 // It registers three accounts and removes the Things it creates.
-const base = process.env.TT_SHARED_TEST_URL;
+const base = process.env.TT_SHARED_TEST_URL, mongoUrl = process.env.TT_SHARED_TEST_MONGO;
 type Json = Record<string, any>;
 const NEEDS_REVIEW = 409;
 
@@ -51,8 +53,16 @@ const drawnAction = (crystal: Json, scope: Json = {}): string => {
 	return found[0];
 };
 
-test('a press uses the approved references of its page', { skip: !base }, async (t) => {
-	assert.ok(['localhost', '127.0.0.1'].includes(new URL(base!).hostname));
+test('a press uses the approved references of its page', { skip: !(base && mongoUrl) }, async (t) => {
+	for (const url of [base!, mongoUrl!]) assert.ok(['localhost', '127.0.0.1'].includes(new URL(url).hostname));
+	process.env.MONGODB_CONNECTION_STRING = mongoUrl;
+	const client = await MongoClient.connect(mongoUrl!);
+	t.after(() => client.close());
+	const { approveContent } = await import('../things/contentApproval');
+	const { getThingsCollection, withMongoTransaction } = await import('../mongodb/collections');
+	const things = (await getThingsCollection()) as any;
+	/** The page owner approves the stored content. */
+	const approve = async (id: string) => { const doc = await things.findOne({ shareId: id }); assert.equal(await withMongoTransaction((session) => approveContent(things, doc, owner.id, session)), true); };
 	type Account = { cookie: string; id: string };
 	const request = async (path: string, method = 'GET', body?: unknown, account?: Account) => {
 		for (let attempt = 0; ; attempt += 1) {
@@ -170,16 +180,21 @@ test('a press uses the approved references of its page', { skip: !base }, async 
 			const ui = uiForms['a $ui query step'](own.id);
 			await runsFor(own.id, (await page([block((await component('mine-query', { render: ui.render })).id)])).id, 'own');
 		});
-		await t.test('the owner uses a value they chose themselves after an unrelated edit by a shared editor', async () => {
+		await t.test('the owner uses a value they chose themselves once they approved an edit by a shared editor', async () => {
 			const crystal = valueForms(own.id)['saved argument'];
 			const mine = await component('edited', crystal, editable);
 			const home = await page([block(mine.id)]);
 			await save(mine.id, { description: 'Changed text' }, editor);
+			await asksForReview(own.id, home.id, own);
+			await approve(mine.id);
 			await runsFor(own.id, home.id, 'own');
 		});
-		await t.test("the owner gives another author's Component an Action through its argument", async () => {
+		await t.test("the owner gives another author's Component that they approved an Action through its argument", async () => {
 			const theirs = await component('argument', { render: root(go('{chosen}')), args: [{ name: 'chosen', type: 'string' }] }, ['tt:all'], editor);
-			await runsFor(own.id, (await page([block(theirs.id, { chosen: own.id })])).id, 'own');
+			const home = await page([block(theirs.id, { chosen: own.id })]);
+			await asksForReview(own.id, home.id, own);
+			await approve(theirs.id);
+			await runsFor(own.id, home.id, 'own');
 		});
 		for (const [who, account] of Object.entries({ visitor, editor })) await t.test(`another author's page never uses an Action that only its ${who} can read`, async () => {
 			const { data } = await request('/api/v1/things', 'POST', { thingtime: ['action'], acl: ['tt:user'], crystal: { name: 'theirs', actionKey: `${key}-${who}`, version: 1, capabilities: [], steps: [{ op: 'return', value: 'theirs' }] } }, account);

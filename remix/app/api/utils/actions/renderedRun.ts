@@ -1,0 +1,103 @@
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
+import { capabilitySatisfies } from '../capabilities/capabilityContract';
+import { getThingsCollection } from '../mongodb/collections';
+import { mongoDataPlane } from '../mongodb/dataPlane';
+import { approvalHash, approvalKind, readApproval, readApprovals, reviewNeeded, type ReviewNeeded } from '../things/contentApproval';
+import { signingKey } from '../things/discussionCursor';
+import { fail, type Fail, type PublicThing, type ThingDoc, type Viewer } from '../things/things';
+import { pageDocuments } from '../webpages/webpages';
+import { RENDERED_RUN_VERSION } from '~/schemas/browserActions';
+
+// Whether a run that starts from drawn content may use the authority of the person
+// who opened it: each document that was drawn has to be one that they approved.
+//
+// A read says which documents that were, with a signed statement for each, and the
+// run sends them back. So a run reads none of them again. The Action itself is
+// always checked as it is now (execute.ts).
+
+/** What was drawn: the page, or the Component on its own, and each document in it
+ * with its statement. Null is a document that this person has not approved. */
+export type DrawnContent = { root: string; documents: Record<string, string | null> };
+
+const PURPOSE = 'thingtime:drawn-content:v1';
+const signature = (viewerId: string, documentId: string, hash: string, rootId: string): Buffer | null => {
+	const key = signingKey(PURPOSE);
+	return key && createHmac('sha256', key).update(JSON.stringify([viewerId, documentId, hash, rootId, mongoDataPlane()])).digest();
+};
+/** This person had approved this content of the document when it was drawn. */
+export const signDrawn = (viewerId: string, documentId: string, hash: string, rootId: string): string | null => {
+	const signed = signature(viewerId, documentId, hash, rootId);
+	return signed && `${hash}.${signed.toString('base64url')}`;
+};
+/** A document that was read by itself names itself as its root. */
+export const drawnAsApproved = (statement: unknown, viewerId: string, documentId: string, rootId: string): boolean => {
+	const [, hash, sent] = (typeof statement === 'string' && /^([0-9a-f]{64})\.([A-Za-z0-9_-]{43})$/.exec(statement)) || [];
+	return !!hash && [rootId, documentId].some((root) => {
+		const signed = signature(viewerId, documentId, hash, root);
+		return !!signed && timingSafeEqual(signed, Buffer.from(sent, 'base64url'));
+	});
+};
+
+/** Reads the approvals of the documents that a read is about to answer with. */
+export const drawnContent = async (viewerId: string, root: string, docs: readonly ThingDoc[]): Promise<DrawnContent> => {
+	const held = docs.filter((doc) => approvalKind(doc));
+	const approvals = await readApprovals(await getThingsCollection(), held, viewerId);
+	return { root, documents: Object.fromEntries(held.map((doc, index) => [doc.shareId, approvals[index].approved ? signDrawn(viewerId, doc.shareId, approvalHash(doc), root) : null])) };
+};
+
+/** The same for one Thing as a read or a save answers it. Nothing for an Action,
+ * which is checked at its run, and for a page of somebody else. */
+export const drawnThings = async (viewerId: string | undefined, answered: readonly PublicThing[]): Promise<{ drawn?: Pick<DrawnContent, 'documents'> }> => {
+	const held = answered.filter((thing) => ![null, 'action'].includes(approvalKind(thing)) && (!thing.author || thing.author.id === viewerId || thing.thingtime.includes('component')));
+	if (!viewerId || !held.length) return {};
+	// A Thing of Thingtime is answered without its owner.
+	const unnamed = held.filter((thing) => !thing.author).map((thing) => thing.id);
+	const owners = new Map<string, string>();
+	if (unnamed.length) for await (const row of (await getThingsCollection()).find({ shareId: { $in: unnamed } } as any, { projection: { shareId: 1, ownerId: 1 } })) owners.set(row.shareId as string, row.ownerId as string);
+	const docs = held.map((thing) => ({ shareId: thing.id, ownerId: thing.author?.id ?? owners.get(thing.id) ?? '', thingtime: thing.thingtime, crystal: thing.crystal, updatedAt: thing.updatedAt }) as unknown as ThingDoc);
+	const each = await Promise.all(docs.map((doc) => drawnContent(viewerId, doc.shareId, [doc])));
+	return { drawn: { documents: Object.assign({}, ...each.map((drawn) => drawn.documents)) } };
+};
+
+const isId = (value: unknown): value is string => typeof value === 'string' && !!value && value.length <= 128;
+const waits = (root: string, documents: string[]): ReviewNeeded =>
+	reviewNeeded(`/thing/${encodeURIComponent(root)}`, documents, 'This page or something that it draws has changes that you have not approved.');
+
+/** The refusal of a run that starts from drawn content, or null. */
+export const renderedRunRefusal = async (viewer: NonNullable<Viewer>, body: { source?: unknown; page?: unknown; appData?: unknown; drawn?: unknown; executionVersion?: unknown }): Promise<Fail | ReviewNeeded | null> => {
+	const { page, drawn } = body, rendered = body.source === 'component' || body.appData === true;
+	const own = async (id: string) => (await getThingsCollection()).findOne({ shareId: id, ownerId: { $in: [viewer.id, 'system'] } } as any) as unknown as Promise<ThingDoc | null>;
+	if (drawn === undefined) {
+		if (!rendered) return null;
+		if (typeof body.executionVersion === 'string' && capabilitySatisfies(body.executionVersion, RENDERED_RUN_VERSION)) return fail(400, 'A run from a page or a Component names what was drawn');
+		// A client from before this rule. One that names no page cannot be checked.
+		if (typeof page !== 'string') return null;
+		const root = await own(page);
+		if (!root) return waits(page, [page]);
+		const docs = await documentsOf(viewer, root, own);
+		if (!docs) return waits(page, [page]);
+		const approvals = await readApprovals(await getThingsCollection(), docs, viewer.id), changed = docs.filter((_doc, index) => !approvals[index].settled);
+		return changed.length ? waits(page, changed.map((doc) => doc.shareId)) : null;
+	}
+	const { root, documents } = (drawn && typeof drawn === 'object' ? drawn : {}) as { root?: unknown; documents?: unknown };
+	if (!isId(root) || !documents || typeof documents !== 'object' || Array.isArray(documents)) return fail(400, 'drawn must hold a root id and its documents');
+	const sent = new Map(Object.entries(documents)), changed = [...sent].filter(([id, statement]) => !drawnAsApproved(statement, viewer.id, id, root)).map(([id]) => id);
+	if (changed.length) return waits(root, changed);
+	if (sent.has(root)) return null;
+	// Two roots hold no drawing: the Action that calls this one, and data that a schema draws.
+	const holder = await (await getThingsCollection()).findOne({ shareId: root } as any) as unknown as ThingDoc | null;
+	if (holder?.thingtime?.includes('action')) return holder.ownerId !== viewer.id || (await readApproval(await getThingsCollection(), holder, viewer.id)).approved ? null : reviewNeeded(`/actions/${encodeURIComponent(root)}`, [root], 'This Action has changes that you have not approved.');
+	const schemas = holder && [viewer.id, 'system'].includes(holder.ownerId) && !approvalKind(holder) ? await documentsOf(viewer, holder, own) : null;
+	return schemas?.every((doc) => sent.has(doc.shareId)) ? null : waits(root, [root]);
+};
+
+/** The documents that a client from before this rule may have drawn. Null for a
+ * Thing that draws no controls. */
+const documentsOf = async (viewer: NonNullable<Viewer>, root: ThingDoc, own: (id: string) => Promise<ThingDoc | null>): Promise<ThingDoc[] | null> => {
+	if (root.thingtime?.includes('webpage')) return pageDocuments(viewer, root);
+	if (approvalKind(root)) return [root];
+	if (!root.thingtime?.includes('data')) return null;
+	const schema = isId(root.crystal?.schemaId) ? await own(root.crystal.schemaId) : null;
+	return schema && approvalKind(schema) ? [schema] : [];
+};

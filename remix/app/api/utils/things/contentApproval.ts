@@ -9,7 +9,7 @@ import { readTimelineEnvelope, unpackTimelineLink } from '../timeline/envelope';
 import { writtenByProgram } from '../timeline/mutationContext';
 import { ACL_ENTRY_KIND, readAllThingAclEntries } from './relationalAcl';
 
-// Which content of a page, Component or Action a person has approved.
+// Which content a person has approved, of the Things that hold controls or programs.
 //
 // One protected row for each person and document, beside the document in the same
 // database, like the run scope of an Action (actions/runScope.ts). The owner's row
@@ -32,11 +32,20 @@ export type ContentSave = {
 	/** An earlier version that comes back, or a copy that a restore makes. */
 	restored?: 'version' | 'copy';
 };
+/** A run waits for its owner. `path` is where to look at the change. */
+export type ReviewNeeded = { ok: false; status: 409; error: string; reason: 'review_needed'; review: { path: string; documents: string[] } };
+export const reviewNeeded = (path: string, documents: string[], what: string): ReviewNeeded =>
+	({ ok: false, status: 409, error: `${what} Open ${path} on Thingtime to review them.`, reason: 'review_needed', review: { path, documents } });
 /** `everChangedByOthers` is null until the history was read. */
 type State = { hash: string | null; changedByOthers: boolean; everChangedByOthers: boolean };
 
 const KINDS = ['webpage', 'component', 'action'] as const;
-export const approvalKind = (doc: { thingtime?: string[] } | null | undefined) => KINDS.find((kind) => doc?.thingtime?.includes(kind)) ?? null;
+/** A folder and a schema count when they hold a drawing of their own. */
+export const approvalKind = (doc: { thingtime?: string[]; crystal?: any } | null | undefined) => {
+	const kinds = doc?.thingtime ?? [];
+	return KINDS.find((kind) => kinds.includes(kind)) ??
+		(kinds.includes('folder') && doc?.crystal?.builderApp === true ? 'folder' : kinds.includes('schema') && doc?.crystal?.render ? 'schema' : null);
+};
 
 /** Thingtime's own Things: the server sets this owner, never a request. */
 export const isBuiltIn = (doc: Pick<Doc, 'ownerId'>): boolean => doc.ownerId === 'system';
@@ -118,7 +127,8 @@ const historyOf = async (things: any, doc: Doc): Promise<'own' | 'others' | 'unk
 		if (!whole || approvalHash(event.before.value) !== approvalHash(event.after.value)) return 'others';
 	}
 	if (!complete || !created || !doc.timelineHeadId || !known.has(doc.timelineHeadId) || [...older].some((id) => !known.has(id))) return 'unknown';
-	if (latest!.after.adapter === 'thing-content' && approvalHash(latest!.after.value) !== approvalHash(doc)) return 'unknown';
+	// Large content is stored in parts, and those are not compared.
+	if (latest!.after.adapter !== 'thing-content' || approvalHash(latest!.after.value) !== approvalHash(doc)) return 'unknown';
 	for (let offset = 0; offset < rows.length; offset += 1_000) for await (const link of things.find(
 		{ ownerId: doc.ownerId, thingtime: TIMELINE_LINK_KIND, targetId: { $in: rows.slice(offset, offset + 1_000) }, 'crystal.linkKind': 'parent' },
 		{ projection: { thingtime: 1, timelineLinkVersion: 1, secure: 1 } })) {
@@ -169,10 +179,18 @@ const firstRead = async (things: any, documentId: string, ownerId: string, trans
 
 /** What this person has approved of the document that the caller read. Read the
  * document first: a row from before it says nothing about it. */
-export const readApproval = async (things: any, doc: Doc, approverId: string, transaction: Transaction = withMongoTransaction): Promise<Approval> => {
-	if (isBuiltIn(doc)) return { approved: true, settled: true };
+export const readApproval = async (things: any, doc: Doc, approverId: string, transaction: Transaction = withMongoTransaction): Promise<Approval> =>
+	isBuiltIn(doc) ? { approved: true, settled: true } : approvalOf(things, doc, approverId, await readRow(things, doc.shareId, approverId), transaction);
+
+/** The same for several documents, with one read for all of their rows. */
+export const readApprovals = async (things: any, docs: readonly Doc[], approverId: string): Promise<Approval[]> => {
+	const asked = docs.filter((doc) => !isBuiltIn(doc)), rows = new Map<string, any>();
+	if (asked.length) for await (const row of things.find({ ...rowOf('', approverId), shareId: { $in: asked.map((doc) => rowId(doc.shareId, approverId)) } }, { projection: { shareId: 1, crystal: 1 } })) rows.set(row.shareId, row.crystal);
+	return Promise.all(docs.map((doc) => isBuiltIn(doc) ? { approved: true, settled: true } : approvalOf(things, doc, approverId, rows.get(rowId(doc.shareId, approverId)) ?? null)));
+};
+
+const approvalOf = async (things: any, doc: Doc, approverId: string, row: any, transaction: Transaction = withMongoTransaction): Promise<Approval> => {
 	const own = doc.ownerId === approverId;
-	let row = await readRow(things, doc.shareId, approverId);
 	if (own && (!row || row.everChangedByOthers === null)) row = await firstRead(things, doc.shareId, approverId, transaction);
 	const approved = !!row?.hash && row.hash === approvalHash(doc);
 	return { approved, settled: approved && (own ? row.changedByOthers === false : row.documentUpdatedAt?.getTime() === new Date(doc.updatedAt as any).getTime()) };

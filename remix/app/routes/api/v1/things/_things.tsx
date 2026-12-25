@@ -1,4 +1,5 @@
 import type { TokenPermissionId } from '~/api/utils/auth/permissions';
+import { drawnThings } from '~/api/utils/actions/renderedRun';
 import { ownProgramEdit, ownerSaved } from '~/api/utils/actions/ownProgramEdit';
 import { withFoundPostBrowser, foundPostVisitIp } from '~/api/utils/things/foundPostRequest';
 import { JSON_BODY_WITHOUT_APPLICATION_LIMIT, json } from '~/api/http';
@@ -236,7 +237,7 @@ export const loader = async ({ request }: { request: Request }) => {
     // (post/parent/root are first-party projections — null under the app lens);
     // the response echoes the comment order it shipped (null = default)
     return json(
-      { ok: true, thing: result.thing, post: result.post, discussion: result.discussion, parent: result.parent, root: result.root, commentSort: commentSort.sort },
+      { ok: true, thing: result.thing, post: result.post, discussion: result.discussion, parent: result.parent, root: result.root, commentSort: commentSort.sort, ...(actor.kind === 'user' ? await drawnThings(user?.id, [result.thing]) : {}) },
       { headers }
     );
   }
@@ -440,7 +441,8 @@ export const action = async ({ request }: { request: Request }) => {
       if (isPost) {
         return json({ ok: true, post: (await toPublicPosts([result.doc], viewer))[0] });
       }
-      return json({ ok: true, thing: (await toPublicThings([result.doc], viewer))[0] });
+      const thing = (await toPublicThings([result.doc], viewer))[0];
+      return json({ ok: true, thing, ...(actor.kind === 'user' ? await drawnThings(user.id, [thing]) : {}) });
     }
     const result = await createPost(user.id, bodyForCreate, viewer, { ...attachmentHooks, ownerPostWrite: actor.kind === 'user' });
     if (result.ok === false) {
@@ -455,7 +457,7 @@ export const action = async ({ request }: { request: Request }) => {
       return json({ ok: false, error: result.error }, { status: result.status, headers: cors });
     }
     return json(
-      { ok: true, created: result.created, thing: result.thing, post: result.post },
+      { ok: true, created: result.created, thing: result.thing, post: result.post, ...(actor.kind === 'user' ? await drawnThings(user.id, [result.thing]) : {}) },
       { status: result.created ? 201 : 200, headers: cors }
     );
   }
@@ -509,7 +511,7 @@ export const action = async ({ request }: { request: Request }) => {
     ) {
       await bindOwnedWebpageAttachments(user.id, updatedThing.crystal, String(updatedThing.id || ''));
     }
-    return json({ ok: true, thing: result.thing, post: result.post }, { headers: cors });
+    return json({ ok: true, thing: result.thing, post: result.post, ...(actor.kind === 'user' ? await drawnThings(user.id, [result.thing]) : {}) }, { headers: cors });
   }
 
   if (method === 'DELETE') {

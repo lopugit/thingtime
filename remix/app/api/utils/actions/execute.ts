@@ -1,3 +1,4 @@
+import { readApproval, reviewNeeded, type ReviewNeeded } from '../things/contentApproval';
 import { isPrivateActivationPage, stableActivationEnsureBatch, stableActivationEnsureKey } from '~/schemas/webpageActivation';
 import { contentExecutionHeld, type ContentExecutionHold } from '../things/contentExecutionGate';
 import { validateRunInputs } from './actionInputs';
@@ -163,6 +164,7 @@ type ActionBudget = {
 	depthUsed: number;
 	childActionsUsed: number;
 	trace: ActionRunTraceEntry[];
+	children: Map<string, ActionProgram>; // read before the first step (childrenWait)
 	stack: string[]; // action shareIds currently executing (cycle refusal)
 	// delegated run (a ttAction click): every action resolved anywhere in this
 	// invocation tree must be one the invoker owns
@@ -184,6 +186,7 @@ type ActionProgram = {
 
 export type RunActionResult =
 	| PreparedBrowserAction
+	| ReviewNeeded
 	| Fail
 	| {
 			ok: true;
@@ -260,7 +263,7 @@ const ownNameHeld = async (ownerId: string, kind: 'action' | 'schema', name: str
 const resolveActionProgram = async (
 	viewer: Viewer,
 	reference: string,
-	options?: { ownedOnly?: boolean; privateRevision?: string; shared?: SharedComposition; parentId?: string; included?: ThingDoc }
+	options?: { ownedOnly?: boolean; privateRevision?: string; shared?: SharedComposition; parentId?: string; included?: ThingDoc; inspect?: true }
 ): Promise<Fail | ActionProgram> => {
 	if (!viewer) return fail(401, 'Running actions requires signing in');
 	const trimmed = typeof reference === 'string' ? reference.trim() : '';
@@ -329,6 +332,10 @@ const resolveActionProgram = async (
 	// The owner's own Action needs actions.run only. A called Action passes here too.
 	const denied = doc.ownerId === viewer.id ? null : actionPermissionFail(viewer.pat, crystal.capabilities);
 	if (denied) return denied;
+	// The owner's own Action, however it is reached: read here, so this is the program that runs.
+	if (doc.ownerId === viewer.id && !options?.inspect &&
+		!(await readApproval(await getThingsCollection(), { shareId: doc.id, ownerId: viewer.id, thingtime: ['action'], crystal: doc.crystal }, viewer.id)).approved)
+		return reviewNeeded(`/actions/${encodeURIComponent(doc.id)}`, [doc.id], `The Action “${typeof crystal.name === 'string' ? crystal.name : 'Action'}” has changes that you have not approved.`);
 	return {
 		id: doc.id,
 		ownerId: doc.ownerId,
@@ -602,7 +609,7 @@ const executeProgram = async (
 			// composition, so it resolves the same way the parent did.
 			let child = childProgram;
 			if (!child) {
-				const resolved = await resolveActionProgram(viewer, actionRef, { ownedOnly: budget.ownedOnly, shared: budget.shared, parentId: program.id });
+				const resolved = budget.children.get(actionRef) ?? await resolveActionProgram(viewer, actionRef, { ownedOnly: budget.ownedOnly, shared: budget.shared, parentId: program.id });
 				if (isFail(resolved)) runError(`Step ${label} invoke failed: ${resolved.error}`);
 				child = resolved as ActionProgram;
 			}
@@ -960,7 +967,7 @@ const executeProgram = async (
 				const items = withinLimit(list as unknown[], tighterLimit(typeof step.max === 'number' ? step.max : UNLIMITED, budget.tier.actionEachItems));
 				// resolve the child ONCE; every element still consumes a child
 				// budget slot and runs on the shared envelope
-				const resolved = await resolveActionProgram(viewer, String(step.action), { ownedOnly: budget.ownedOnly, shared: budget.shared, parentId: program.id });
+				const resolved = budget.children.get(String(step.action)) ?? await resolveActionProgram(viewer, String(step.action), { ownedOnly: budget.ownedOnly, shared: budget.shared, parentId: program.id });
 				if (isFail(resolved)) runError(`Step ${label} invoke failed: ${resolved.error}`);
 				const child = resolved as ActionProgram;
 				const results: unknown[] = [];
@@ -1094,13 +1101,30 @@ export const writeRunRecord = async (
 // The program's identity + derived effects WITHOUT running it — what Lopu's
 // confirmation gate reads before run_action (a deleting program needs the
 // user's approval first). Same deliberate-path resolution as runAction.
+/** Reads each Action that this one can call, at any depth, into `children`. Answers
+ * the first that waits for a review, so that no step runs before one that cannot.
+ * The run then uses what was read here: an Action writes data only, never an Action. */
+const childrenWait = async (viewer: Viewer, program: ActionProgram, ownedOnly: boolean, children: Map<string, ActionProgram>): Promise<ReviewNeeded | null> => {
+	for (const step of program.steps) {
+		const reference = step.op === 'actions.invoke' || step.op === 'each' ? String(step.action) : null;
+		if (!reference || children.has(reference)) continue;
+		const child = await resolveActionProgram(viewer, reference, { ownedOnly });
+		// Any other refusal belongs to its step, which may never run.
+		if (isFail(child)) { if ('reason' in child) return child as ReviewNeeded; continue; }
+		children.set(reference, child);
+		const waits = await childrenWait(viewer, child, ownedOnly, children);
+		if (waits) return waits;
+	}
+	return null;
+};
+
 export type InspectActionProgramResult = Fail | {
 	ok: true; id: string; name: string; actionKey: string | null; effects: ActionEffects;
 	runtime: 'browser' | 'server'; inputs: Record<string, unknown>[];
 };
 
 export const inspectActionProgram = async (viewer: Viewer, reference: string): Promise<InspectActionProgramResult> => {
-	const program = await resolveActionProgram(viewer, reference);
+	const program = await resolveActionProgram(viewer, reference, { inspect: true });
 	if (isFail(program)) return program;
 	return {
 		ok: true,
@@ -1191,6 +1215,8 @@ const executeActionRun = async (
 		if (isFail(folder)) return folder;
 		appFolderId = folder.folderId;
 	}
+	const children = new Map<string, ActionProgram>(), waits = shared ? null : await childrenWait(viewer, program, ownedOnly, children);
+	if (waits) return waits;
 	const runId = shared ? `shared-run-${randomUUID()}` : app?.runId ?? newActionRunId();
 	let admission: Awaited<ReturnType<typeof actionTimelineRecorder.begin>> | null = null;
 	if (!shared) {
@@ -1219,6 +1245,7 @@ const executeActionRun = async (
 		depthUsed: 0,
 		childActionsUsed: 0,
 		trace: [],
+		children,
 		stack: [],
 		ownedOnly,
 		shared,

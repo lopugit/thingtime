@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { withProgramRequest } from '../timeline/mutationContext';
+import { TIMELINE_SNAPSHOT_PARTS_ADAPTER } from '../../../timeline/snapshotParts';
 import { splitTimelineEvent } from '../../../timeline/records';
 import { packTimelineEntry, packTimelineLink } from '../timeline/envelope';
 import { accessRowsOf } from './appConsent';
@@ -167,6 +168,12 @@ test('without a row: an incomplete history asks when somebody else may edit now'
 		assert.deepEqual(await readApproval(collection(...rows(shared)), shared, OWNER), pending, `${name}, with an editor`);
 	}
 	for (const acl of [['tt:all'], ['tt:custom', `tt:user/${READER}`], [`tt:user/${READER}/comment`], [`-tt:user/${EDITOR}/write`], [`tt:user/${OWNER}/write`]]) assert.equal((await readApproval(collection(), page(undefined, { acl }), OWNER)).approved, true, acl.join());
+	// Large content is stored in parts, which are not put together to compare it.
+	const parts = (doc: any) => change(doc, OWNER, null, null, { id: 'large', after: { adapter: TIMELINE_SNAPSHOT_PARTS_ADAPTER, version: 1, value: { eventId: 'large', side: 'after', partCount: 1, characters: 9, bytes: 9, retainedBytes: 9, sha256: 'a'.repeat(64) } } });
+	const large = page(), lent = page(undefined, { acl: editable }), held = collection(...parts(large));
+	assert.deepEqual(await readApproval(held, large, OWNER), approved);
+	assert.equal(approvals(held)[0].crystal.everChangedByOthers, true);
+	assert.deepEqual(await readApproval(collection(...parts(lent)), lent, OWNER), pending);
 	const former = page();
 	assert.deepEqual(await readApproval(collection(...change(former, EDITOR, { name: 'First' }, former.crystal)), former, OWNER), pending, 'a change of another person wins over an incomplete history');
 });

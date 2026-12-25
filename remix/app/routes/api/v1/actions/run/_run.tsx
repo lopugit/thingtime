@@ -3,12 +3,14 @@ import { accountFeatureLimits } from '~/api/utils/subscriptions/accountFeatureLi
 import { getScopedActor } from '~/api/utils/auth/scopedUser';
 import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
 import { runAction } from '~/api/utils/actions/execute';
+import { renderedRunRefusal } from '~/api/utils/actions/renderedRun';
 import { runDelegatedAction } from '~/api/utils/actions/delegatedRun';
 import { ownAppContext, runAppDataAction } from '~/api/utils/actions/appDataRun';
 import { getThingsCollection } from '~/api/utils/mongodb/collections';
 import { validRequestId } from '~/api/utils/things/requestReceipt';
 import { isCustomMongoEndpointActive } from '~/api/utils/mongodb/endpoint';
-import { getThing, isFail, readWebpageActivationCutoff, viewerOf, withFriendIds, withLinkKeys } from '~/api/utils/things/things';
+import { getThing, isFail, readWebpageActivationCutoff, viewerOf, withFriendIds, withLinkKeys, type Fail } from '~/api/utils/things/things';
+import type { ReviewNeeded } from '~/api/utils/things/contentApproval';
 import { resolveSharedComposition } from '~/api/utils/actions/sharedComposition';
 import { EXPECTED_ACTOR_HEADER } from '~/api/utils/auth/expectedActor';
 import { isSameOriginAttachmentRequest } from '~/api/utils/attachments/attachmentResponses';
@@ -19,6 +21,8 @@ import { EXPECTED_DATA_PLANE_HEADER, isDataPlane } from '~/utils/dataPlane';
 // capability + budget envelope. Ordinary runs require a user session. Shared
 // runs instead authorize a stored root and execute read-only, without private
 // author/visitor account authority or persistent run records.
+
+const refused = ({ status, ...answer }: Fail | ReviewNeeded, headers?: Record<string, string>) => json(answer, { status, ...(headers ? { headers } : {}) });
 
 export const action = async ({ request }: { request: Request }) => {
 	const actor = await getScopedActor(request, 'actions.run');
@@ -108,7 +112,7 @@ export const action = async ({ request }: { request: Request }) => {
 				if (!currentBinding || currentBinding.changed || currentActionRevision !== actionRevision) throw new Error('The saved page activation changed before the Action finished');
 			}
 		});
-		return isFail(result) ? refuse(result.status, result.error) : json({
+		return isFail(result) ? refused(result, headers) : json({
 			...result, ...(scheduleChangedDuringRun ? { reason: 'activation-schedule-changed' } : {})
 		}, { headers });
 	}
@@ -148,8 +152,11 @@ export const action = async ({ request }: { request: Request }) => {
 			return run.ok === false ? json({ ok: false, error: run.error, ...(run.reason ? { reason: run.reason } : {}) }, { status: run.status }) : json(run, { headers: { 'Cache-Control': 'private, no-store' } });
 		}
 	}
+	// A run of the viewer's own Action from drawn content uses only what they approved.
+	const waits = user && !shared ? await renderedRunRefusal(viewer!, body ?? {}) : null;
+	if (waits) return refused(waits);
 	const app = fullAccount && page && !shared ? { ...ownAppContext(viewerOf(user)!, page), required: !!appData } : undefined;
 	const result = await runAction(user ? viewerOf(user, pat) : null, { action: body?.action, inputs: body?.inputs, source: body?.source, execution: body?.execution, executionVersion: body?.executionVersion }, shared, { firstPartyActorId: actor?.kind === 'account' ? user?.id : undefined, app });
-	if (result.ok === false) return json({ ok: false, error: result.error }, { status: result.status });
+	if (result.ok === false) return refused(result);
 	return json(result, { headers: { 'Cache-Control': 'private, no-store' } });
 };

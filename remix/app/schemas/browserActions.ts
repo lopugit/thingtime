@@ -27,6 +27,10 @@ export const isActionHttpEndpoint = (value: unknown): value is string => {
 	return !extra && actionHttpEndpoint(method, path) === value;
 };
 
+/** From this version of api.actions-run a client names what was drawn in each run
+ * that starts from a page or a Component. */
+export const RENDERED_RUN_VERSION = '1.55.0';
+
 export type PreparedBrowserAction = {
 	ok: true;
 	status: 'prepared';

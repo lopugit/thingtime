@@ -355,8 +355,11 @@ export const saveRunScope = async (
 	if (saved.ok === false) return saved;
 	// The owner has just reviewed this program, so they are not asked again.
 	if (savesAsApprover({ viewer: owner, ownerId: action.ownerId, writer: { actorId: owner.id, source: 'api' }, limited: false, browser: false })) {
-		await readApproval(things, action, action.ownerId);
-		await withMongoTransaction((session) => approveContent(things, action, action.ownerId, session));
+		// The scope is stored by now, so a failure here only means that they are asked once more.
+		try {
+			await readApproval(things, action, action.ownerId);
+			await withMongoTransaction((session) => approveContent(things, action, action.ownerId, session));
+		} catch (error) { console.error('[actions] an approval could not be saved', { actionId: action.shareId, reason: error instanceof Error ? error.name : 'Error' }); }
 	}
 	return { ok: true, actionId: action.shareId, scope: saved.scope };
 };
