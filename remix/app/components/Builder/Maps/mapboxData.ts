@@ -13,7 +13,7 @@ export type LngLat = [number, number];
 export type MapboxMarkerGroup = { key: string | number; count: number; selected: boolean; members: Array<{ point: MapboxPoint; item: Record<string, unknown> }> };
 export type MapboxRoute = { type: 'Feature'; properties: Record<string, never>; geometry: { type: 'LineString'; coordinates: LngLat[] } };
 export type MapboxRouteSegment = { route: MapboxRoute; color?: string; width?: number; opacity?: number; dashed?: boolean };
-export type MapboxPoint = { overlayKey?: string; markerGroup?: MapboxMarkerGroup; id: string; coordinates: LngLat; label: string; markerLabel?: string; color?: string; selected?: boolean; fitBounds?: boolean; group?: 'favourite' | 'route'; order?: number; /** Its place in the grids of markerOverlap. */ overlapOrder?: number; appearance?: MarkerAppearance; item?: Record<string, unknown> };
+export type MapboxPoint = { overlayKey?: string; markerGroup?: MapboxMarkerGroup; id: string; coordinates: LngLat; label: string; markerLabel?: string; color?: string; selected?: boolean; fitBounds?: boolean; group?: 'favourite' | 'route'; order?: number; /** A route stop's place in the order shown, counted over the whole route. */ position?: number; /** Its place in the grids of markerOverlap. */ overlapOrder?: number; appearance?: MarkerAppearance; item?: Record<string, unknown> };
 
 export function publicMapboxToken(value: unknown): string | null {
 	const token = value && typeof value === 'object' ? (value as Record<string, unknown>).publicToken : null;
@@ -192,7 +192,8 @@ export function mapboxOrderedRoutePoints(value: unknown, navigation: Record<stri
 		const item = items.get(point.id) ?? point.item;
 		const sourceLabel = item?.markerLabel;
 		const markerLabel = point.markerLabel ?? (typeof sourceLabel === 'string' || (typeof sourceLabel === 'number' && Number.isFinite(sourceLabel)) ? String(sourceLabel) : ordinals.get(point.id));
-		return { ...point, ...(markerLabel === undefined ? {} : { markerLabel }), item, ...(appearance ? { appearance: { ...appearance, ...point.appearance } } : {}) };
+		const ordinal = ordinals.get(point.id);
+		return { ...point, ...(markerLabel === undefined ? {} : { markerLabel }), ...(ordinal ? { position: Number(ordinal) } : {}), item, ...(appearance ? { appearance: { ...appearance, ...point.appearance } } : {}) };
 	});
 }
 

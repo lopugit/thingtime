@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { activeMapboxNavigation, boundMapboxPadding, mapboxFavouritePoints, mapboxFitPadding, mapboxHeight, markerSelection, mapboxOrderedRoutePoints, mapboxPoints, mapboxRoute, mapboxStyle, publicMapboxToken, validCoordinates } from './mapboxData';
+import { groupMapboxMarkers, orderOverlapMarkers } from './mapboxGrouping';
 
 test('fitPadding accepts one number or sides, clamps each and defaults the rest', () => {
 	const every = (side: number) => ({ top: side, right: side, bottom: side, left: side });
@@ -34,6 +35,26 @@ test('full rank-sorted itinerary ordinals include unresolved rows and do not dis
 		{ id: 'third', crystal: { rank: 9 } }, { id: 'first', crystal: { rank: 7 } }, { id: 'unresolved', crystal: { rank: 8.5 } }
 	], points: [{ id: 'third', coordinates: [145, -38] }, { id: 'first', coordinates: [144, -37] }] }, null);
 	assert.deepEqual(result.map(point => [point.id, point.markerLabel]), [['first', '1'], ['third', '3']]);
+});
+
+test('a stop carries its overall place in the shown order, and grids can follow it', () => {
+	const at = (id: string) => ({ id, coordinates: [144, -37], label: id });
+	// Listed out of order, with ranks that are not 1, 2, 3 and one stop without coordinates.
+	const ranks: Record<string, number> = { a: 1, b: 2.5, c: 7, d: 8, unresolved: 9, e: 12 };
+	const route = { items: ['e', 'c', 'a', 'unresolved', 'd', 'b'].map((id) => ({ id, place: id === 'c' ? 'shared' : undefined, crystal: { rank: ranks[id] } })), points: ['e', 'c', 'a', 'd', 'b'].map(at) };
+	const positions = (points: ReturnType<typeof mapboxOrderedRoutePoints>) => Object.fromEntries(points.map(({ id, position }) => [id, position]));
+	assert.deepEqual(positions(mapboxOrderedRoutePoints(route, null)), { a: 1, b: 2, c: 3, d: 4, e: 6 }, 'the saved order');
+	// A plan over two days lists day 1's stops, then day 2's.
+	const days = [['c', 'a'], ['e', 'd', 'b']], suggested = { orderedStopIds: days.flat() };
+	assert.deepEqual(positions(mapboxOrderedRoutePoints(route, suggested)), { c: 1, a: 2, e: 3, d: 4, b: 6 }, 'day 2 counts on from day 1');
+	assert.equal(mapboxOrderedRoutePoints({ ...route, points: [...route.points, at('other')] }, null).find(({ id }) => id === 'other')!.hasOwnProperty('position'), false, 'not one of the stops');
+	const addresses = mapboxPoints(['x', 'y'].map((id) => ({ ...at(id), place: id === 'y' ? 'shared' : undefined })));
+	const grid = (navigation: { orderedStopIds: string[] } | null, group?: string) => orderOverlapMarkers(groupMapboxMarkers([...addresses, ...mapboxOrderedRoutePoints(route, navigation)], group), 'point.position')
+		.sort((a, b) => a.overlapOrder! - b.overlapOrder!).map(({ id }) => id).join(' ');
+	assert.equal(grid(null), 'a b c d e x y', 'addresses last');
+	assert.equal(grid(suggested), 'c a e d b x y');
+	assert.equal(grid(null, 'item.place'), 'a b y d e x', 'an address joined with stop c stands where c does');
+	assert.equal(grid(suggested, 'item.place'), 'y a e d b x');
 });
 
 test('Mapbox primitives retain only valid finite coordinates', () => {
