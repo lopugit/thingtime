@@ -13,6 +13,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-25: **You approve what runs with your access.** A page, Component, Action,
+  app folder or schema drawing that somebody or something else changed starts
+  nothing with your access until you approve it. A notice on the page opens the
+  review: the content, the Actions it names and who saved last. Your own saves count
+  as approved until then. What Lopu puts into your open page waits after your save
+  too. A page that runs nothing never asks. From 5 January 2027 an older app that
+  does not say which page it runs from is asked to reload (`api.things-review` 1.0.0,
+  `api.actions-run` 1.55.0, `api.actions-run-scope` 2.0.0). **Claude (AI)**
 - 2026-12-25: **Opening a page reads the database two times less.** The page and
   its Components are now prepared together. **Claude (AI)**
 - 2026-12-25: **Map grids follow your order, and names keep clear.** On `tt-mapbox`
