@@ -1,6 +1,7 @@
 import { waitUntil } from '@vercel/functions';
 import { withGatewayWork } from '../deployment/environmentGateway';
 import { getThingsCollection } from '../mongodb/collections';
+import { isCustomMongoEndpointActive } from '../mongodb/endpoint';
 import { findUsersByIds, findUsersByUsernames } from '../auth/users';
 import { characterAccountLive } from '../auth/characterSession';
 import { emitNotificationOnce, type EmitNotificationInput } from '../notifications/notifications';
@@ -42,6 +43,8 @@ const unavailable = (message: any) => !message || message.crystal?.deletedAt || 
 // Content stays in the membership-gated chat. The request lifetime owns this
 // bounded, cursor-paged fanout; a slow delivery never delays the send response.
 export const notifyChatMessage = (senderId: string, messageId: string, access: Access): Promise<void> => {
+  // A selected database is the caller's own: its members must not ring home accounts.
+  if (isCustomMongoEndpointActive()) return Promise.resolve();
   const task = withGatewayWork(async () => {
     try {
       const things = await getThingsCollection();
@@ -108,6 +111,7 @@ export const notifyChatMessage = (senderId: string, messageId: string, access: A
 // exist and still mention the recipient, and both people must still be live
 // active members of the chat.
 export const notifyChatMessageMentionEdit = (senderId: string, messageId: string, previousText: unknown, access: Access): Promise<void> => {
+  if (isCustomMongoEndpointActive()) return Promise.resolve();
   const task = withGatewayWork(async () => {
     try {
       const things = await getThingsCollection();

@@ -28,7 +28,7 @@ const home = {
   }
 };
 mock.module('@vercel/functions', { namedExports: { waitUntil: () => {} } });
-mock.module(new URL('../deployment/environmentGateway.ts', import.meta.url).href, { namedExports: { withGatewayWork: (run: any) => run() } });
+mock.module(new URL('../deployment/environmentGateway.ts', import.meta.url).href, { namedExports: { withGatewayWork: (run: any) => run(), registerGatewayDrain: () => {}, requireGatewayDatabaseAccess: async () => {} } });
 mock.module(new URL('../mongodb/collections.ts', import.meta.url).href, { namedExports: {
   getThingsCollection: async () => collection, getHomeThingsCollection: async () => home,
   getUsersCollection: async () => ({}), withHomeMongoTransaction: async (run: any) => run({})
@@ -41,6 +41,7 @@ mock.module(new URL('../auth/users.ts', import.meta.url).href, { namedExports: {
 mock.module(new URL('../auth/characterSession.ts', import.meta.url).href, { namedExports: { characterAccountLive: async () => actorLive } });
 mock.module(new URL('../notifications/emails.ts', import.meta.url).href, { namedExports: { maybeEmailNotification: async (input: any) => { email.push(input); }, emailNotificationsBulk: async () => {} } });
 mock.module(new URL('../notifications/apns.ts', import.meta.url).href, { namedExports: { sendNotificationPush: async (input: any) => { push.push(input); activePushes++; peakPushes = Math.max(peakPushes, activePushes); await new Promise(resolve => setImmediate(resolve)); activePushes--; } } });
+const { runWithMongoEndpoint } = await import('../mongodb/endpoint.ts');
 const { notifyChatMessage, notifyChatMessageMentionEdit } = await import('./messageNotifications.ts');
 const access = async (id: string) => {
   if (acceptOnResolve && id === receiver) { members.get(receiver).crystal.state = 'active'; acceptOnResolve = false; }
@@ -181,4 +182,12 @@ test('edit mentions respect deletion and revoked access', async () => {
   messages.get('message-1').crystal.deletedAt = null; deny = true;
   await notifyChatMessageMentionEdit(sender, 'message-1', '', access);
   assert.equal(stored.size, 0);
+});
+test('a chat in a selected database rings nobody at home', async () => {
+  messages.get('message-1').crystal.text = 'hello @lopu';
+  await runWithMongoEndpoint({ url: 'mongodb://db.example/x', savedId: null }, async () => {
+    await send();
+    await notifyChatMessageMentionEdit(sender, 'message-1', '', access);
+  });
+  assert.equal(stored.size, 0); assert.equal(push.length, 0);
 });

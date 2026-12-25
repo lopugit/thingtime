@@ -57,6 +57,32 @@ export const validateMongoUrl = (raw: unknown): string => {
   return url;
 };
 
+// What a selected URL may set. Every other driver option reaches files, proxies
+// or a cloud identity of this server, which are not the caller's to use.
+const SELECTED_URL_OPTIONS = new Set([
+  'appname', 'authmechanism', 'authsource', 'compressors', 'connecttimeoutms', 'directconnection', 'heartbeatfrequencyms',
+  'journal', 'loadbalanced', 'localthresholdms', 'maxconnecting', 'maxidletimems', 'maxpoolsize', 'maxstalenessseconds',
+  'minpoolsize', 'readconcernlevel', 'readpreference', 'readpreferencetags', 'replicaset', 'retryreads', 'retrywrites',
+  'serverselectiontimeoutms', 'sockettimeoutms', 'srvmaxhosts', 'srvservicename', 'ssl', 'tls', 'tlsallowinvalidcertificates',
+  'tlsallowinvalidhostnames', 'tlsinsecure', 'w', 'waitqueuetimeoutms', 'wtimeout', 'wtimeoutms', 'zlibcompressionlevel'
+]);
+
+// Options win over the URL in the driver, so a selected URL cannot size the pool.
+export const SELECTED_CLIENT_LIMITS = { maxPoolSize: 5, minPoolSize: 0, maxConnecting: 2, maxIdleTimeMS: 0, socketTimeoutMS: 30000 } as const;
+
+// Runs where a client is opened, not where the selection is read: a refused
+// selection must fail its request, never fall back to the home database.
+export const assertSelectedUrlOptions = (url: string): void => {
+  const start = url.indexOf('?');
+  if (start < 0) return;
+  for (const [key, value] of new URLSearchParams(url.slice(start + 1))) {
+    const option = key.toLowerCase();
+    if (!SELECTED_URL_OPTIONS.has(option) || (option === 'authmechanism' && !/^(default|scram-sha-(1|256))$/i.test(value))) {
+      throw new PublicError('This MongoDB URL uses a connection option that Thingtime does not support');
+    }
+  }
+};
+
 // Database name from the URI path (`mongodb://host:port/mydb?opts` → `mydb`),
 // falling back to the canonical `thingtime` when the URL names none.
 export const dbNameFromMongoUrl = (url: string): string => {
@@ -156,8 +182,10 @@ export type MongoProbeResult =
 export const probeMongoUrl = async (url: string): Promise<MongoProbeResult> => {
   let client: any;
   try {
+    assertSelectedUrlOptions(url);
     const { MongoClient } = await getMongoDb();
     client = new MongoClient(url, {
+      ...SELECTED_CLIENT_LIMITS,
       serverSelectionTimeoutMS: 2500,
       connectTimeoutMS: 2500
     });
