@@ -1,6 +1,6 @@
 // Real-browser checks for the questions a page's control can bring up (run an Action,
-// keep data in the visitor's folder, load rows on open): each one lies over a page that
-// covers and hides all it can, and agrees only after it has been on screen.
+// keep data in the visitor's folder, load rows on open): each one is the top layer of
+// the page, and its button answers once it has been on screen.
 // Usage: npm run test:consent-layer:browser [-- <directory for screenshots>]
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -75,7 +75,7 @@ try {
 			return { modal: dialog.matches(':modal'), over: points.every(([x, y]) => document.elementFromPoint(x, y) === element), inside: box.x >= 0 && box.right <= innerWidth && box.y >= 0 && box.bottom <= innerHeight, wide: document.documentElement.scrollWidth <= innerWidth };
 		});
 		assert.deepEqual(drawn, { modal: true, over: true, inside: true, wide: true }, `${ask} ${width}`);
-		if (shots) { await mkdir(shots, { recursive: true }); await page.waitForTimeout(750); await page.screenshot({ path: join(shots, `${ask}-${width}.png`) }); }
+		if (shots) { await mkdir(shots, { recursive: true }); await page.locator('#cover').evaluate((cover) => { cover.style.display = 'none'; }); await page.waitForTimeout(750); await page.screenshot({ path: join(shots, `${ask}-${width}.jpg`), type: 'jpeg', quality: 80 }); await page.locator('#cover').evaluate((cover) => { cover.style.display = ''; }); }
 		await page.keyboard.press('Escape');
 		await host.waitFor({ state: 'detached' });
 		await page.evaluate(() => { document.getElementById('cover').style.pointerEvents = 'none'; });

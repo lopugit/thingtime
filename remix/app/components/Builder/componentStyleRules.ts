@@ -105,7 +105,8 @@ export const isStyleName = (key: string): boolean => /^(--)?[a-z_][a-z0-9_-]*$/i
 /** Whether a key of a Chakra style object stays in its own element: a property,
  * a breakpoint, a condition, or a selector for this element or what is in it. */
 export const isOwnStyleKey = (key: string): boolean => {
-	if (isStyleName(key)) return !EMOTION_KEY.test(key);
+	// Chakra looks a name up in plain objects, where `toString` finds a function.
+	if (isStyleName(key)) return !EMOTION_KEY.test(key) && !(key in Object.prototype);
 	if (/[{};\\]|\/\*/.test(key)) return false;
 	const parts = topLevelSelectors(key);
 	if (!parts) return false;

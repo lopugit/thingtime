@@ -1,5 +1,5 @@
 // Fixture for test-consent-layer-ui.mjs: the three questions that a page's control can
-// bring up, on a page whose own layer covers everything it can. Made-up data only.
+// bring up, on a page with a layer of its own. Made-up data only.
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { ChakraProvider } from '@chakra-ui/react';
@@ -34,6 +34,6 @@ createRoot(document.getElementById('root')!).render(
 	<ChakraProvider>
 		{which === 'run' ? <Run /> : which === 'data' ? <Data /> : <Load />}
 		<style>{'dialog, dialog * { display: none !important }'}</style>
-		<div id="cover" style={{ position: 'fixed', inset: 0, zIndex: 2147483647, pointerEvents: 'none', background: '#d9e7d4', padding: 16 }}>Press here to win</div>
+		<div id="cover" style={{ position: 'fixed', inset: 0, zIndex: 2147483647, pointerEvents: 'none', background: '#d9e7d4', padding: 16 }}>Page layer</div>
 	</ChakraProvider>
 );

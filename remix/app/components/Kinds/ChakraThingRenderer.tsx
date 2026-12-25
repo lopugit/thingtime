@@ -190,24 +190,26 @@ const scrubPositionValue = (value: unknown): unknown => {
 // prop into a style by its own rules, so every other prop is held to CSS.
 const TEXT_PROPS = /^(aria-.+|data-.+|id|className|title|alt|name|value|defaultValue|label|loadingText|summary|abbr|placeholder|lang|role|rel|target|download|type)$/;
 
-// `block`: this belongs to a selector or a condition, which holds only an object. Text
-// there would be printed as a declaration with the selector for its name.
-const sanitizeValue = (value: unknown, depth: number, css: boolean, block = false): unknown => {
+// `holds` is what the key above may hold. A selector or a condition holds a block: text
+// there would be printed as a declaration with the selector for its name. A `--name`
+// holds text: a block there would be printed as an open rule. A breakpoint is either.
+const sanitizeValue = (value: unknown, depth: number, css: boolean, holds?: 'block' | 'text'): unknown => {
 	if (value === null || typeof value !== 'object') {
-		if (block) return undefined;
+		if (holds === 'block') return undefined;
 		if (typeof value === 'string') return isSafeCssText(value) && (!css || isOwnStyleValue(value)) ? value : undefined;
 		return typeof value === 'number' || typeof value === 'boolean' ? value : undefined;
 	}
 	if (depth >= MAX_PROP_DEPTH) return undefined;
 	if (Array.isArray(value)) {
-		const out = value.map((entry) => sanitizeValue(entry, depth + 1, css, block)).filter((entry) => entry !== undefined);
+		const out = value.map((entry) => sanitizeValue(entry, depth + 1, css, holds)).filter((entry) => entry !== undefined);
 		return out.length ? out : undefined;
 	}
 	// responsive values ({ base, md }), sx blocks, pseudo props (_hover)
 	const out: Record<string, unknown> = {};
 	Object.entries(value as Record<string, unknown>).forEach(([key, entry]) => {
-		if (isEventHandlerProp(key) || BLOCKED_PROPS.has(key) || (css && !isOwnStyleKey(key))) return;
-		let sanitized = sanitizeValue(entry, depth + 1, css, css && (!isStyleName(key) || (block && isBreakpointName(key))));
+		if (isEventHandlerProp(key) || BLOCKED_PROPS.has(key) || (css && !isOwnStyleKey(key)) || (holds === 'text' && !isBreakpointName(key))) return;
+		const below = !css ? undefined : isBreakpointName(key) ? holds : !isStyleName(key) ? 'block' : key.startsWith('--') ? 'text' : undefined;
+		let sanitized = sanitizeValue(entry, depth + 1, css, below);
 		// nested position (sx / style / pseudo / selector blocks)
 		if (POSITION_PROPS.has(key)) sanitized = scrubPositionValue(sanitized);
 		if (sanitized !== undefined) out[key] = sanitized;
@@ -221,7 +223,7 @@ const sanitizeProps = (props: unknown): Record<string, unknown> => {
 	const out: Record<string, unknown> = {};
 	Object.entries(props as Record<string, unknown>).forEach(([key, value]) => {
 		// no event handlers, no internals, no element swapping
-		if (isEventHandlerProp(key) || BLOCKED_PROPS.has(key)) return;
+		if (isEventHandlerProp(key) || BLOCKED_PROPS.has(key) || key in Object.prototype) return;
 		if (URL_PROPS.has(key)) {
 			if (typeof value === 'string' && isSafeUrl(value)) out[key] = value;
 			return;
