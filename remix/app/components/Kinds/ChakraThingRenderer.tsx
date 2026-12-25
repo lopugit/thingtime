@@ -159,7 +159,7 @@ export const drawsChakraChildren = (name: string): boolean => Object.prototype.h
 
 // props that reach into React/Chakra internals or swap the rendered element,
 // and the internal marks of a keyed row and a map marker (never a template's)
-const BLOCKED_PROPS = new Set(['as', 'ref', 'key', 'children', 'dangerouslySetInnerHTML', '__css', 'apply', TEMPLATE_ROW_ATTRIBUTE, MAP_POINT_ATTRIBUTE]);
+const BLOCKED_PROPS = new Set(['as', 'ref', 'key', 'children', 'dangerouslySetInnerHTML', '__css', 'apply', 'theme', TEMPLATE_ROW_ATTRIBUTE, MAP_POINT_ATTRIBUTE]);
 
 const URL_PROPS = new Set(['href', 'src', 'poster', 'fallbackSrc']);
 
@@ -188,7 +188,7 @@ const scrubPositionValue = (value: unknown): unknown => {
 
 // Text that a visitor reads or a script gets, never CSS. Chakra turns every other
 // prop into a style by its own rules, so every other prop is held to CSS.
-const TEXT_PROPS = /^(aria-.+|data-.+|id|className|title|alt|name|value|label|placeholder|lang|role|rel|target|download|type)$/;
+const TEXT_PROPS = /^(aria-.+|data-.+|id|className|title|alt|name|value|defaultValue|label|loadingText|summary|abbr|placeholder|lang|role|rel|target|download|type)$/;
 
 const sanitizeValue = (value: unknown, depth: number, css: boolean): unknown => {
 	if (typeof value === 'string') return isSafeCssText(value) && (!css || isOwnStyleValue(value)) ? value : undefined;
