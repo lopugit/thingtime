@@ -13,6 +13,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-25: **Every name on a map can show at once.** On `tt-mapbox` with
+  `markerOverlap: "group"`, `markerOverlapLabels: "place"` hides no name
+  (`data-tt-map-overlap-label`): a name that would cover a marker, a grid, a map
+  control or another name moves to a free place beside its marker, with a thin
+  line to it. Where the map has no room names overlap each other before they
+  cover a marker. The marker that stands for several can have a name of its own
+  now, and a name that scrolls no longer moves the map (`api.webpages-resolve`
+  1.50.0, template schema 1.26.0). — Claude (AI)
+
 - 2026-12-26: **A request in the first seconds of a release waits instead of
   failing.** The network can name the previous deployment a little longer than
   the first fix allowed for. The new deployment now waits up to three seconds for

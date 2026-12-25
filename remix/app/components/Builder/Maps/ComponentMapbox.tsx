@@ -179,7 +179,7 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 	const groupsOverlaps = markerOverlap === 'group';
 	const slotted = groupsOverlaps && overlapContent !== undefined && overlapContent !== null;
 	const labelMode = groupsOverlaps && (markerOverlapLabels === 'hide' || markerOverlapLabels === 'place') ? markerOverlapLabels : null;
-	const labelModeRef = React.useRef(labelMode);
+	const labelModeRef = React.useRef<'hide' | 'place' | null>(labelMode);
 	labelModeRef.current = labelMode;
 	const areaRef = React.useRef([overlayPadding, fitPadding]);
 	areaRef.current = [overlayPadding, fitPadding];

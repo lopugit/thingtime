@@ -24,6 +24,9 @@ import type { WebpageBlock } from '../app/components/Builder/webpageBlocks';
 // ?plain draws markers without a button, with a title and a :hover rule;
 // ?sheet fits the points above a sheet over 65% of the map, setOverlay sets overlayPadding;
 // ?controls draws zoom buttons and an attribution as the SDK does.
+// ?named=<n> is n named stops over the whole map, some so close that they form
+// sets; ?setname gives the fixed marker a name of its own, ?setname=tall one that
+// scrolls; ?joined joins some stops into one marker with markerGroupPath.
 const search = new URLSearchParams(window.location.search);
 const DEGREE = 1024; // pixels per degree at zoom 10
 type Listener = () => void;
@@ -45,6 +48,8 @@ class FlatMap {
 			controls.innerHTML = corner('top-right', '<button aria-label="Zoom in">+</button><button aria-label="Zoom out">\u2212</button>') + corner('bottom-right', 'Map stand-in');
 			container.append(controls);
 		}
+		// As the SDK does: a wheel that reaches the map zooms it.
+		this.canvas.addEventListener('wheel', ({ deltaY }) => this.step({ zoom: this.zoom - Math.sign(deltaY) / 4 }, true));
 		this.canvas.addEventListener('click', (originalEvent) => (this.listeners.get('click') ?? new Set()).forEach((run: any) => run({ originalEvent })));
 	}
 	container!: HTMLElement; size: { width: number; height: number };
@@ -107,7 +112,7 @@ class FlatMarker {
 const frames: number[] = [];
 const nextFrame = window.requestAnimationFrame.bind(window);
 window.requestAnimationFrame = (run) => nextFrame((time) => { const start = performance.now(); run(time); frames.push(performance.now() - start); });
-const fixture: { map?: FlatMap; gl: unknown; frames: number[]; commits: number; setPoints?: (points: unknown[]) => void; setOverlay?: (overlay: unknown) => void; points: any[]; mapClicks: number } =
+const fixture: { map?: FlatMap; gl: unknown; frames: number[]; commits: number; setPoints?: (points: unknown[]) => void; setOverlay?: (overlay: unknown) => void; points: any[]; markers?: number; mapClicks: number } =
 	{ gl: { Map: FlatMap, Marker: FlatMarker, LngLatBounds: Bounds, NavigationControl: class {} }, frames, commits: 0, points: [], mapClicks: 0 };
 (window as any).overlapFixture = fixture;
 
@@ -133,11 +138,21 @@ const named = () => { let last = [0, 0]; return names.map((name, index) => {
 	last = [x, y];
 	return place(at, x, y, { label: name, selected: at === 14 });
 }).filter(({ markerLabel }) => !narrow || markerLabel !== '11').sort((a, b) => (Number(a.markerLabel) * 7) % 23 - (Number(b.markerLabel) * 7) % 23); };
-fixture.points = search.has('named') ? named() : search.has('plan') ? [...spread(51, across[0], 1).map((point, index) => ({ ...point, selected: index === 20 })), ...spread(100, across[1], 101, { markerLabel: '\u00b7', color: '#7d8597' }).map((point, index) => ({ ...point, label: `Address ${index + 1}` }))] : search.has('four') ? [place(1, -200, 0), place(2, -180, 0), place(3, 0, 0), place(4, 300, 0)] : count ? Array.from({ length: count }, (_, index) => place(index + 1, (random() - 0.5) * 1100, (random() - 0.5) * 560)) : [
+// As many as asked for: every tenth stands beside the one before it, and some share a site.
+const many = (total: number) => {
+	const width = window.innerWidth - 40, height = Math.min(640, window.innerHeight) - 40, columns = Math.max(3, Math.round(Math.sqrt(total * width / height))), rows = Math.ceil(total / columns);
+	let last = [0, 0];
+	return Array.from({ length: total }, (_, index) => {
+		last = index % 10 === 3 || index % 20 === 4 ? [last[0] + 9, last[1] + 6] : [((index % columns) + 0.2 + random() * 0.6) / columns * width - width / 2, (Math.floor(index / columns) + 0.2 + random() * 0.6) / rows * height - height / 2];
+		return place(index + 1, last[0], last[1], { label: `${names[index % 20]}${index < 20 ? '' : ` ${Math.floor(index / 20) + 1}`}`, selected: index === 13, site: index % 15 === 7 || index % 15 === 8 ? `site ${Math.floor(index / 15)}` : '' });
+	});
+};
+fixture.points = Number(search.get('named')) ? many(Number(search.get('named'))) : search.has('named') ? named() : search.has('plan') ? [...spread(51, across[0], 1).map((point, index) => ({ ...point, selected: index === 20 })), ...spread(100, across[1], 101, { markerLabel: '\u00b7', color: '#7d8597' }).map((point, index) => ({ ...point, label: `Address ${index + 1}` }))] : search.has('four') ? [place(1, -200, 0), place(2, -180, 0), place(3, 0, 0), place(4, 300, 0)] : count ? Array.from({ length: count }, (_, index) => place(index + 1, (random() - 0.5) * 1100, (random() - 0.5) * 560)) : [
 	// The tight group is numbered 11 and up; the others stand alone.
 	...Array.from({ length: tight }, (_, index) => place(11 + index, edge + (search.has('spot') ? 0 : (index % 3) * 9 - 9), search.has('spot') ? 0 : Math.floor(index / 3) * 9 - 9)),
 	place(1, -140, -150), place(2, 110, 160), place(3, -120, 170, { markerLabel: 'A' }), ...(search.has('scale') ? [place(4, -126, -150)] : [])
 ];
+if (search.has('joined')) fixture.markers = new Set(fixture.points.map(({ id, site }) => site || id)).size;
 
 const pin = { id: 'pin', type: 'element', tag: 'button', props: { type: 'button', 'data-tt-action': '$ui', 'data-tt-action-inputs': { op: 'query', params: { place: '{point.id}' } }, 'aria-label': '{point.label}', className: 'pin', style: { background: '{point.color}' } }, children: [{ id: 'pin-text', type: 'element', tag: 'span', text: '{point.markerLabel}' }, ...(search.has('named') ? [{ id: 'pin-name', type: 'element', tag: 'span', props: { 'data-tt-map-overlap-label': 'true', className: 'name' }, text: '{point.label}' }] : [])] };
 const plain = { id: 'plain', type: 'element', tag: 'div', text: '{point.markerLabel}', props: { title: '{point.label}', className: 'pin plain', style: { background: '{point.color}' } } };
@@ -146,12 +161,17 @@ const draft = { id: 'draft', type: 'element', tag: 'input', props: { name: 'draf
 const wide = { id: 'wide', type: 'element', tag: 'span', part: 'overlap', text: '{markerGroup.count}', props: { style: { display: 'block', width: { ttExpr: ['if', { ttExpr: ['eq', '{markerGroup.count}', 4] }, '220px', { ttExpr: ['if', { ttExpr: ['eq', '{markerGroup.count}', 2] }, '20px', { ttExpr: ['concat', { ttExpr: ['add', 30, { ttExpr: ['mul', 13, { ttExpr: ['mod', '{markerGroup.count}', 7] }] }] }, 'px'] }] }] } } } };
 const other = { id: 'other', type: 'element', tag: 'i', part: 'before', text: 'note {point.markerLabel}' };
 const slot = { id: 'slot', type: 'element', tag: 'span', part: 'overlap', value: { ttExpr: ['coalesce', { ttExpr: ['ranges', '{markerGroup.rows}', '$item.point.markerLabel'] }, '{markerGroup.count}'] } };
+const tall = search.get('setname') === 'tall';
+const setName = { id: 'slot', type: 'element', tag: 'span', part: 'overlap', props: { className: 'set' }, children: [
+	{ id: 'set-range', type: 'element', tag: 'span', value: slot.value },
+	{ id: 'set-name', type: 'element', tag: 'span', props: { 'data-tt-map-overlap-label': 'true', className: tall ? 'name tall' : 'name' }, text: tall ? 'Places {markerGroup.first.point.markerLabel} to {markerGroup.last.point.markerLabel} are all here, one under the other, in a list that is long enough to scroll inside itself' : '{markerGroup.count} places' }
+] };
 const long = { id: 'long', type: 'element', tag: 'span', part: 'overlap', text: 'Places {markerGroup.first.point.markerLabel} to {markerGroup.last.point.markerLabel} are all here' };
 const styled = (map: unknown) => (search.has('styled') ? [{ id: 'style', type: 'element', tag: 'tt-style', props: { rules: [{ selector: '.tt-map-overlap-face', declarations: { background: '#2f6f5e', padding: '10px 14px' } }, { selector: '.tt-map-overlap-grid .pin', declarations: { height: '24px' } }] }, children: map }] : map);
 const blocks = (points: unknown[], overlay?: unknown) => styled([
 	{ id: 'map', type: 'element', tag: 'tt-mapbox', props: { title: 'Places', vaultId: 'synthetic-vault', height: Math.min(640, window.innerHeight), center: [145, -37], zoom: Number(search.get('zoom') || 10), fitBounds: false, points, ...(search.has('focus') ? { focusPoint: place(1, -140, -150).coordinates, focusZoom: 11 } : {}), ...(search.has('percent') ? { fitPadding: { top: '10%', bottom: '46%' } } : {}), ...(search.has('sheet') ? { fitBounds: true, fitPadding: { top: 0, bottom: '65%' }, ...(overlay === undefined ? {} : { overlayPadding: overlay }) } : {}), ...(search.has('pad') ? { fitPadding: { top: 90, right: 20, bottom: 120, left: 20 } } : {}),
-		...(search.has('scale') ? { markerScale: Number(search.get('scale')) } : {}), ...(search.has('overlap') ? { markerOverlap: search.get('overlap') } : {}), ...(search.has('labels') ? { markerOverlapLabels: search.get('labels') } : {}), ...(search.has('order') ? { markerOverlapOrderPath: search.get('order') } : {}), onMapClick: [{ op: 'query', params: { place: 'none' } }] },
-	children: [...(search.has('pins') ? [] : [search.has('plain') ? plain : pin, ...(search.has('draft') ? [draft] : [])]), ...(search.has('other') ? [other] : []), ...(search.has('wide') ? [wide] : []), ...(search.has('slot') ? [slot] : []), ...(search.has('long') ? [long] : [])] }
+		...(search.has('scale') ? { markerScale: Number(search.get('scale')) } : {}), ...(search.has('overlap') ? { markerOverlap: search.get('overlap') } : {}), ...(search.has('labels') ? { markerOverlapLabels: search.get('labels') } : {}), ...(search.has('order') ? { markerOverlapOrderPath: search.get('order') } : {}), ...(search.has('joined') ? { markerGroupPath: 'point.site' } : {}), onMapClick: [{ op: 'query', params: { place: 'none' } }] },
+	children: [...(search.has('pins') ? [] : [search.has('plain') ? plain : pin, ...(search.has('draft') ? [draft] : [])]), ...(search.has('other') ? [other] : []), ...(search.has('wide') ? [wide] : []), ...(search.has('setname') ? [setName] : search.has('slot') ? [slot] : []), ...(search.has('long') ? [long] : [])] }
 ]) as unknown as WebpageBlock[];
 
 const refs = {};
