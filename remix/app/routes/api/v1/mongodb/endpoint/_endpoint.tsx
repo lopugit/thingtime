@@ -1,6 +1,6 @@
 import { Flex } from '@chakra-ui/react';
 import { useLocation } from 'react-router';
-import { JSON_BODY_WITHOUT_APPLICATION_LIMIT, json, readJsonBody } from '~/api/http';
+import { JSON_BODY_WITHOUT_APPLICATION_LIMIT, json, readJsonBody, requireJsonContentType } from '~/api/http';
 
 import { getCurrentUser } from '~/api/utils/auth/getCurrentUser';
 import { getUserMongoEndpoint } from '~/api/utils/auth/users';
@@ -63,6 +63,9 @@ export const action = async ({ request }: { request: Request }) => {
   if (request.method !== 'POST' && request.method !== 'DELETE') {
     return json({ ok: false, error: 'Method not allowed' }, { status: 405 });
   }
+
+  const invalidType = request.method === 'DELETE' ? null : requireJsonContentType(request);
+  if (invalidType) return invalidType;
 
   const body = request.method === 'DELETE' ? {} : await readJsonBody(request, JSON_BODY_WITHOUT_APPLICATION_LIMIT);
 
