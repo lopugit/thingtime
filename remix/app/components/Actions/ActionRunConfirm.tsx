@@ -22,12 +22,9 @@ import type { TtActionConfirmHandler } from './useTtActionClicks';
 //
 // It is a ReviewLayer, so nothing that the surface draws can lie over it.
 
-const MAX_INPUT_PREVIEW_CHARS = 600;
-
 const describeInputs = (inputs: Record<string, unknown>): string => {
 	try {
-		const text = JSON.stringify(inputs, null, 1);
-		return text.length > MAX_INPUT_PREVIEW_CHARS ? `${text.slice(0, MAX_INPUT_PREVIEW_CHARS)}…` : text;
+		return JSON.stringify(inputs, null, 1);
 	} catch {
 		return '{}';
 	}

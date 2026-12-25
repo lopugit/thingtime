@@ -64,7 +64,8 @@ export const PageDelegationNotice = () => {
 	const delegation = React.useContext(PageDelegationContext);
 	const [busy, setBusy] = React.useState(false);
 	const [error, setError] = React.useState('');
-	const [asking, setAsking] = React.useState(false);
+	// An object for each time it is asked, so that each one has to be on screen first.
+	const [asking, setAsking] = React.useState<object | null>(null);
 	const shown = useShown(asking);
 	if (!delegation) return null;
 	const { owner, agreed, actions, choose, unknown } = delegation;
@@ -74,7 +75,7 @@ export const PageDelegationNotice = () => {
 	const set = async (next: boolean) => {
 		setBusy(true);
 		setError('');
-		try { await choose(next); setAsking(false); }
+		try { await choose(next); setAsking(null); }
 		catch (failure: any) { setError(failure?.message || 'Could not save this. Try again.'); }
 		finally { setBusy(false); }
 	};
@@ -87,7 +88,7 @@ export const PageDelegationNotice = () => {
 							<span style={quietStyle('rowTitle')}>{agreed ? `Showing rows @${owner} shared with you` : `@${owner} shared rows with you`}</span>
 							<span style={quietStyle('rowHint')}>{agreed ? `@${owner} can see that you open this.` : `To load them when this app opens, agree once. @${owner} will see that you opened this.`}</span>
 						</span>
-						<QuietButton weight="buttonQuiet" disabled={busy} aria-busy={busy} onClick={() => (agreed ? void set(false) : setAsking(true))}>{agreed ? 'Stop' : 'Load them'}</QuietButton>
+						<QuietButton weight="buttonQuiet" disabled={busy} aria-busy={busy} onClick={() => (agreed ? void set(false) : setAsking({}))}>{agreed ? 'Stop' : 'Load them'}</QuietButton>
 					</QuietRow>
 				)}
 				{unknown && (
@@ -104,8 +105,8 @@ export const PageDelegationNotice = () => {
 				{error && !asking && <p role="alert" style={quietStyle('rowHint', { color: 'var(--tt-danger)' })}>{error}</p>}
 			</section>
 			{asking && !agreed && (
-				<ReviewLayer testId="page-load-consent" title={`Load what @${owner} shared with you?`} busy={busy} onClose={() => setAsking(false)} actions={<>
-					<QuietButton weight="buttonPlain" disabled={busy} onClick={() => setAsking(false)}>Not now</QuietButton>
+				<ReviewLayer testId="page-load-consent" title={`Load what @${owner} shared with you?`} busy={busy} onClose={() => setAsking(null)} actions={<>
+					<QuietButton weight="buttonPlain" disabled={busy} onClick={() => setAsking(null)}>Not now</QuietButton>
 					<QuietButton weight="buttonPrimary" disabled={busy || !shown} aria-busy={busy} onClick={() => void set(true)}>Agree and load</QuietButton>
 				</>}>
 					<QuietRegion>

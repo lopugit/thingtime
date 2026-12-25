@@ -80,6 +80,7 @@ try {
 		await host.waitFor({ state: 'detached' });
 		await page.evaluate(() => { document.getElementById('cover').style.pointerEvents = 'none'; });
 		await press();
+		assert.equal(await button(yes).isDisabled(), true, `${ask}: asked again, waits again`);
 		await button(no).click();
 		await host.waitFor({ state: 'detached' });
 		assert.ok(!(await answers()).some((answer) => answer.endsWith('true')), `${ask}: nothing agreed yet`);
