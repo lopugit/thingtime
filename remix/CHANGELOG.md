@@ -12,6 +12,7 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 - **Lopu** — change made manually by the developer.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
+- 2026-12-26: **Document the free-position leftover for ttSnap.** The parity table and the agent pitfalls note now name a free (unstops) position for a sheet or drawer as still not offered, beside the named stops that shipped. **Grok (AI)**
 
 - 2026-12-25: **A Builder sheet or drawer can be dragged between sizes.** Put
   `ttSnap` on the element: name the side it is fixed to and two or more sizes.
