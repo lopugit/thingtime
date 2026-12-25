@@ -207,6 +207,13 @@ async function exerciseReads() {
 		assert.ok(run.log.indexOf('read-selected:daily') > run.log.indexOf('activated'));
 		await run.close();
 	});
+	await check('a browser activation whose requests only read: three sources read once', async () => {
+		const run = await open(pagePath, { reply: { ...answer, trace: [{ step: 'pick:1', op: 'http.request', ms: 1, status: 'ok', reads: true }, { step: 'pick:2', op: 'return', ms: 0, status: 'ok' }] }, hold: false });
+		await run.page.getByText('Selected: daily (ok)', { exact: true }).waitFor();
+		await run.settle();
+		assert.deepEqual(run.reads().sort(), ['list-other', 'list-today', 'read-selected:daily']);
+		await run.close();
+	});
 	await check('a list and a bound Component wait, without an empty list; the last content stays on the next visit', async () => {
 		const context = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true });
 		const url = origin + '/p/fixture-activation?reads=list';
@@ -247,6 +254,30 @@ async function exerciseReads() {
 			assert.deepEqual(run.reads().sort(), ['list-other', 'list-other', 'list-today', 'list-today', 'read-selected:daily']);
 			await run.close();
 		}
+	});
+	await check('an activation that ensures: read again when the Thing is new to this browser, once when it was known before the page opened', async () => {
+		const context = await browser.newContext(), other = await browser.newContext();
+		const ensured = target => ({ ...answer, trace: [{ ...wrote[0], target }, wrote[1]] });
+		const open3 = async (target, own = context) => {
+			const run = await open(pagePath, { context: own, reply: ensured(target) });
+			await run.settle();
+			return { ...run, end: async () => {
+				run.release();
+				await run.page.getByText('Selected: daily (ok)', { exact: true }).waitFor();
+				await run.settle();
+				return run.reads().length;
+			} };
+		};
+		const once = 3, again = 5;
+		assert.equal(await (await open3('today')).end(), again, 'first opening');
+		// Two tabs opened before either knows the new Thing: the second must not trust the first.
+		const [one, two] = [await open3('tomorrow'), await open3('tomorrow')];
+		assert.deepEqual([await one.end(), await two.end()], [again, again], 'made while the tabs were open');
+		assert.equal(await (await open3('tomorrow')).end(), once, 'known before the page opened');
+		assert.equal(await (await open3('made-again')).end(), again, 'deleted and made again');
+		assert.equal(await (await open3('made-again', other)).end(), again, 'another browser');
+		assert.equal(await (await open3('made-again')).end(), once);
+		await context.close(); await other.close();
 	});
 	await check('readAfter names the sources that follow a writing activation', async () => {
 		const run = await open(pagePath + '&readAfter=list-today', { reply: { ...answer, trace: wrote } });

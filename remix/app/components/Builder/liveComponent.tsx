@@ -41,7 +41,7 @@ import { useCanvasShellScope } from '../Shell/shellPageMemory';
 import { EXAMPLE_POST_DESIGN_SCOPE } from '../Feed/postDesign';
 import { clickTtActionForEnter, useTtActionClicks, type TtActionConfirmHandler, type TtActionUnownedHandler } from '../Actions/useTtActionClicks';
 import { awaitedInputs, withoutInputs, type WrittenSource } from './activationWait';
-import { clearSourceCache, readSourceCache, useRuntimeReading, useVisitRuntime, useWebpageRuntime, writeSourceCache } from './webpageRuntime';
+import { clearSourceCache, readSourceCache, sourceLoadKey, useRuntimeReading, useVisitRuntime, useWebpageRuntime, writeSourceCache } from './webpageRuntime';
 
 // The ONE live-component path. A component thing renders live in exactly
 // one way everywhere — inside a builder page (ComponentBlockView), on its own
@@ -328,7 +328,7 @@ export const useThingSource = ({
 			try {
 				const run = (cursor?: string) => {
 					const pageInputs = cursor ? { ...inputs, [cursorPages?.cursorInput || 'cursor']: cursor } : inputs;
-					const shareKey = JSON.stringify({ a: source.action, i: pageInputs, t: tick, l: local });
+					const shareKey = sourceLoadKey(source.action, pageInputs, { t: tick, l: local });
 					return runtime.load(shareKey, async () => {
 						const began = Date.now();
 						const answer = await (runtime.sharedRun
