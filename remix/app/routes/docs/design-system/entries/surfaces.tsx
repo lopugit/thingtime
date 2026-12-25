@@ -158,7 +158,7 @@ export const surfacesEntries: DesignSystemEntry[] = [
 					{ name: 'thing', type: 'ThingsThing | null', description: 'Open while non-null (deep-linkable as /things?preview=<id>); posts open their own permalink page instead.' },
 					{ name: 'onClose', type: '() => void', description: 'Chakra Modal dismissal — Escape, overlay, close button.' },
 					{ name: 'onAction', type: "(thing, 'rename' | 'move' | 'share' | 'delete') => void", description: 'Footer actions hand off to the surrounding page’s dialogs.' },
-					{ name: 'untrusted (internal)', type: 'boolean', description: 'Ownership IS the trust boundary: a component authored by someone else renders INERT (context.untrusted), checked inside the modal so no future caller can forget it.' },
+					{ name: 'untrusted (internal)', type: 'boolean', description: 'Ownership IS the trust boundary: a component authored by someone else renders INERT (context.controls stays off), checked inside the modal so no future caller can forget it.' },
 					{ name: 'modalCard', type: 'const (Chakra props)', description: 'card bg + --tt-border + --tt-radius-lg spread onto ModalContent — the token skin for library modals.' }
 				]
 			},

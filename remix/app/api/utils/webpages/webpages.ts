@@ -207,7 +207,9 @@ const resolvedPage = async (
 ): Promise<ResolveWebpageResult | Fail> => {
 	if (doc && !(await canViewInherited(doc, viewer))) return fail(404, 'Webpage not found');
 	const { docs, refs } = await pickComponents(viewer, doc);
-	const [components, page] = [await toPublicThings(docs, viewer), doc ? (await toPublicThings([doc], viewer))[0] || null : null];
+	// One round of database reads for the page and its Components together.
+	const components = await toPublicThings(doc ? [...docs, doc] : docs, viewer);
+	const page = (doc && components.pop()) || null;
 	// Loaded here because renderedRun reaches this file for the parts of a page.
 	const drawn = asked && viewer?.id && doc && [viewer.id, 'system'].includes(doc.ownerId) ? await (await import('../actions/renderedRun')).drawnContent(viewer.id, doc.shareId, [doc, ...docs]) : undefined;
 	return { ok: true, page, source: page ? source : null, components, refs, featureLimits: featureLimitsToWire(await accountFeatureLimits({ id: doc?.ownerId })), ...(drawn ? { drawn } : {}) };

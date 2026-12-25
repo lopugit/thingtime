@@ -22,7 +22,7 @@ import type { PageAppData } from '~/api/utils/actions/appDataRun';
 import { PageAppDataContext, usePageAppData, type AppDataPress } from './pageAppData';
 import { PageDelegationContext, loadsForOwner, pressIsSettled, usePageDelegation } from './pageDelegation';
 import { scrollToTarget } from '../Kinds/reveal';
-import { changedKeys, persistModeOf, readPersistedPageState, writePersistedPageState, type PersistMode, type PersistedPageState } from './persistedPageState';
+import { beginPageState, keepPageState, notePageState, readPersistedPageState, type KeptPageState, type PersistedPageState } from './persistedPageState';
 
 // The PAGE RUNTIME — what turns a composed page of component things into a
 // running app. It is deliberately tiny: a version counter every source-bound
@@ -309,26 +309,23 @@ export const WebpageRuntimeProvider = ({
 		const merged = localQueryParams({ ...persisted.values, ...addressQuery }, limits);
 		return merged ? Object.fromEntries(merged) : addressQuery;
 	}, [persisted, addressQuery, limits]);
-	const persistModes = React.useRef<{ from: PersistedPageState; modes: Map<string, PersistMode | false> }>({ from: persisted, modes: new Map(persisted.modes) });
-	if (persistModes.current.from !== persisted) persistModes.current = { from: persisted, modes: new Map(persisted.modes) };
+	const kept = React.useRef<KeptPageState | null>(null);
+	if (kept.current?.from !== persisted) kept.current = beginPageState(persisted, urlQuery);
 	const [persistTick, setPersistTick] = React.useState(0);
 	const notePersist = React.useCallback((input: Record<string, unknown>) => {
-		const mode = persistModeOf(input);
-		if (mode === null) return;
-		for (const key of changedKeys(input)) persistModes.current.modes.set(key, mode);
-		setPersistTick((tick) => tick + 1);
+		if (kept.current && notePageState(kept.current, input)) setPersistTick((tick) => tick + 1);
 	}, []);
 	const [localQuery, setLocalQuery] = React.useState<{
 		identity: object; values: Record<string, string>; manual: Set<string>;
 	} | null>(null);
 	const query = localQuery?.identity === queryIdentity ? localQuery.values : urlQuery;
-	// Keep every persisted key's stored copy in step with the page state. An
+	// Store the persisted keys this tab changed; another tab's changes stay. An
 	// Edit session starts from the stored copy and never writes it; `edit` is
 	// part of queryIdentity, so its values are gone once it ends.
 	const viewerId = viewer.id;
 	React.useEffect(() => {
-		if (edit || !enabled || !pageId || !persistModes.current.modes.size) return;
-		writePersistedPageState(viewerId, pageId, suiteKey, persistModes.current.modes, query);
+		if (edit || !enabled || !pageId || !kept.current) return;
+		keepPageState(kept.current, viewerId, pageId, suiteKey, query);
 	}, [edit, enabled, pageId, suiteKey, viewerId, query, persistTick]);
 	const [localSelection, setLocalSelection] = React.useState<{ identity: object; values: PageSelection } | null>(null);
 	const selection = localSelection?.identity === queryIdentity ? localSelection.values : INERT_RUNTIME.selection;

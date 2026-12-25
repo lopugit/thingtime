@@ -597,6 +597,10 @@ Browser tests find Playwright in `MCP/node_modules` or at
       `?sort=` in the URL wins over the stored value; signing out clears the
       signed-in copy; `persistScope: "suite"` carries the value to another
       page of the same suite.
+- [ ] With one page open in two tabs, change a remembered setting in tab A,
+      then change something else in tab B and reload both. Tab A's setting
+      stays: a tab stores only the keys it changed. Covered by
+      `persistedPageState.test.ts`.
 - [ ] `tt-style` `minWidth`, `containerMaxWidth` with `container: true`,
       `colorScheme: "dark"` and `keyframes` produce scoped CSS; an invalid
       condition drops the rule instead of applying it everywhere.
@@ -18603,6 +18607,12 @@ separate from deterministic discovery/lease tests.
   drag each close it. No grid covers the zoom buttons. Zoom far out and back in: the
   sets are the same as after opening the page there. No two markers
   overlap at any zoom. Automated: `npm run test:map-marker-overlap:browser`.
+- On the same map set `markerOverlapOrderPath` to a number in your data, listed out
+  of order: every grid counts up. Give each marker a name with
+  `data-tt-map-overlap-label` and set `markerOverlapLabels` to `hide`: no name
+  covers a marker, a grid or another name. Point at a marker without a name, Tab
+  to it, then select it: its name shows on top and no marker moves. Zoom with the
+  wheel: the grids wait and come back once.
 - On the deployed origin, open a saved map after a successful public-token
   `browser-config` response. Confirm the Mapbox JS and CSS load from same-origin
   Vite assets, the style/tiles load from approved Mapbox service hosts, the

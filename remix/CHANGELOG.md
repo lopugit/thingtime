@@ -13,6 +13,24 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-25: **Opening a page reads the database two times less.** The page and
+  its Components are now prepared together. **Claude (AI)**
+- 2026-12-25: **Map grids follow your order, and names keep clear.** On `tt-mapbox`
+  with `markerOverlap: "group"`, `markerOverlapOrderPath` orders the markers in a
+  grid by a value of your data, and `markerOverlapLabels: "hide"` hides a name
+  (`data-tt-map-overlap-label`) where it would cover a marker, a grid or another
+  name, until you point at its marker, focus it or select it. While the map
+  zooms, grids wait and are placed once when it stops
+  (`api.webpages-resolve` 1.41.0). **Claude (AI)**
+- 2026-12-25: **A tab stores only the page state it changed.** With a Builder page
+  open in two tabs, a setting remembered with `persist` in one tab went back to
+  its old value when anything changed in the other tab. Each tab now stores only
+  the keys it changed and leaves the rest alone. **Claude (AI)**
+- 2026-12-25: **An edit made during the first save is also kept on a hidden link.**
+  Saving a page that was opened with a hidden link opens your copy without the
+  link's key, and the Builder dropped the edit at that move. Discard after a
+  first save now goes back to your copy, and a save after a reset no longer
+  writes to the page that the reset deleted. **Claude (AI)**
 - 2026-12-25: **An edit made during the first save of a page is kept, in one page.**
   Saving somebody else's page or a built-in page for the first time makes your
   own copy. An edit made while that save was on its way was lost when the Builder
@@ -853,6 +871,9 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-25: **A page now says where the controls of a Component run.**
+  The quick look of your own Component in Things runs its controls as before.
+  Previews are for looking only. **Claude (AI)**
 - 2026-12-25: **Send to Lopu uses a transcript as you saw it last.** A recording
   goes to Lopu with its transcript as it was transcribed, or as you saved it in
   the comment editor. When a part differs, Recording activity names the part,
