@@ -836,7 +836,7 @@ const run = async () => {
     const purgeConfirm = eventsOf(purge.events, 'confirm')[0];
     const purgeRun = eventsOf(purge.events, 'tool_result').find((event) => event.name === 'run_action');
     check('run_action on an action that deletes things stops for confirmation', purge.status === 200 && typeof purgeConfirm?.key === 'string' && purgeConfirm.key.startsWith('run_action:') && purgeRun?.ok === false && purgeRun.needsConfirmation === true, JSON.stringify({ purgeConfirm, purgeRun }));
-    check('the run card names the action and its inputs', purgeConfirm?.name === 'run_action' && purgeConfirm?.subject?.kind === 'action' && typeof purgeConfirm?.summary === 'string' && purgeConfirm.summary.includes(targetId) && /can delete things/.test(purgeConfirm.summary));
+    check('the run card names the action and its inputs', purgeConfirm?.name === 'run_action' && purgeConfirm?.subject?.kind === 'action' && typeof purgeConfirm?.summary === 'string' && purgeConfirm.summary.includes(targetId) && /can delete things: "Purge"/.test(purgeConfirm.summary));
     const targetStill = await api(`/api/v1/things?id=${targetId}`, { cookie: user.cookie });
     check('the data thing survives the unconfirmed run', targetStill.status === 200 && targetStill.body?.thing?.id === targetId);
     const purged = await reply(user.cookie, { chatId, text: `Confirmed: ${purgeConfirm?.summary}`, requestId: requestId('purged'), confirmations: [{ key: purgeConfirm?.key || '', token: purgeConfirm?.token || '' }] });

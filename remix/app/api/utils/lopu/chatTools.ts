@@ -1036,7 +1036,7 @@ export const actionCanDelete = async (program: ActionEffects, inspect: (referenc
 export const actionConfirmation = (input: { action: string; inputs: Record<string, unknown> }, program: { id: string; name: string; actionKey: string | null; hash: string }, deletes = false): LopuConfirmationAction => ({
   key: `run_action:${program.id}:${program.hash}:${stableInputHash(input.inputs)}`,
   tool: 'run_action',
-  summary: boundedSummary(`Run the action "${program.name}"${program.actionKey ? ` (${program.actionKey})` : ''}${deletes ? ', which can delete things,' : ''} with inputs ${compactInputs(input.inputs)}`),
+  summary: boundedSummary(`${deletes ? 'Run an action that can delete things:' : 'Run the action'} "${program.name}"${program.actionKey ? ` (${program.actionKey})` : ''} with inputs ${compactInputs(input.inputs)}`),
   subject: { id: program.id, kind: 'action', name: program.name }
 });
 

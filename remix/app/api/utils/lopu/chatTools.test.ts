@@ -239,8 +239,9 @@ test('the card for an Action says when it can delete things, also through an Act
   assert.equal(await actionCanDelete(program('a', false, ['read', 'gone', 'loop']), inspect), false);
   assert.equal(await actionCanDelete(program('a', false, ['read', 'purge']), inspect), true);
   assert.equal(await actionCanDelete(program('a', false, Array.from({ length: 13 }, (_, n) => `gone-${n}`)), inspect), true, 'too many to look at');
-  const card = (deletes?: boolean) => actionConfirmation({ action: 'purge', inputs: { text: 'x'.repeat(300) } }, { id: 'action-1', name: 'Purge', actionKey: 'purge', hash: 'a1' }, deletes);
-  assert.match(card(true).summary, /^Run the action "Purge" \(purge\), which can delete things, with inputs /);
+  const card = (deletes?: boolean, name = 'Purge') => actionConfirmation({ action: 'purge', inputs: { text: 'x'.repeat(300) } }, { id: 'action-1', name, actionKey: 'purge', hash: 'a1' }, deletes);
+  assert.match(card(true).summary, /^Run an action that can delete things: "Purge" \(purge\) with inputs /);
+  assert.match(card(true, 'n'.repeat(500)).summary, /can delete things/, 'a long name does not push the words off the card');
   assert.doesNotMatch(card().summary, /delete/);
   assert.equal(card(true).key, card().key);
 });
