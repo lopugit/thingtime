@@ -1,3 +1,4 @@
+import type { DrawnDocuments } from '~/utils/contentReview';
 import { clearLocalCache, readLocalCache, writeLocalCache } from '~/hooks/localCache';
 import { thingtimeDocsPageComponent } from '~/schemas/thingtimeApp/docsPageComponent';
 import { thingtimeDrawerComponent } from '~/schemas/thingtimeApp/drawerComponent';
@@ -34,6 +35,8 @@ export type ShellNavDocument = {
 	pageId: string | null;
 	blocks: WebpageBlock[];
 	componentsByRef: ComponentsByRef;
+	// The statements of the saved page's read (Actions/drawn.tsx), cached with its content.
+	drawn?: DrawnDocuments;
 };
 
 /** One Component block over a code-defined Thingtime app Component. */
@@ -133,6 +136,7 @@ export const settingsPageKeyFor = (tab: SettingsTab): string => `thingtime-setti
 export const defaultSettingsPageDocument = (tab: SettingsTab) => (): ShellNavDocument => shellComponentDocument(thingtimeSettingsPageComponents[tab], `shell-settings-${tab}`);
 
 type ResolvedNavPage = {
+	drawn?: DrawnDocuments;
 	page: { id?: unknown; executionHeld?: boolean; crystal?: { pageKey?: unknown; blocks?: unknown } | null; author?: { id?: string } | null } | null;
 	source: 'user' | 'system' | null;
 	componentsByRef: ComponentsByRef;
@@ -144,7 +148,7 @@ const acceptPageBy = (resolved: ResolvedNavPage | null, authorId: string, pageKe
 	if (!authorId || page.author?.id !== authorId || typeof page.id !== 'string' || page.crystal?.pageKey !== pageKey) return null;
 	const blocks = page.crystal.blocks;
 	if (!Array.isArray(blocks)) return null;
-	return { pageId: page.id, blocks: blocks as WebpageBlock[], componentsByRef: resolved.componentsByRef || {} };
+	return { pageId: page.id, blocks: blocks as WebpageBlock[], componentsByRef: resolved.componentsByRef || {}, ...(resolved.drawn ? { drawn: resolved.drawn } : {}) };
 };
 
 /** The resolved page, only when it is the viewer's own copy of this surface.

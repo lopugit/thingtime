@@ -2,6 +2,7 @@ import { json } from '~/api/http';
 
 import { getCurrentUser } from '~/api/utils/auth/getCurrentUser';
 import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
+import { drawnThings } from '~/api/utils/actions/renderedRun';
 import { browseComponents } from '~/api/utils/components/browse';
 
 // GET /api/v1/components/browse — paginated browsing of component things (the
@@ -47,5 +48,6 @@ export const loader = async ({ request }: { request: Request }) => {
   if (result.ok === false) {
     return json({ ok: false, error: result.error }, { status: result.status });
   }
-  return json(result);
+  // One family is what the detail page draws with working controls.
+  return json({ ...result, ...(params.get('family') ? await drawnThings(user?.id, result.components) : {}) });
 };

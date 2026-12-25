@@ -50,7 +50,7 @@ test('real import preserves private folders, schema provenance, extended data an
     assert.deepEqual(docs.data.extended, { portable: true });
     assert.equal(docs.component.crystal.render.ttAction, ids.action);
     assert.equal(docs.page.crystal.blocks[0].component, ids.component);
-    const run = await request('/api/v1/actions/run', 'POST', { action: ids.action, source: 'component' });
+    const run = await request('/api/v1/actions/run', 'POST', { action: ids.action });
     assert.equal(run.status, 200, JSON.stringify(run.data));
     assert.equal(run.data.result, 'transfer-ok');
     const exported = await request('/api/v1/things/export', 'POST', { ids: [ids.folder] });
@@ -71,7 +71,7 @@ test('real import preserves private folders, schema provenance, extended data an
     const copiedPage = await request(`/api/v1/things?id=${roundTripIds[ids.page]}`);
     assert.equal(copiedPage.data.thing.crystal.blocks[0].component, roundTripIds[ids.component]);
     assert.deepEqual(copiedPage.data.thing.acl, ['tt:user']);
-    const copiedRun = await request('/api/v1/actions/run', 'POST', { action: roundTripIds[ids.action], source: 'component' });
+    const copiedRun = await request('/api/v1/actions/run', 'POST', { action: roundTripIds[ids.action] });
     assert.equal(copiedRun.status, 200, JSON.stringify(copiedRun.data));
     assert.equal(copiedRun.data.result, 'transfer-ok');
   } finally {

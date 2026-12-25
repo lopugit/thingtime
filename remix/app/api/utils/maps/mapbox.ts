@@ -1,7 +1,7 @@
 import { revealUserVaultValue } from '../lopu/userVault';
 import { freeHeapBytes, sharedNow } from '../serverWorkGuard';
 import { costBytes, emptyCosts, type RouteCosts, type RouteWork } from './routeCalculation';
-import type { RouteDayRules, RouteHours } from './routeDays';
+import { workingTime, type RouteDayRules, type RouteHours } from './routeDays';
 import { findRouteConflict, firstFrom, type RouteConflict, type RouteProblem, type RouteStop } from './routeOrder';
 import { planRoute } from './routePlanner';
 import { HOST_RUN_MS, SERVER_HOLD_MS, WorkGuardError, createWorkGuard } from '~/utils/workGuard';
@@ -295,6 +295,8 @@ const dateText = (number: number) => new Date(number * DAY_SECONDS * 1000).toISO
 /** The working hours in `value`. `on` names the date they are for. */
 function dayHours(value: any, departAt: number, on = ''): RouteHours {
 	const { maxMinutesPerDay, breakMinutes } = value;
+	const breakSeconds = absent(breakMinutes) ? 0 : typeof breakMinutes === 'number' && breakMinutes >= 0 ? breakMinutes * 60 : fail(400, `Break minutes${on} must be 0 or more.`);
+	if (!absent(value.windows)) return windowHours(value, breakSeconds, on);
 	if (absent(value.dayEnd) && absent(maxMinutesPerDay)) return fail(400, `Days need a dayEnd time or maxMinutesPerDay${on}.`);
 	const start = absent(value.dayStart) ? departAt : clockSeconds(value.dayStart, `The day start${on}`);
 	if (start >= DAY_SECONDS) return fail(400, `The day start${on} must be before 24:00.`);
@@ -303,9 +305,25 @@ function dayHours(value: any, departAt: number, on = ''): RouteHours {
 	if (dayEnd <= start) return fail(400, `The day end${on} must be after the day start.`);
 	if (dayEnd < Infinity && dayEnd > start + DAY_SECONDS) return fail(400, `A working day${on} cannot be longer than 24 hours.`);
 	const end = Math.min(dayEnd, absent(maxMinutesPerDay) ? Infinity : start + maxMinutesPerDay * 60);
-	const breakSeconds = absent(breakMinutes) ? 0 : typeof breakMinutes === 'number' && breakMinutes >= 0 ? breakMinutes * 60 : fail(400, `Break minutes${on} must be 0 or more.`);
 	if (breakSeconds >= end - start) return fail(400, `The break${on} must be shorter than the working day.`);
 	return { start, end, breakSeconds };
+}
+
+const ONE_WINDOW = ['dayStart', 'dayEnd', 'maxMinutesPerDay'] as const;
+/** A day with several working windows. Time off that is long enough is the break. */
+function windowHours(value: any, breakSeconds: number, on: string): RouteHours {
+	const other = ONE_WINDOW.find(field => !absent(value[field]));
+	if (other) return fail(400, `Send windows or ${other}${on}, not both.`);
+	if (!Array.isArray(value.windows) || !value.windows.length) return fail(400, `The windows${on} must be a list with at least one start and end time.`);
+	const windows = value.windows.map((window: any) => ({ start: clockSeconds(window?.start, `Every window start${on}`), end: clockSeconds(window?.end, `Every window end${on}`) })).sort((a: { start: number }, b: { start: number }) => a.start - b.start) as { start: number; end: number }[];
+	const [{ start }, { end }] = [windows[0], windows.at(-1)!];
+	if (start >= DAY_SECONDS) return fail(400, `The first window${on} must start before 24:00.`);
+	if (windows.some(window => window.end <= window.start)) return fail(400, `Every window${on} must end after it starts.`);
+	if (windows.some((window, at) => at > 0 && window.start < windows[at - 1].end)) return fail(400, `The windows${on} must not overlap.`);
+	if (end > start + DAY_SECONDS) return fail(400, `The windows${on} cannot span more than 24 hours.`);
+	const rested = windows.some((window, at) => at > 0 && window.start - windows[at - 1].end >= breakSeconds);
+	if (!rested && windows.every(window => breakSeconds >= window.end - window.start)) return fail(400, `The break${on} must be shorter than the longest window.`);
+	return { start, end, breakSeconds: rested ? 0 : breakSeconds, ...(windows.length > 1 ? { windows } : {}) };
 }
 
 /** Links days of the plan to dates: the date of a day, and how many of its days come before a date. */
@@ -317,6 +335,8 @@ async function dayOptions(value: any, departAt: number, roundtrip: boolean): Pro
 	if (typeof value !== 'object' || Array.isArray(value)) return fail(400, 'Days must be an object with working hours or minutes per day.');
 	const { maxDays, startDate, skipWeekdays } = value;
 	const listed = absent(value.dates) ? null : await freeDays(value, departAt);
+	// An entry can replace the windows or the hours of every day, so having both would go unnoticed.
+	if (listed && !absent(value.windows)) dayHours(value, departAt);
 	const hours = listed ? listed.each[0] : dayHours(value, departAt);
 	if (!absent(maxDays) && !(Number.isSafeInteger(maxDays) && maxDays >= 1)) return fail(400, 'The most days must be a whole number from 1.');
 	const first = absent(startDate) ? null : dateNumber(startDate, 'The start date');
@@ -325,6 +345,7 @@ async function dayOptions(value: any, departAt: number, roundtrip: boolean): Pro
 	if (new Set(skipped).size === 7) return fail(400, 'At least one weekday must stay a working day.');
 	return {
 		...hours, returnToStart: flag(value.returnToStart, roundtrip, 'returnToStart'), maxDays: absent(maxDays) ? Infinity : maxDays,
+		...(choice(value.fill, ['driving', 'front'], 'days.fill') === 'front' ? { fill: 'front' } : {}),
 		...(listed ?? (first === null ? {} : { calendar: workingDays(first, skipped) }))
 	};
 }
@@ -340,7 +361,12 @@ async function freeDays(days: any, departAt: number): Promise<{ each: RouteHours
 	const numbers = listed.map(day => day.number);
 	const twice = numbers.find((number, index) => number === numbers[index + 1]);
 	if (twice !== undefined) return fail(400, `days.dates lists ${dateText(twice)} more than once.`);
-	const each = await mapWithPauses(listed, ({ own, number }) => dayHours({ ...days, ...Object.fromEntries(Object.entries(own).filter(([, set]) => !absent(set))) }, departAt, ` on ${dateText(number)}`));
+	const each = await mapWithPauses(listed, ({ own, number }) => {
+		const set = Object.fromEntries(Object.entries(own).filter(([, value]) => !absent(value)));
+		// Windows replace the hours that the days have, and the other way round.
+		const replaced = set.windows ? ONE_WINDOW : ONE_WINDOW.some(field => field in set) ? ['windows'] : [];
+		return dayHours({ ...days, ...Object.fromEntries(replaced.map(field => [field, undefined])), ...set }, departAt, ` on ${dateText(number)}`);
+	});
 	return { each, calendar: { dateOf: day => dateText(numbers[day]), daysBefore: date => firstFrom(numbers, date) } };
 }
 /** Every day from `first` on except the skipped weekdays, counted in whole weeks: dates can be far apart. */
@@ -508,7 +534,7 @@ async function constrainedOptimize(ownerId: string, input: any, stops: MapStop[]
 				travelMinutes: inMinutes(travelOf([run])), serviceMinutes: inMinutes(sum(run.visits.map(visit => routeStops[visit.stop].serviceSeconds))), bufferMinutes: inMinutes(sum(run.visits.map(visit => routeStops[visit.stop].bufferSeconds))),
 				waitMinutes: inMinutes(sum(run.visits.map(visit => visit.wait))), distanceMeters: metersOf([run]),
 				...(run.breakStart === undefined ? {} : { break: { start: clockText(run.breakStart), end: clockText(run.breakStart + hours.breakSeconds) } }),
-				...(scheduled ? { freeMinutes: inMinutes(hours.end - run.finish - (run.visits.length ? 0 : hours.breakSeconds)) } : {}),
+				...(scheduled ? { freeMinutes: inMinutes(workingTime(hours, run.finish) - (run.visits.length ? 0 : hours.breakSeconds)) } : {}),
 				geometry: { type: 'LineString' as const, coordinates: lines[index] }
 			};
 		}),

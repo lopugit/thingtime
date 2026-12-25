@@ -18698,6 +18698,13 @@ separate from deterministic discovery/lease tests.
   only has `api.maps` 1.5.0: the client must not offer these fields there.
   `MAPS_FUZZ=25` runs the random checks on 25 times as many routes.
   `MAPS_TIMING=1` also fails when 200, 350 or 500 stops take 5 seconds.
+- [ ] Optimize with two `days.windows` (`test:maps`): no drive, stop or break is
+  outside a window or split between two, time off is not counted as waiting or free
+  time, and one window gives the same reply as `dayStart` and `dayEnd`. `windows`
+  together with `dayEnd` returns 400.
+- [ ] Optimize with `days.fill:'front'` (`test:maps`): no stop of a later day fits
+  into an earlier day with work, there are never more days than without it, and
+  without the field, or with `driving`, the reply is the same as before.
 - [ ] After a change to the route search, measure it: `benchmark:route-quality`
   with seeds 1 and 2 compares days and distance with the numbers in
   `docs/route-plan-quality.md`, and other seeds show whether the change only fits
@@ -20768,3 +20775,41 @@ Repeat with another author's private Thing and confirm it never becomes public.
 - Saved-page acceptance includes desktop/mobile Builder field editing, full-page scroll and the real deployed image/video action path. Unit/build success alone is not production acceptance.
 
 - Observed 2026-10-23 isolated Chrome acceptance (OS-enforced loopback sandbox): WebP 51,050 ≤ 60 KB, PNG 20,962 ≤ 30 KB (both alpha retained), animated WebP 4,934 ≤ 6 KB (4 frames, 250 ms, loop 0), MP4 154,136 and WebM 165,697 ≤ 200 KB / 0.2 MB. Independent probes retained AAC/Opus audio and full 4.07/4.02 s duration. One-byte/negative limits exposed no download; blank, cancel, legacy controls and desktop/mobile checks passed. These are synthetic fixture results, not saved production-page acceptance.
+
+## Content that waits for its owner — 25 December 2026
+
+Use two test accounts, an owner and an editor, and a page of the owner that the
+editor may change. The page draws a Component with a button that runs a saved
+Action, and one block with a source. Check at 1280 and 360 px, light and dark.
+
+1. **The owner's own page.** Save it and press the button. It runs, and nothing asks.
+2. **A change by the editor.** The editor changes the page. The owner opens it: all
+   content shows, the button starts nothing, and one notice offers **Review**. A
+   Component, an Action, an app folder and a schema drawing work the same way.
+3. **The review.** It shows each changed document in full, the Actions it names and
+   who saved last. **Approve** runs nothing by itself; after it the source loads and
+   the button runs. **Not now** closes the review and leaves the notice. With the
+   keyboard, focus stays inside, and Escape closes it.
+4. **The cover.** With a dialog, a menu or a popover of the page open, open the
+   review. It is above everything, and nothing on the page opens or scrolls until it
+   closes.
+5. **A change while the review is open.** The editor saves once more, then the owner
+   approves. Nothing is approved, and the review shows the new content.
+6. **A marked draft.** Ask Lopu to add a button to the open page. Press it: the page
+   says to save first. Save: it still does not run, and the ordinary notice shows.
+   Approve: it runs. Do the same with a recovered draft, a new page and the first
+   save of a built-in page. An own edit of the owner runs after its save.
+7. **A page that runs nothing.** The editor changes a page with text only. The owner
+   is never asked.
+8. **A limited credential.** A token with "only what it created" saves an Action and
+   runs it: it runs. The owner presses a button for that Action: it waits. The owner
+   approves it: both can run it. An app connection follows the same rule.
+9. **Shared runs.** Another account that may run the owner's Action opens the changed
+   page. It reads that the owner needs to review the page. After the owner's approval
+   it runs.
+10. **A Thing without a review.** When nothing that waits can be approved, the notice
+   says so in one sentence and shows no Retry.
+
+Run `test:content-review:browser`, `scripts/webpage-activation.browser.mjs` when
+activation changed, and the integration files that
+[sharing and audiences](docs/feature-map/sharing-and-audiences.md#tests) names.

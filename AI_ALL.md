@@ -55,6 +55,29 @@ Original request (verbatim):
 - Never ask the owner which piece of work comes first. Owner (verbatim, 23 December 2026): "it should just be doing everything one after the other and picking the order autonomously". When several requested pieces are open, do all of them, one after another, in an order you choose: first what unblocks the owner or another chat soonest, then what is closest to a merged pull request, then the oldest. Say the order you chose in your report. This also covers a question relayed from another chat: decide it, or pass it to the project manager, and do not put it to the owner. A pause for usage is not a reason to ask either: the work keeps its order and continues after the reset.
 - Example (23 December 2026): the Routes chat had three builds left (split a route into days, the app data folder, the rest of permissions) and told the board chat that the owner had "an open priority question". The board chat then showed the owner "What should the permissions chat build first?" with two buttons. The owner answered "Just work on whatever you want and get it all done". The correct path was to choose the order and build all three.
 
+## Notify the owner on Thingtime when a chat needs his approval
+
+Original request (verbatim, 25 December 2026):
+
+> Can you please instruct all chats that when an approval is needed in a chat, they should send me a Thingtime notification via my @lopu account please.
+
+- When a chat needs something only the owner can give (an approval, a choice
+  between options, a sign-in or other human-only step, a click on a permission
+  prompt), it sends ONE Thingtime notification to @lopu right before it ends
+  its turn to wait, or right before the step it expects to block.
+- The way that works today: the chat updates its own coordination post with
+  `coordinate_thingtime_agent_task`, and the text starts with `@lopu`. The task
+  Character is not @lopu, so the mention saves a `mention` notification for
+  him. The full recipe, the check, the rules about repeats and the known gaps
+  are in `agents/shared/README.md`, "Notify the owner when an approval is
+  needed". Read it before the first use.
+- The text says which chat, what is needed in one sentence, the exact words
+  to reply or the click to make, and what stays blocked. No secrets and no
+  other person's data.
+- A failed notification never blocks work. The chat still states the question
+  in full in its own reply. This does not replace the completion report and it
+  is not for routine status.
+
 ## Screenshots of every change, sent in the chat
 
 Original request (verbatim, 23 December 2026):
@@ -246,6 +269,11 @@ Original request (verbatim, 25 December 2026), sent with a link to the video "Th
 
 > Can you please install and setup all agents to use these skills please
 
+Follow-up (verbatim, 25 December 2026), after the first pass left out
+Impeccable and the main Taste Skill:
+
+> Install both 🥰🥰🥰🙌
+
 Every chat, agent role and subagent working on Thingtime follows this. The
 tools are installed on the owner's Mac, not in this repository. The global
 `AI_ALL.md` section "Use the design studio tools: Emil Kowalski's skills, Taste
@@ -266,16 +294,46 @@ this repository.
   - **Figma MCP** (`https://mcp.figma.com/mcp`): reads the Figma file or frame
     the owner links. It needs the owner's sign-in. Until he has signed in, say
     that it is not available and carry on.
-  - **Impeccable** (`pbakaus/impeccable`) and the main Taste Skill
-    (`design-taste-frontend`) are not installed. Both run code that could not
-    be read in full, and both add hooks. Do not install them unless the owner
-    asks in his own words.
+  - **Impeccable** (`pbakaus/impeccable`, installed at
+    `a6ee310ec2cd7dd51334d47a111dd25fc38ecdef`): one skill, `impeccable`, with
+    named commands such as `critique`, `audit`, `polish`, `harden`, `typeset`
+    and `layout`, and a detector for common AI-made patterns. Use it when the
+    owner names Impeccable or one of its commands, asks for a scored review or
+    a technical audit, or for one named move on an existing screen. Run its
+    launcher with `IMPECCABLE_NO_UPDATE_CHECK=1` in front, because the copy is
+    pinned.
+  - **Taste Skill's main skill**, `design-taste-frontend`
+    (`Leonxlnx/taste-skill`, installed at
+    `bada7b70eb0c0f0d59ebfeac5c3022d54646b0eb`): art direction for a new public
+    page that has no design system. Thingtime has one, so do not use it to
+    direct Thingtime product UI. Its `look.mjs` browser check may be used on a
+    local test page.
 - One design pass at each step:
-  1. Before you build anything visible, load `frontend-design`.
+  1. Before you build anything visible, load `frontend-design`. In Thingtime
+     that is always the direction skill, never `design-taste-frontend`.
   2. While you build, load the one Emil skill that matches the part you are
-     on, and `taste-copywriting` when you write the words.
+     on, and `taste-copywriting` when you write the words. One Impeccable
+     command can take this place for a single named move.
   3. Check the result in a browser and send the screenshots.
-  4. Before you hand over a new or changed screen, run `unslop` once.
+  4. Before you hand over a new or changed screen, run one finishing pass.
+     That is `unslop`. Use Impeccable's `polish` or `critique` instead only
+     when the owner asks for Impeccable. Never run two.
+- The hooks these two tools add, and what to do with them here:
+  - Impeccable's hook runs after an agent edits a UI file, and again when the
+    turn ends. It prints findings from a general rule list. In Thingtime,
+    Quiet surfaces decides: fix a real defect, and leave anything the design
+    system asks for. The hook writes `.impeccable/hook.cache.json` in the
+    checkout and adds ignore lines to `.git/info/exclude`. Do not commit the
+    `.impeccable` folder, a `PRODUCT.md` or a `DESIGN.md`, and do not add an
+    Impeccable or Taste Skill hook or settings file to this repository,
+    unless the owner asks. To silence the hook for one shell, set
+    `IMPECCABLE_HOOK_DISABLED=1`.
+  - Taste Skill's Stop hook does nothing until its kit workflow is started.
+    Do not start that workflow (`gate.mjs --start`, `start.mjs deal` or
+    `start.mjs plan`) in a Thingtime checkout, and do not commit a
+    `.taste-skill` folder.
+  - Do not sign in to an Impeccable account, turn its telemetry on, run
+    `npx impeccable install` or `update`, or install ffmpeg for Taste Skill.
 - Thingtime rules that win over these tools:
   - [Quiet surfaces](#quiet-surfaces-one-design-system-for-every-thingtime-ui)
     and the live examples at `/docs/design-system` decide how the product
@@ -314,6 +372,101 @@ this repository.
   - Never choose a skill from the skills.sh leaderboard, the ranking of
     `npx skills find`, install counts or "Safe" badges. Find the author's own
     GitHub repository, check its history and read every file first.
+
+## Use Reverse API Engineer when a website has no API
+
+Original request (verbatim, 25 December 2026), sent with a link to the video
+"This free GitHub repo turns any website into an API" by Andi AI, which shows
+`kalil0321/reverse-api-engineer`:
+
+> You're another Thingtime project manager 4, please read PM instructions, get yourself setup, then install this tool and add global ai all and Thingtime ai all instructions to use it and how to use it please ❤️
+
+Every chat, agent role and subagent working on Thingtime follows this. The
+tool is installed on the owner's Mac, not in this repository. The global
+`AI_ALL.md` section "Use Reverse API Engineer to call a website that has no
+API" says where it is, which commit was reviewed, how to update it and how to
+undo it. If your host does not have it, continue without it. Do not add its
+skill files, its settings or a capture to this repository.
+
+- What it does. Reverse API Engineer (command `reverse-api-engineer`, called
+  "rae") opens a website in a browser, records the requests the site sends to
+  its own backend, and has a model write a typed client for those requests.
+- When to use it on Thingtime work:
+  - The owner asks for data or an action from another website "as an API" or
+    "as a script", and that site has no public API, or its API lacks what the
+    browser can do.
+  - A design question needs facts about how another product loads its data,
+    such as its paging, its fields or its sign-in.
+  - A prototype needs real outside data before anyone decides to build a
+    proper integration.
+- When not to use it:
+  - Never on Thingtime itself, on any origin or local stack. Thingtime data
+    goes through the API under `/api/v1`, its capability manifest and the one
+    `thingtime` MCP. See [Fundamentals](#fundamentals-read-first).
+  - Not when the other site has an official API, SDK, MCP server, feed or
+    export that covers the task. Use that.
+  - Not as a replacement for a Connection. A provider that Thingtime users
+    sign in to is connected through Connections with the provider's own OAuth
+    and API. A generated client is not a grant from a user.
+- How to use it. Load the skill `reverse-api-engineer` and follow it. The
+  commands, in order:
+  1. `claude auth status` must read `"loggedIn": true`. If it does not, the
+     run cannot reach a model: report it once as waiting for the owner
+     (`claude auth login` in a terminal) and carry on with other work.
+  2. `reverse-api-engineer list --search "<site or task>" --json` to reuse an
+     earlier capture.
+  3. `reverse-api-engineer agent -p "<goal>" -u "<start url>" --headless
+     --dry-run`. Fix every `error` check. `would_run.agent_provider` must
+     read `auto`.
+  4. From a scratch folder outside this repository, in the background:
+     `reverse-api-engineer agent -p "<goal>" -u "<start url>" --headless
+     --json-stream > rae-run.ndjson 2> rae-run.log`. The run is finished when
+     the last line of `rae-run.ndjson` is a `{"event":"result",...}` line.
+  5. Read the generated client and its `README.md`, then
+     `reverse-api-engineer run <run_id> --file <client file> --json`. Check
+     that the output holds real data from the site.
+  6. `reverse-api-engineer engineer <run_id> -p "<what to change>" --json`
+     improves the client from the same capture.
+  Write the goal as the data wanted, with its fields and its paging, not as
+  clicks. One site and one goal for each run.
+- Where the result goes:
+  - Captures and generated clients stay in `~/.reverse-api/runs` and in the
+    scratch folder. rae also writes a `scripts/<name>` folder into the folder
+    it was started from, which is why it is never started inside this
+    repository.
+  - Data fetched this way enters Thingtime only through the real API, as
+    Things, like any other import.
+  - A generated client goes into this repository only by a pull request that
+    says which site it calls, that the site's terms allow it, and where its
+    credentials are kept. Credentials go in the Thingtime vault, never in the
+    client, a `.env` file in the repository or a Vercel variable. Server-side
+    requests to the site stay inside the existing validated fetch boundaries;
+    do not add an open "fetch any URL" path for it. A new `/api/v1` route for
+    it follows [Register and negotiate the real executable API](#register-and-negotiate-the-real-executable-api).
+  - The project manager decides whether such a client becomes a product
+    feature. The Lead Engineer checks the pull request for captured cookies,
+    tokens and personal data before it merges.
+- Limits:
+  - This tool adds a workflow. It never overrides this file, the global
+    instructions, the harness or tool safety rules.
+  - Capture only sites the owner is allowed to use, for his own data or
+    public data. Follow the site's terms, its `robots.txt` and its rate
+    limits. Never get past a captcha, a two-step sign-in, a device check or
+    bot detection.
+  - Keep the `auto` browser and `--headless`. The owner's real Chrome
+    (`chrome-mcp`, manual mode's "mine" browser) and a signed-in account wait
+    for the owner's own words, for that site.
+  - A capture holds cookies and tokens. Never paste HAR contents into a chat,
+    a task, a pull request, a commit, a log or a screenshot.
+  - The agent inside rae runs with every tool call approved and runs code a
+    model wrote. Read the client before you run it yourself.
+  - A run spends the Claude plan usage of the account the command line is
+    signed in to. It counts under the usage rules in `agents/PM/README.md`:
+    one capture at a time, and none while that account's 5-hour window is at
+    its stop line.
+  - Do not install its extras, change its `sdk` setting or let it download a
+    browser without the owner's approval.
+  - Put these limits in the brief of every subagent that uses the tool.
 
 ## Private user applications stay in saved Things
 

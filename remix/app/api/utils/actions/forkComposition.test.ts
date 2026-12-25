@@ -19,7 +19,7 @@ const fixture = () => {
 	const created: any[] = [], bound: any[] = [], removed: string[] = [], copied: any[] = [], removedFiles: any[] = [];
 	let serial = 0;
 	const deps: Parameters<typeof forkComposition>[2] = {
-		uuid: () => `new-${++serial}`, revalidate: async () => composition,
+		uuid: () => `new-${++serial}`, waits: async () => false, revalidate: async () => composition,
 		listBoundFiles: async () => [],
 		inspect: async (_owner, ids) => ({ ok: true, hasAny: !!ids.length, hasVisual: !!ids.length }),
 		inspectComment: async (_owner, ids) => ({ ok: true, hasAny: !!ids.length, hasVisual: !!ids.length, attachments: [] }),

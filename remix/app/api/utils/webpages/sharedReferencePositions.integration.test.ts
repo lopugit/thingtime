@@ -282,14 +282,14 @@ test('find every reference in shared Components and pages', { skip: !base }, asy
 				const named = (name: string) => things.find((thing) => thing.crystal.name === name).id as string;
 				const schemaId = things.find((thing) => thing.crystal.name.startsWith(list.crystal.name)).id;
 				assert.deepEqual(await press(named('Save in the browser'), 'From the browser'), ['From the browser'], round);
-				const saved = await request('/api/v1/actions/run', 'POST', { action: named('Save on the server'), inputs: { title: 'From the server' }, source: 'component' }, viewer.cookie);
+				const saved = await request('/api/v1/actions/run', 'POST', { action: named('Save on the server'), inputs: { title: 'From the server' } }, viewer.cookie);
 				assert.deepEqual(saved.data.result, ['From the server'], JSON.stringify(saved.data));
 				const rows = (await request(`/api/v1/things?schemaId=${schemaId}&limit=20`, 'GET', undefined, viewer.cookie)).data.things;
 				for (const { id } of rows) created.push({ id, cookie: viewer.cookie });
 				assert.deepEqual(rows.map((row: any) => row.crystal.title).sort(), ['From the browser', 'From the server']);
 				await assert.rejects(press(named('Not copied'), 'x'), /^Error: 400 .*does not resolve to a schema you can see/, 'An id outside the copy gives no access');
 				if (imports) {
-					const read = await request('/api/v1/actions/run', 'POST', { action: named('Read from the folder'), source: 'component' }, viewer.cookie);
+					const read = await request('/api/v1/actions/run', 'POST', { action: named('Read from the folder') }, viewer.cookie);
 					assert.deepEqual(read.data.result, { title: 'From the folder', link: `/things?folder=${copy.root}` }, JSON.stringify(read.data));
 				}
 				for (const { id } of things) previous.add(id);

@@ -109,6 +109,19 @@ test('optimize refuses invalid constraints with a readable 400 before any provid
 		[{ stops, days: { maxMinutesPerDay: 60, startDate: '2027-02-30' } }, /start date/],
 		[{ stops, days: { maxMinutesPerDay: 60, skipWeekdays: [7] } }, /Skipped weekdays/],
 		[{ stops, days: { maxMinutesPerDay: 60, skipWeekdays: [0, 1, 2, 3, 4, 5, 6] } }, /At least one weekday/],
+		[{ stops, days: { maxMinutesPerDay: 60, fill: 'back' } }, /days\.fill must be driving or front/],
+		[{ stops, days: { dayStart: '07:00', windows: [{ start: '08:00', end: '12:00' }] } }, /Send windows or dayStart, not both/],
+		[{ stops, days: { maxMinutesPerDay: 60, windows: [{ start: '08:00', end: '12:00' }], dates: [{ date: '2027-01-04', dayEnd: '17:00' }] } }, /Send windows or maxMinutesPerDay, not both/],
+		[{ stops, days: { dayEnd: '17:00', dates: [{ date: '2027-01-04', dayEnd: '12:00', windows: [{ start: '08:00', end: '12:00' }] }] } }, /Send windows or dayEnd on 2027-01-04, not both/],
+		[{ stops, days: { windows: [] } }, /windows must be a list with at least one/],
+		[{ stops, days: { windows: { start: '08:00', end: '12:00' } } }, /windows must be a list/],
+		[{ stops, days: { windows: ['08:00'] } }, /Every window start must be a time/],
+		[{ stops, days: { windows: [{ start: '08:00', end: 'noon' }] } }, /Every window end must be a time/],
+		[{ stops, days: { windows: [{ start: '08:00', end: '08:00' }] } }, /Every window must end after it starts/],
+		[{ stops, days: { windows: [{ start: '13:00', end: '17:00' }, { start: '08:00', end: '13:01' }] } }, /windows must not overlap/],
+		[{ stops, days: { windows: [{ start: '08:00', end: '12:00' }, { start: '20:00', end: '32:01' }] } }, /cannot span more than 24 hours/],
+		[{ stops, days: { windows: [{ start: '24:00', end: '26:00' }] } }, /first window must start before 24:00/],
+		[{ stops, days: { windows: [{ start: '08:00', end: '09:00' }, { start: '09:30', end: '10:30' }], breakMinutes: 60 } }, /break must be shorter than the longest window/],
 		[{ stops, days: { maxMinutesPerDay: 60, dates: '2027-01-04' } }, /days\.dates must be a list/],
 		[{ stops, days: { maxMinutesPerDay: 60, dates: ['2027-01-04', '2027-02-30'] } }, /Every date in days\.dates/],
 		[{ stops, days: { maxMinutesPerDay: 60, dates: [{ dayEnd: '12:00' }] } }, /Every date in days\.dates/],
@@ -332,6 +345,46 @@ test('prefer and strict requests without the 1.6.0 fields answer byte for byte a
 		assert.equal(status, 200);
 		assert.equal(createHash('sha256').update(text).digest('hex').slice(0, 16), expected, `${JSON.stringify(input)} now answers ${text}`);
 	}
+});
+
+test('days.fill front fills the days from the first one on, and driving is the reply without it', async () => {
+	// The most important job, then four in a line; a degree is about four and a half hours at 40 km/h.
+	const stops = [0, 0.4, 0.95, 1.5, 2.05].map((east, index) => ({ id: `job ${index}`, coordinates: [east, 0], serviceMinutes: 30, priority: index ? 2 : 1 }));
+	const hours = { dayStart: '07:00', dayEnd: '17:00', breakMinutes: 30, returnToStart: false };
+	for (const days of [hours, { ...hours, startDate: '2027-01-04' }, { ...hours, dates: ['2027-01-04', '2027-01-05', '2027-01-06'] }]) for (const priorityMode of ['strict', 'tiered']) {
+		const ask = async (more: object) => (await optimize({ stops, roundtrip: false, fixedStart: false, fixedEnd: false, priorityMode, days: { ...days, ...more } })).text;
+		const text = await ask({});
+		assert.equal(await ask({ fill: 'driving' }), text);
+		const [driving, front] = [text, await ask({ fill: 'front' })].map(reply => JSON.parse(reply));
+		assert.deepEqual(driving.days.map((day: any) => [day.start, day.end, day.break.start, day.stopIds.length]).at(0), ['07:00', '08:00', '07:30', 1]);
+		assert.ok(front.days.length === driving.days.length && front.days[0].stopIds.length > 1, JSON.stringify(front.days));
+		assert.deepEqual([Object.keys(front), Object.keys(front.days[0])], [Object.keys(driving), Object.keys(driving.days[0])]);
+	}
+});
+
+test('days with several windows: work stays inside them, and one window is the same as dayStart and dayEnd', async () => {
+	// A degree is about four and a half hours at 40 km/h, so these jobs are 27 minutes apart.
+	const stops = [0, 0.1, 0.2, 0.3].map((east, index) => ({ id: `job ${index}`, coordinates: [east, 0], ...(index ? { serviceMinutes: 90 } : {}) }));
+	const plan = async (days: object) => { const { status, text } = await optimize({ stops, days: { returnToStart: false, ...days } }); assert.equal(status, 200, text); return { text, body: JSON.parse(text) }; };
+	const morning = { start: '08:00', end: '12:00' };
+	const evening = { start: '16:00', end: '20:00' };
+	const { body } = await plan({ windows: [evening, morning], breakMinutes: 30, startDate: '2027-01-04' });
+	assert.deepEqual(body.schedule.map((visit: any) => [visit.id, visit.arrive, visit.start, visit.depart, visit.waitMinutes]), [
+		['job 0', '08:00', '08:00', '08:00', 0], ['job 1', '08:22', '08:22', '09:52', 0], ['job 2', '10:13', '10:13', '11:43', 0], ['job 3', '16:22', '16:22', '17:52', 0]
+	]);
+	// The time off in between is the break.
+	assert.deepEqual(body.days.map((day: any) => [day.date, day.start, day.end, day.break]), [['2027-01-04', '08:00', '17:52', undefined]]);
+	const one = { windows: [{ start: '08:00', end: '13:00' }], breakMinutes: 30 };
+	assert.equal((await plan(one)).text, (await plan({ dayStart: '08:00', dayEnd: '13:00', breakMinutes: 30 })).text);
+	// A date has windows or hours of its own; the others keep those of `days`. Free time leaves out the time off.
+	const dates = ['2027-01-04', { date: '2027-01-05', windows: [{ start: '09:00', end: '11:00' }, { start: '13:00', end: '15:00' }] }, { date: '2027-01-06', dayStart: '07:00', dayEnd: '10:00' }];
+	const listed = (await plan({ windows: [{ start: '08:00', end: '09:00' }, { start: '10:00', end: '12:00' }], dates })).body;
+	assert.deepEqual(listed.days.map((day: any) => [day.date, day.start, day.stopIds.length, day.end, day.freeMinutes]), [['2027-01-04', '08:00', 2, '11:30', 30], ['2027-01-05', '09:00', 1, '10:52', 128.3], ['2027-01-06', '07:00', 1, '09:35', 25]]);
+	// Full days first works with windows too.
+	const front = (await plan({ windows: [{ start: '08:00', end: '09:00' }, { start: '10:00', end: '12:00' }], dates, fill: 'front' })).body;
+	assert.deepEqual([front.days.length <= listed.days.length, front.unassigned], [true, []]);
+	const plain = (await plan({ dayStart: '07:00', dayEnd: '10:00', dates: dates.slice(1).reverse() })).body;
+	assert.deepEqual(plain.days.map((day: any) => day.start), ['09:00', '07:00']);
 });
 
 test('optimize plans listed free days with must-do dates and priority levels', async () => {

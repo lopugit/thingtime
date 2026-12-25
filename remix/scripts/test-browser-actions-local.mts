@@ -37,9 +37,9 @@ const create = async (crystal: any, thingtime = ['action']) => {
 const request = { op: 'http.request', method: 'POST', path: '/api/v1/things', feature: 'api.things', minimumVersion: '1.28.0', body: { thingtime: ['data'], acl: ['tt:user'], crystal: { title: '$input.title', serial: '0012' } } };
 const program = { name: 'Create record in browser', actionKey: `browser-create-${suffix}`, runtime: 'browser', inputs: [{ name: 'title', type: 'string', required: true }], capabilities: [{ capability: 'http.request', endpoints: ['POST /api/v1/things'] }], steps: [request, { op: 'return', value: '$step.1.thing' }] };
 const action = await create(program);
-const run = (input: any) => owner.request('/api/v1/actions/run', { action: action.id, inputs: { title: 'Browser flow record' }, source: 'component', ...input });
+const run = (input: any) => owner.request('/api/v1/actions/run', { action: action.id, inputs: { title: 'Browser flow record' }, ...input });
 assert.equal((await run({})).status, 409, 'Old clients must not claim success');
-assert.equal((await stranger.request('/api/v1/actions/run', { action: action.id, execution: 'browser', source: 'component', inputs: { title: 'Forbidden' } })).status, 404);
+assert.equal((await stranger.request('/api/v1/actions/run', { action: action.id, execution: 'browser', inputs: { title: 'Forbidden' } })).status, 404);
 const prepared = await run({ execution: 'browser' });
 assert.equal(prepared.status, 200); assert.equal(prepared.data.status, 'prepared');
 assert.equal(prepared.data.viewer.id, user.id);

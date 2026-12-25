@@ -15,7 +15,7 @@ import { MARKER_MEMO, resolveTemplate, templateQueryKeys, writtenRecord, type Ma
 import { sameDrawing } from '~/components/ComponentsLibrary/templateRows';
 import { loadMapbox } from './mapboxSdk';
 import { mapboxPointsSource } from './mapboxSource';
-import { activeMapboxNavigation, boundMapboxPadding, mapboxFavouritePoints, mapboxFitPadding, mapboxHeight, markerSelection, mapboxOrderedRoutePoints, mapboxPoints, mapboxRoute, mapboxRouteSegments, mapboxStyle, publicMapboxToken, validCoordinates, type LngLat, type MapboxPoint } from './mapboxData';
+import { activeMapboxNavigation, boundMapboxPadding, mapboxFavouritePoints, mapboxFitPadding, mapboxHeight, markerSelection, mapboxOrderedRoutePoints, mapboxPaddingOffset, mapboxPoints, mapboxRoute, mapboxRouteSegments, mapboxStyle, publicMapboxToken, validCoordinates, type LngLat, type MapboxPoint } from './mapboxData';
 import { mapboxPointKey, mapboxMarkerVisual, scaleMapboxMarker, updateMapboxOverlay, type MapboxOverlayData } from './mapboxOverlay';
 import { groupMapboxMarkers, mapboxMarkerOrder, orderOverlapMarkers, overlapMemberOrder } from './mapboxGrouping';
 import { createMapboxOverlap, overlapLabelStyles, overlapStyles, type MapboxOverlap, type ShownOverlap } from './mapboxOverlap';
@@ -70,9 +70,12 @@ type MapProps = {
 };
 
 // The SDK positions the unscaled anchor. Its empty area can overlap another
-// marker or the map after scaling. Only authored interaction targets hit-test.
+// marker or the map after scaling. What the marker draws takes the pointer; a
+// template that turns it off keeps it on its interaction targets.
+// Mapbox GL writes an inline pointer-events: auto on the anchor, hence !important.
 const markerHitTargets = `
-	div[data-tt-map-point] { pointer-events: none; }
+	div[data-tt-map-point] { pointer-events: none !important; }
+	:where(div[data-tt-map-point] > [data-tt-map-marker-visual] > *) { pointer-events: auto; }
 	div[data-tt-map-point] :where(
 		button, a[href], input, select, textarea, label, summary,
 		audio[controls], video[controls], [data-tt-menu-slot="target"],
@@ -253,12 +256,13 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 		const boundsKey = JSON.stringify({ points: (data.fitPoints ?? data.points).map((point) => point.coordinates), route: data.route, segments: data.routeSegments?.map(segment => segment.route), fit: data.fitBounds, padding: data.fitPadding });
 		pinsRef.current = updateMapboxOverlay(mapRef.current, glRef.current, pinsRef.current, { ...data, readVariable, markerScale: pinScaleRef.current, characterId, document, markerElements: hosts, fitBounds: data.fitBounds && boundsKey !== boundsKeyRef.current, onSelect: (point) => onSelectRef.current(point) });
 		boundsKeyRef.current = boundsKey;
+		const padding = () => boundMapboxPadding(dataRef.current.fitPadding ?? mapboxFitPadding(undefined), element.clientWidth, element.clientHeight);
 		if (groupsOverlaps) {
 			const map = mapRef.current;
 			overlapRef.current ??= createMapboxOverlap({
 				map, gl: glRef.current, scale: (at = map.getZoom?.() ?? zoomRef.current) => scaleAtRef.current(at),
-				padding: () => boundMapboxPadding(dataRef.current.fitPadding ?? mapboxFitPadding(undefined), element.clientWidth, element.clientHeight),
-				area: () => (paddedRef.current ? boundMapboxPadding(dataRef.current.fitPadding ?? mapboxFitPadding(undefined), element.clientWidth, element.clientHeight) : { top: 0, right: 0, bottom: 0, left: 0 }),
+				padding,
+				area: () => (paddedRef.current ? padding() : { top: 0, right: 0, bottom: 0, left: 0 }),
 				slotted: () => slottedRef.current,
 				labels: () => hidesLabelsRef.current,
 				// At once, so a fixed marker is measured with its own content. The empty
@@ -276,7 +280,10 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 		const focus = focusRef.current;
 		const focusKey = JSON.stringify([focus.value, focus.zoom]);
 		if (validCoordinates(focus.value) && focus.key !== focusKey) {
-			mapRef.current.jumpTo({ center: focus.value, zoom: number(focus.zoom, 0, 22, 15) });
+			const camera = { center: focus.value, zoom: number(focus.zoom, 0, 22, 15) }, offset = mapboxPaddingOffset(padding());
+			// jumpTo takes no offset, and a padding given to it would stay on the map.
+			if (offset[0] || offset[1]) mapRef.current.easeTo({ ...camera, offset, duration: 0 });
+			else mapRef.current.jumpTo(camera);
 		}
 		focusRef.current.key = focusKey;
 	};

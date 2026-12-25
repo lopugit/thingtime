@@ -1,4 +1,5 @@
 import { targetId } from './reveal';
+import { topLayerHeld } from './topLayer';
 
 // $ui operations that drive the page's own elements, like a React ref would:
 //
@@ -81,6 +82,7 @@ let openedBeside = 0;
 /** Open a dialog of a page. A modal one makes everything else inert, also the
  * Builder's bar, Inspector and Save, so Edit opens it over the page only. */
 export const openDialog = (dialog: DialogLike): void => {
+	if (topLayerHeld()) return;
 	if (dialog.closest?.('[data-builder-mode="edit"]')) {
 		// The number is the order of opening: Escape closes the last one.
 		dialog.setAttribute?.(BESIDE_BUILDER, String(++openedBeside));

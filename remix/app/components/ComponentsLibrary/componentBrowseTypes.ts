@@ -1,3 +1,4 @@
+import type { DrawnDocuments } from '~/utils/contentReview';
 import {
   ACTION_KEY_PATTERN,
   DEFAULT_WEBPAGE_SOURCE_INTERVAL_MS,
@@ -43,6 +44,8 @@ export type BrowseComponentEntry = {
   viewerReactions: string[];
   saved: boolean;
   usageCount: number;
+  // From this entry's own read; null when the viewer has not approved it.
+  statement?: string | null;
   // group=family pages: every visible design of this entry's family
   designs?: ComponentDesignRef[];
 };
@@ -51,6 +54,7 @@ export type BrowseComponentsResponse = {
   ok: boolean;
   error?: string;
   components: BrowseComponentEntry[];
+  drawn?: { documents: DrawnDocuments };
   nextCursor: string | null;
   total: number | null;
   totalCapped: boolean;

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { AGENT_TOKEN_PRESETS } from '../agents/tokenRequestCore';
 import { waitToRetry } from '../../../tests/waitToRetry';
+import { OWNER_EDIT_HEADER, usedPartsHash } from '../../../utils/ownerEdit';
 
 // An Action started with an access token reads what that token reads. For every
 // token kind the reference is the token's own direct read of the same Thing
@@ -46,6 +47,7 @@ test('an Action reads what its access token reads', { skip: !base }, async (t) =
 	const titled = [{ name: 'title', type: 'string' }];
 	const schema = await save(owner, 'schema', { name: key, fields: titled }, AUDIENCES.public);
 	const row = (auth: Auth, title: string, acl: string[], of: Json = schema) => save(auth, 'data', { schema: of.crystal.name, schemaId: of.id, title }, acl);
+	const page = (await save(owner, 'webpage', { name: 'Home', blocks: [] }, AUDIENCES.private)).id;
 	const actions = {} as Record<Audience, Json>, schemas = {} as Record<Audience, Json>, pages = {} as Record<Audience, Json>;
 	for (const name of NAMES) {
 		actions[name] = await save(owner, 'action', { name: 'Answer', actionKey: `${key}-${name}`, version: 1, capabilities: [], steps: [{ op: 'return', value: 'ran' }] }, AUDIENCES[name]);
@@ -82,6 +84,10 @@ test('an Action reads what its access token reads', { skip: !base }, async (t) =
 				const own = await save(token, 'action', { name: 'Own', actionKey: `${tag}-${++count}`, version: 1, capabilities: [], steps: [{ op: 'return', value: 'empty' }] }, acl);
 				const written = await request('/api/v1/things', 'PATCH', { id: own.id, crystal: { inputs, capabilities: [...uses].map((capability) => ({ capability, ...(capability === 'actions.invoke' ? { actions: steps.map((step) => step.action).filter(Boolean) } : {}) })), steps } }, owner);
 				assert.equal(written.data.ok, true, JSON.stringify(written.data));
+				// The token wrote it first, so the owner approves the whole program.
+				const [{ id, hash }] = (await request(`/api/v1/things/review?ids=${own.id}`, 'GET', undefined, owner)).data.documents;
+				const approved = await request('/api/v1/things/review', 'POST', { documents: [{ id, hash }] }, { ...owner, Origin: new URL(base!).origin, [OWNER_EDIT_HEADER]: await usedPartsHash([{ id, hash }]) });
+				assert.equal(approved.data.ok, true, JSON.stringify(approved.data));
 				return own;
 			};
 			const start = async (body: Json) => (await request('/api/v1/actions/run', 'POST', body, token));
@@ -186,13 +192,13 @@ test('an Action reads what its access token reads', { skip: !base }, async (t) =
 				const none = randomUUID();
 				await same({ action: id }, { action: none }, id, none);
 				await same({ action: byKey }, { action: `${key}-absent` }, byKey, `${key}-absent`);
-				await same({ action: id, source: 'component' }, { action: none, source: 'component' }, id, none);
-				await same({ action: byKey, source: 'component' }, { action: `${key}-absent`, source: 'component' }, byKey, `${key}-absent`);
+				await same({ action: id, source: 'component', page }, { action: none, source: 'component', page }, id, none);
+				await same({ action: byKey, source: 'component', page }, { action: `${key}-absent`, source: 'component', page }, byKey, `${key}-absent`);
 				for (const ref of [id, byKey]) assert.equal(did(await run({ op: 'actions.invoke', action: ref, inputs: {} })), may, `invoke ${ref}`);
 			});
 			await t.test('the token’s own Action by id, by key and from a control', async () => {
 				const own = await program([{ op: 'return', value: 'own' }]);
-				for (const action of [own.id, own.crystal.actionKey]) for (const source of [undefined, 'component']) assert.equal((await start({ action, source })).data.result, 'own', `${action} ${source}`);
+				for (const action of [own.id, own.crystal.actionKey]) for (const source of [undefined, 'component']) assert.equal((await start({ action, source, ...(source ? { page } : {}) })).data.result, 'own', `${action} ${source}`);
 			});
 		});
 	}
@@ -246,7 +252,7 @@ test('an Action reads what its access token reads', { skip: !base }, async (t) =
 			const picked = await save(owner, 'action', { name: 'Picked', actionKey: `${key}-picked-${preset.id}`, version: 1, capabilities: [], steps: [{ op: 'return', value: 'picked' }] }, AUDIENCES.private);
 			if (preset.needsThings) await grant(picked, [token]);
 			const expected = preset.sandboxReads && !preset.needsThings ? undefined : 'picked';
-			for (const body of [{ action: picked.id }, { action: picked.crystal.actionKey }, { action: picked.id, source: 'component' }]) assert.equal((await runs(body, token.auth)).result ?? undefined, expected, JSON.stringify(body));
+			for (const body of [{ action: picked.id }, { action: picked.crystal.actionKey }, { action: picked.id, source: 'component', page }]) assert.equal((await runs(body, token.auth)).result ?? undefined, expected, JSON.stringify(body));
 		});
 	});
 	await t.test('a run neither returns nor stores a Vault value', async (t) => {

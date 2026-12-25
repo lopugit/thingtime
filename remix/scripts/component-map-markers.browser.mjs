@@ -40,6 +40,8 @@ const installSdk = () => {
 			addTo(map) {
 				Object.assign(this.element.style, { position: 'absolute', left: '8px', top: this.longitude > 144.96 ? '250px' : '8px' });
 				if (location.search === '?paged') Object.assign(this.element.style, { left: `${(this.longitude - 144) * 100}%`, top: `${(-37 - this.latitude) * 100}%` });
+				// As Mapbox GL 3.30 does.
+				if (!this.element.style.pointerEvents) this.element.style.pointerEvents = 'auto';
 				map.container.append(this.element);
 				return this;
 			}

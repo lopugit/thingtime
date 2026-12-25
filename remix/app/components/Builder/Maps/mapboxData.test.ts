@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { activeMapboxNavigation, boundMapboxPadding, mapboxFavouritePoints, mapboxFitPadding, mapboxHeight, markerSelection, mapboxOrderedRoutePoints, mapboxPoints, mapboxRoute, mapboxStyle, publicMapboxToken, validCoordinates } from './mapboxData';
+import { activeMapboxNavigation, boundMapboxPadding, mapboxFavouritePoints, mapboxFitPadding, mapboxHeight, markerSelection, mapboxOrderedRoutePoints, mapboxPaddingOffset, mapboxPoints, mapboxRoute, mapboxStyle, publicMapboxToken, validCoordinates } from './mapboxData';
 import { groupMapboxMarkers, orderOverlapMarkers } from './mapboxGrouping';
 
 test('fitPadding accepts one number or sides, clamps each and defaults the rest', () => {
@@ -19,6 +19,26 @@ test('padding larger than the map shrinks in proportion so the SDK can still fit
 	assert.deepEqual(boundMapboxPadding(padding, 360, 1200), padding);
 	assert.deepEqual(boundMapboxPadding(padding, 360, 500), { top: 50, right: 42, bottom: 400, left: 42 });
 	assert.deepEqual(boundMapboxPadding(padding, 0, 0), padding, 'an unmeasured map keeps the authored value');
+});
+
+test('fitPadding takes percentages of the map, per side and beside numbers', () => {
+	const mixed = mapboxFitPadding({ top: 10, bottom: '46%', left: ' 12.5% ' });
+	assert.deepEqual(mixed, { top: 10, right: 42, bottom: '46%', left: '12.5%' });
+	// Top and bottom of the height, left and right of the width, at the size it has then.
+	assert.deepEqual(boundMapboxPadding(mixed, 400, 500), { top: 10, right: 42, bottom: 230, left: 50 });
+	assert.deepEqual(boundMapboxPadding(mixed, 400, 1000), { top: 10, right: 42, bottom: 460, left: 50 });
+	assert.deepEqual(boundMapboxPadding(mapboxFitPadding('10%'), 400, 500), { top: 50, right: 40, bottom: 50, left: 40 });
+	assert.deepEqual(mapboxFitPadding({ top: '-5%', bottom: '250%' }), { top: '0%', right: 42, bottom: '100%', left: 42 });
+	assert.deepEqual(boundMapboxPadding(mapboxFitPadding({ top: 0, bottom: '100%' }), 400, 500), { top: 0, right: 42, bottom: 450, left: 42 }, 'a tenth of the map stays');
+	for (const invalid of ['%', 'x%', '46 px', '4 6%', '46%%', 'calc(46%)']) assert.equal(mapboxFitPadding({ bottom: invalid }).bottom, 42, invalid);
+});
+
+test('a chosen point goes to the middle of what the padding leaves free', () => {
+	const offset = (value: unknown) => mapboxPaddingOffset(boundMapboxPadding(mapboxFitPadding(value), 400, 500));
+	// Free from 0 to 270 of 500: the middle is 135, which is 115 above the map's.
+	assert.deepEqual(offset({ top: 0, bottom: '46%' }), [0, -115]);
+	assert.deepEqual(offset({ top: 20, bottom: 120, left: 100, right: 40 }), [30, -50]);
+	for (const even of [undefined, 60, '20%', 'wide', 1e9]) assert.deepEqual(offset(even), [0, 0], String(even));
 });
 
 test('explicit source ordinals survive omitted invalid-coordinate points and remain authoritative', () => {

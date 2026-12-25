@@ -31,13 +31,15 @@ export const buildThingCreateRequestPayload = (args: ThingRequestArgs): Record<s
 		tokenAcl,
 		attachmentIds,
 		shareId,
+		madeFrom,
+		needsReview,
     geo
 	} = input;
 
 	// Unified writes carry rich text inside `crystal`; legacy post writes use
 	// the first-class `richText` field beside their canonical text fallback.
 	return Array.isArray(thingtime)
-		? { thingtime, crystal, targetId, folderId, acl, visibility, tags, tokenAcl, attachmentIds, shareId, ...(geo !== undefined ? { geo } : {}) }
+		? { thingtime, crystal, targetId, folderId, acl, visibility, tags, tokenAcl, attachmentIds, shareId, ...(geo !== undefined ? { geo } : {}), ...(madeFrom !== undefined ? { madeFrom } : {}), ...(needsReview ? { needsReview } : {}) }
 		: { type, text, richText, images, listing, thing, mediaLayout, width, ...(renderComponent !== undefined ? { renderComponent } : {}), ...(renderArgs !== undefined ? { renderArgs } : {}), thingFrame, title, subspaceId, flairId, acl, visibility, tags, tokenAcl, attachmentIds, shareId, ...(geo !== undefined ? { geo } : {}) };
 };
 

@@ -5,6 +5,7 @@ import { rootIdentity } from '~/utils/rootIdentity';
 import { nativeBridgeMessageEvent } from '~/utils/nativeBridge';
 import { resolveWebpageClient, type ResolvedWebpage } from '../Builder/useWebpage';
 import { ContentExecutionBoundary } from '../Builder/ContentExecutionHold';
+import { DrawnContent } from '../Actions/drawn';
 import { WebpageBlocksRenderer } from '../Builder/WebpageBlocksRenderer';
 import { TransientBlockHost, type TransientBlockActions } from '../Builder/TransientBlockHost';
 import { SettingsDocumentHost } from '../Settings/SettingsDocumentHost';
@@ -84,6 +85,10 @@ function LocationSession({ scope, model, platform }: { scope: DeviceLocationScop
 				: next
 		);
 		return next;
+	};
+	const readComposition = () => {
+		const { signal } = lifetime.current;
+		void resolveWebpageClient({ kind: 'path', path: '/devices/location' }).then((saved) => { if (saved && !signal.aborted) setComposition(saved); });
 	};
 	React.useEffect(() => {
 		const controller = new AbortController();
@@ -260,7 +265,9 @@ function LocationSession({ scope, model, platform }: { scope: DeviceLocationScop
 				{platform === 'ios' && page?.settings.enabled && <DeviceLocationRequest scope={stableScope} latest={page.latest} reload={load} />}
 				{composition?.page ? (
 					<ContentExecutionBoundary held={composition.page.executionHeld}>
-						<WebpageBlocksRenderer blocks={composition.page.crystal.blocks} componentsByRef={composition.componentsByRef} interactive />
+						<DrawnContent root={composition.page.id} documents={composition.drawn} refresh={readComposition}>
+							<WebpageBlocksRenderer blocks={composition.page.crystal.blocks} componentsByRef={composition.componentsByRef} interactive />
+						</DrawnContent>
 					</ContentExecutionBoundary>
 				) : (
 					busy ? <progress aria-label="Loading location history" style={{ width: 48, height: 3 }} /> : <p role="status">No saved location workspace is available for this account.</p>
