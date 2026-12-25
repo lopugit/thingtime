@@ -7,13 +7,14 @@ const id = (request: Request) => new URL(request.url).searchParams.get('id');
 
 test('each read is an ordinary request with the same credentials, answered in order', async () => {
 	const seen: string[] = [];
-	const response = await thingQueries(ask([{ id: 'a', key: 'k&1' }, { id: 'no' }, { id: 'broken' }]), async ({ request }) => {
+	const response = await thingQueries(ask([{ id: 'a', key: 'k&1' }, { id: 'no' }, { id: 'broken' }, { id: 'fault' }]), async ({ request }) => {
 		seen.push([new URL(request.url).search, request.headers.get('Authorization'), request.headers.get('Cookie')].join(' '));
 		if (id(request) === 'broken') throw new Error('database');
+		if (id(request) === 'fault') return Response.json({}, { status: 503 });
 		return Response.json({ id: id(request) }, { status: id(request) === 'no' ? 404 : 200, headers: { 'Access-Control-Allow-Origin': 'https://app.test' } });
 	});
-	assert.deepEqual(seen, ['?id=a&key=k%261 Bearer t c=1', '?id=no Bearer t c=1', '?id=broken Bearer t c=1']);
-	assert.deepEqual(await response.json(), { ok: true, results: [{ status: 200, body: { id: 'a' } }, { status: 404, body: { id: 'no' } }, null] });
+	assert.deepEqual(seen, ['?id=a&key=k%261 Bearer t c=1', '?id=no Bearer t c=1', '?id=broken Bearer t c=1', '?id=fault Bearer t c=1']);
+	assert.deepEqual(await response.json(), { ok: true, results: [{ status: 200, body: { id: 'a' } }, { status: 404, body: { id: 'no' } }, null, null] });
 	assert.deepEqual(['Cache-Control', 'Vary', 'Access-Control-Allow-Origin'].map(name => response.headers.get(name)), ['private, no-store', 'Cookie, Authorization', 'https://app.test']);
 });
 test('a mixed, nested, empty or malformed batch is refused before any read', async () => {

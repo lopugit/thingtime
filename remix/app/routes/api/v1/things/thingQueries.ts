@@ -29,6 +29,8 @@ export const thingQueries = async (request: Request, read: (args: { request: Req
 				request.signal.throwIfAborted();
 				url.search = new URLSearchParams(queries[index]).toString();
 				const response = await read({ request: new Request(url, { headers: request.headers, signal: request.signal }) });
+				// Asked alone, a server fault is logged and answered as it always was.
+				if (response.status >= 500) continue;
 				const text = await response.text();
 				// The credential is the same for every read, so its CORS grant is too.
 				response.headers.forEach((value, name) => { if (name.startsWith('access-control-')) headers.set(name, value); });

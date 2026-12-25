@@ -1058,6 +1058,27 @@ latency observations. Synthetic measurements do not establish production
 latency or large-account query plans.
 
 
+### Several reads in one request
+
+`api.things` 1.92.0 accepts `GET /things?queries=`: one URL-encoded JSON array
+whose entries are the parameters of ordinary reads, as text. `ids` below joins
+exact Things only; `queries` also carries filtered lists, counts, link keys and
+summaries. `routes/api/v1/things/thingQueries.ts` runs each entry through the
+same loader with the same credentials, before any actor is resolved, so every
+entry gets its own authorization, rate limit, token use, status and error text.
+The answer is `{ ok, results }` with one `{ status, body }` per entry, in order.
+A `null` entry was not answered (the answer reached about 3 MB, or the read hit
+a server fault): ask for it alone.
+
+The browser side is `hooks/thingReadBatch.ts`. `readThingsTogether` gathers the
+reads that start within 20 ms and shares a request only between equal headers
+(account, database) and the same transport. It splits long addresses, keeps no
+answer after the request, and sends a read alone when the server is older, the
+batch fails or the entry is `null`. `components/Actions/browserActionHost.ts`
+uses it for every `GET /api/v1/things` step of a browser Action. Tests:
+`thingReadBatch.test.ts`, `thingQueries.test.ts` (both in `test:actions`) and
+`test:builder-batched-reads:browser`.
+
 ### Ordered exact-ID joins
 
 The same `api.things` 1.49.0 contract accepts authenticated `GET /things?ids=`

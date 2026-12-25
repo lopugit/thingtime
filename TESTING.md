@@ -630,6 +630,11 @@ Run `npm --prefix remix run test:webpages`, `test:large-pages:browser` and
 `node --import tsx --test app/components/ComponentsLibrary/componentTemplate.test.ts`
 from `remix/`. See [fast Builder pages](docs/builder-performance.md).
 
+- [ ] `npm --prefix remix run test:builder-batched-reads:browser` passes on a
+      local stack (`BATCH_ORIGIN`, `PLAYWRIGHT_MODULE`): a page of 40 Components
+      sends at most 20 `GET /api/v1/things`, every Component shows its own
+      record, an older server still gets single reads, and a batched read gives
+      the owner, a stranger, a visitor and tokens what their single reads give.
 - [ ] `npm --prefix remix run test:builder-rerenders:browser` passes. For a
       changed page, run `check:builder-rerenders` on its export for each key a
       control writes: only the Components that read the key redraw. A Component
