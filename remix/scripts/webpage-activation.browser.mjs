@@ -256,9 +256,8 @@ async function exerciseReads() {
 		}
 	});
 	await check('an activation that ensures: once when its Things were there before, again when one is new', async () => {
-		const context = await browser.newContext();
 		for (const [reads, more] of [[3, { target: 'daily', reads: true }], [3, { note: '7 items', reads: true }], [5, { target: 'daily' }], [5, { note: '7 items' }]]) {
-			const run = await open(pagePath, { context, reply: { ...answer, trace: [{ step: '1', op: 'things.ensure', ms: 1, ...more }, wrote[1]] } });
+			const run = await open(pagePath, { reply: { ...answer, trace: [{ step: '1', op: 'things.ensure', ms: 1, ...more }, wrote[1]] } });
 			await run.settle();
 			run.release();
 			await run.page.getByText('Selected: daily (ok)', { exact: true }).waitFor();
@@ -266,7 +265,6 @@ async function exerciseReads() {
 			assert.equal(run.reads().length, reads, JSON.stringify(more));
 			await run.close();
 		}
-		await context.close();
 	});
 	await check('readAfter names the sources that follow a writing activation', async () => {
 		const run = await open(pagePath + '&readAfter=list-today', { reply: { ...answer, trace: wrote } });
