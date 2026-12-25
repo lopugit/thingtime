@@ -180,7 +180,8 @@ Every grantable permission is one row of the permissions table
 (`remix/app/api/utils/auth/permissions.ts`): the account Things family
 (`things`, `things.read`, …), `agents.report`, and the feature capabilities
 `agents.publish` (`api.tokens` 1.4.0), `actions.run`, `lopu.chat`, `lopu.voice`
-and `lopu.recordings` (`api.tokens` 1.3.0). Capabilities are exact: only the literal id grants them, never `things`
+and `lopu.recordings` (`api.tokens` 1.3.0), and `notifications.send` (`api.tokens` 1.5.0), which
+lets a token notify its own account through `/api/v1/notifications/send`. Capabilities are exact: only the literal id grants them, never `things`
 or a parent.
 
 A PAT with a capability is accepted by the routes that check it through
