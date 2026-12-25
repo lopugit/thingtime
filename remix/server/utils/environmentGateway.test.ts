@@ -118,48 +118,60 @@ test('follower refuses database access and forged/repeated hops', async t => fix
   assert.ok(forged instanceof Response); assert.equal(forged.status, 508);
 }));
 
-test('right after a release, a request at the gateway origin reads the owner again before it is forwarded or refused', async t => fixture(async () => {
-  let owner = 'owner', reads = 0, lateReads = 0;
+test('right after a release, a request at the gateway origin waits for this deployment to be named the owner', async t => fixture(async () => {
+  let owner = 'owner', reads = 0, lateReads = 0, release = 0, self = '';
   const forwarded: Request[] = [];
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     if (!String(url).includes('.well-known')) { forwarded.push(new Request(url, init)); return Response.json({ handler: 'gateway' }); }
-    if (++reads > lateReads && lateReads) owner = 'follower';
+    // The network names the previous deployment for this many reads more.
+    if (lateReads && ++reads > lateReads) owner = self;
+    else if (!lateReads) reads++;
     const manifest = aliasManifest(); manifest.gateway!.deploymentId = owner; return Response.json(manifest);
   });
-  const staleOwner = async () => { owner = 'owner'; assert.equal((await gatewayAuthority.current(true))!.owner, false); reads = 0; owner = 'follower'; };
+  // A new deployment that remembers the previous one as the owner.
+  const released = async (late: number) => {
+    self = `release-${++release}`; process.env.THINGTIME_GATEWAY_DEPLOYMENT_ID = self;
+    owner = 'owner'; lateReads = 0;
+    assert.equal((await gatewayAuthority.current(true))!.owner, false);
+    reads = 0; lateReads = late;
+  };
+  const direct = () => environmentGatewayIngress(new Request(origin + '/api/v1/things'));
+  const relay = async () => { await environmentGatewayIngress(new Request(follower + '/api/v1/things')); return forwarded.pop()!; };
 
-  await staleOwner();
-  assert.ok(await environmentGatewayIngress(new Request(follower + '/api/v1/things')) instanceof Response);
-  assert.equal(reads, 0, 'a request at another origin keeps the remembered owner');
-  const relay = forwarded.pop()!;
+  await released(1);
+  assert.equal((await environmentGatewayIngress(new Request(follower + '/api/v1/things')) as Response).status, 200);
+  assert.equal(reads, 0, 'a request at another origin keeps the remembered owner'); assert.equal(forwarded.length, 1);
+  forwarded.pop();
 
-  await staleOwner();
-  const restored = await environmentGatewayIngress(relay);
+  await released(2);
+  assert.equal(await direct(), null, 'handled here, not forwarded');
+  assert.equal(reads, 3); assert.equal(forwarded.length, 0);
+
+  await released(2);
+  const restored = await environmentGatewayIngress(await relay());
   assert.ok(restored instanceof Request); assert.equal(restored.url, follower + '/api/v1/things');
-  assert.equal(reads, 1);
+  assert.equal(reads, 3);
 
-  // The network can name the previous deployment a little longer: a signed relay waits for it.
-  await staleOwner();
-  await environmentGatewayIngress(new Request(follower + '/api/v1/things'));
-  owner = 'owner'; lateReads = 2;
-  assert.ok(await environmentGatewayIngress(forwarded.pop()!) instanceof Request);
-  assert.equal(reads, 3); lateReads = 0;
-
-  await staleOwner();
-  await environmentGatewayIngress(new Request(follower + '/api/v1/things'));
-  owner = 'owner';
-  assert.equal((await environmentGatewayIngress(forwarded.pop()!) as Response).status, 508, 'the wait ends');
+  // The wait ends: a direct request is forwarded, a relay is refused.
+  await released(Infinity);
+  assert.equal((await direct() as Response).status, 200);
+  assert.equal(reads, 7); assert.equal(forwarded.length, 1); forwarded.pop();
+  await released(Infinity);
+  assert.equal((await environmentGatewayIngress(await relay()) as Response).status, 508);
   assert.equal(reads, 7);
 
-  await staleOwner();
-  assert.equal(await environmentGatewayIngress(new Request(origin + '/api/v1/things')), null);
-  assert.equal(reads, 1); assert.equal(forwarded.length, 0);
+  await released(Infinity);
+  const forged = await environmentGatewayIngress(new Request(origin + '/api/v1/things', { headers: { [GATEWAY_RELAY_HEADER]: 'forged' } }));
+  assert.equal((forged as Response).status, 508);
+  assert.equal(reads, 1, 'an unsigned relay does not wait');
 
-  await staleOwner();
-  owner = 'owner';
-  const refused = await environmentGatewayIngress(new Request(origin + '/api/v1/things', { headers: { [GATEWAY_RELAY_HEADER]: 'forged' } }));
-  assert.equal((refused as Response).status, 508, 'a deployment that is not the owner still refuses, and an unsigned relay does not wait');
-  assert.equal(reads, 1);
+  // The previous deployment has been the owner: it forwards at once.
+  await released(0);
+  owner = self; assert.equal((await gatewayAuthority.current(true))!.owner, true);
+  owner = 'next'; assert.equal((await gatewayAuthority.current(true))!.owner, false);
+  reads = 0;
+  assert.equal((await direct() as Response).status, 200);
+  assert.equal(reads, 1); assert.equal(forwarded.length, 1);
 }));
 
 test('real H3 middleware restores owner request before same-origin checks and streaming', async t => fixture(async () => {

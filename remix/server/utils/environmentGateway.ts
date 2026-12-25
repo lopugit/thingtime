@@ -230,13 +230,14 @@ export const environmentGatewayIngress = async (request: Request): Promise<Respo
     }
     if (!settings) return relayed ? gatewayFailure(403, 'ENVIRONMENT_GATEWAY_RELAY') : null;
     let authority = await gatewayAuthority.current();
-    // A request at the gateway's own origin came here through its alias. Right after a
-    // release the remembered owner can still be the previous deployment, so read it again.
-    // The network can name the previous one for some seconds more. A signed relay has
-    // nowhere else to go, so it waits up to three seconds for the change.
     const restored = relayed ? restoreGatewayRequest(request, settings) : null;
+    // A request at the gateway's own origin came here through its alias. Right after a
+    // release the remembered owner can still be the previous deployment, and so can the
+    // next answers: places in the network switch at different moments. A new deployment
+    // waits up to three seconds for its turn. Forwarded, the request could reach the
+    // previous deployment, which refuses it.
     if (getMongoConnectionMode() === 'proxy' && new URL(request.url).origin === settings.origin)
-      for (let left = restored ? 7 : 1; left && authority && !authority.owner; left--) {
+      for (let left = authority?.retired || (relayed && !restored) ? 1 : 7; left && authority && !authority.owner; left--) {
         authority = await gatewayAuthority.current(true);
         if (left > 1 && !authority?.owner) await new Promise(done => setTimeout(done, 500));
       }

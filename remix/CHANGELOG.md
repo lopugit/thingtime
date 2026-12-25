@@ -15,8 +15,8 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 - 2026-12-26: **A request in the first seconds of a release waits instead of
   failing.** The network can name the previous deployment a little longer than
-  the first fix allowed for. A forwarded request now waits up to three seconds
-  for the change (`api.environment-gateway` 1.4.2). — Claude (AI)
+  the first fix allowed for. The new deployment now waits up to three seconds for
+  its turn before it sends a request on (`api.environment-gateway` 1.4.2). — Claude (AI)
 
 - 2026-12-26: **An app can read its storage usage for a new user again.** When the
   app's owner had set an allowance for someone who had saved nothing yet, usage
