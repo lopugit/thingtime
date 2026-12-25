@@ -346,7 +346,7 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 			enabled={!executionHeld && !draft.branch && usesPageRuntime(editorMode)}
 			key={`${page?.id || ''}:${user?.id || ''}:${linkKey}`}
 			pageId={page?.id || null}
-			drawn={{ documents: draft.drawn, refresh: draft.refresh, notice: 'slot' }}
+			drawn={{ documents: draft.drawn, needsSave: draft.needsSave, refresh: draft.refresh, notice: 'slot' }}
 			shared={shared}
 			linkKey={linkKey}
 			pageKey={typeof page?.crystal?.pageKey === 'string' ? page.crystal.pageKey : null}

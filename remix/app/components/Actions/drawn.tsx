@@ -6,6 +6,7 @@ import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { reviewRefusal, stillWaiting, type DrawnDocuments } from '~/utils/contentReview';
 import type { loadWebpageClient } from '~/components/Builder/useWebpage';
+import { pageDialogOpen } from '~/components/Kinds/topLayer';
 import { ReviewNotice } from './ContentReview';
 
 // Every run that starts from drawn content names what was drawn: the page, Component
@@ -23,18 +24,22 @@ export type Drawn = {
 	updatedAt?: string;
 	/** A page of Thingtime's own that its code draws, such as a demo. */
 	code?: boolean;
+	/** What is on screen is not what is saved, and somebody else put it there: nothing runs. */
+	needsSave?: boolean;
 	/** Reads content and statements again, together. */
 	refresh?: () => void;
 	/** `slot`: DrawnNotice shows the notice. `dialog`: no room for one, so the review opens. */
 	notice?: 'slot' | 'dialog';
 };
 export type DrawnRun = (args: { action: string; inputs: Record<string, unknown>; page?: string | null; press?: boolean }) => Promise<any>;
-type Waiting = { ids: string[]; asked: number } | { ids: null; asked: number };
+type Waiting = { ids: string[] | null; asked: number;
+	/** The press came from a dialog of the page, which covers the notice: the review opens. */
+	covered: boolean };
 type Outcome = keyof typeof OUTCOMES;
 type DrawnValue = {
 	run: DrawnRun;
 	/** Handles a refusal of a run that this did not send, such as the page's own at opening. */
-	refused: (ids: string[]) => Promise<Outcome>;
+	refused: (ids: string[], press?: boolean) => Promise<Outcome>;
 	/** Changes when what waited no longer does. */
 	cleared: number;
 };
@@ -55,7 +60,7 @@ const DrawnNoticeContext = React.createContext<React.ReactNode>(null);
 export const useDrawn = (): DrawnValue => React.useContext(DrawnContext);
 export const DrawnNotice = () => <>{React.useContext(DrawnNoticeContext)}</>;
 
-export function DrawnContent({ root, documents, updatedAt, code, refresh, reload, notice, children }: Drawn & {
+export function DrawnContent({ root, documents, updatedAt, code, needsSave, refresh, reload, notice, children }: Drawn & {
 	/** Loads the paused sources again. */
 	reload?: () => void;
 	children: React.ReactNode;
@@ -65,15 +70,18 @@ export function DrawnContent({ root, documents, updatedAt, code, refresh, reload
 	const { search } = useLocation();
 	const [waiting, setWaiting] = React.useState<Waiting | null>(null);
 	const [cleared, setCleared] = React.useState(0);
-	const latest = React.useRef({ api, root, documents, updatedAt, code, refresh, reload, waiting });
-	latest.current = { api, root, documents, updatedAt, code, refresh, reload, waiting };
+	const latest = React.useRef({ api, root, documents, updatedAt, code, needsSave, refresh, reload, waiting });
+	latest.current = { api, root, documents, updatedAt, code, needsSave, refresh, reload, waiting };
 	const identity = `${viewerId}:${root}`;
 	// Belongs to one viewer and root. `read` holds the statements of content that came without them.
 	const own = React.useRef<{ identity: string; read?: Promise<DrawnDocuments>; checking?: Promise<Outcome>; rereadAt: number; stale: boolean }>({ identity, rereadAt: 0, stale: false });
 	if (own.current.identity !== identity) own.current = { identity, rereadAt: 0, stale: false };
 	React.useEffect(() => setWaiting(null), [identity]);
 
-	const show = React.useCallback((ids: string[] | null) => setWaiting((before) => ({ ids, asked: (before?.asked ?? 0) + 1 })), []);
+	const show = React.useCallback((ids: string[] | null, press = false) => {
+		const covered = press && pageDialogOpen();
+		setWaiting((before) => ({ ids, asked: (before?.asked ?? 0) + 1, covered }));
+	}, []);
 	const readFirst = React.useCallback((): Promise<DrawnDocuments> => {
 		const mine = own.current, { api, root, updatedAt, code } = latest.current;
 		return (mine.read ??= readDrawn(api, root!, {}, { updatedAt, code }).then((read) => {
@@ -90,14 +98,14 @@ export function DrawnContent({ root, documents, updatedAt, code, refresh, reload
 		else { own.current.read = undefined; setCleared((count) => count + 1); reload?.(); }
 	}, []);
 
-	const refused = React.useCallback((ids: string[]): Promise<Outcome> => {
+	const refused = React.useCallback((ids: string[], press?: boolean): Promise<Outcome> => {
 		const mine = own.current;
 		return (mine.checking ??= (async () => {
 			const { api, root, documents } = latest.current;
 			const fresh = await readDrawn(api, root!, documents ?? {});
 			if (own.current !== mine) return 'changed';
 			const pending = stillWaiting(ids, fresh ?? {});
-			if (pending.length) { show(pending); return 'waits'; }
+			if (pending.length) { show(pending, press); return 'waits'; }
 			if (Date.now() - mine.rereadAt < REREAD_MS) { show(null); return 'changed'; }
 			mine.rereadAt = Date.now();
 			readAgain();
@@ -106,8 +114,8 @@ export function DrawnContent({ root, documents, updatedAt, code, refresh, reload
 	}, [show, readAgain]);
 
 	const run = React.useCallback<DrawnRun>(async ({ action, inputs, page, press }) => {
-		const { root, documents, waiting, refresh } = latest.current;
-		if (!root) throw new Error(NOT_SAVED);
+		const { root, documents, needsSave, waiting, refresh } = latest.current;
+		if (!root || needsSave) throw new Error(NOT_SAVED);
 		// A source does not ask again while the person decides; a press may, because they may have approved elsewhere.
 		if (waiting && !press) throw refusal('waits');
 		const drawn = { root, documents: documents ?? (refresh ? {} : await readFirst()) };
@@ -115,20 +123,21 @@ export function DrawnContent({ root, documents, updatedAt, code, refresh, reload
 		try { answer = await latest.current.api.v1.actions.run({ action, inputs, source: 'component', page, drawn }); }
 		catch (error) { answer = error; failed = true; }
 		const ids = reviewRefusal(answer);
-		if (ids) throw refusal(await refused(ids));
+		if (ids) throw refusal(await refused(ids, press));
 		if (failed) throw answer;
 		return answer;
 	}, [readFirst, refused]);
 
-	// New content is on screen, with its own statements.
-	const shown = React.useRef(documents);
+	// New content is on screen, with its own statements, or what was on screen is saved now.
+	const shown = React.useRef({ documents, needsSave });
 	React.useEffect(() => {
-		if (shown.current === documents) return;
-		shown.current = documents;
+		const before = shown.current, saved = !!before.needsSave && !needsSave;
+		shown.current = { documents, needsSave };
+		if (before.documents === documents && !saved) return;
 		const { waiting, reload } = latest.current, settled = waiting && (!waiting.ids || waiting.ids.every((id) => documents?.[id]));
 		if (settled) setWaiting(null);
-		if (settled || own.current.stale) { own.current.stale = false; setCleared((count) => count + 1); reload?.(); }
-	}, [documents]);
+		if (settled || saved || own.current.stale) { own.current.stale = false; setCleared((count) => count + 1); reload?.(); }
+	}, [documents, needsSave]);
 
 	// A saved notification opens the page here with ?review=1.
 	const invited = React.useRef('');
@@ -148,7 +157,7 @@ export function DrawnContent({ root, documents, updatedAt, code, refresh, reload
 	};
 
 	const shownNotice = !waiting ? null : waiting.ids ? (
-		<ReviewNotice key={waiting.ids.join()} ids={waiting.ids} asked={waiting.asked} dialog={notice === 'dialog'} onApproved={approved} onClose={() => setWaiting(null)} />
+		<ReviewNotice key={`${waiting.ids.join()}:${waiting.covered}`} ids={waiting.ids} asked={waiting.asked} dialog={waiting.covered || notice === 'dialog'} onApproved={approved} onClose={() => setWaiting(null)} />
 	) : (
 		<QuietRegion css={{ width: '100%', 'box-sizing': 'border-box' }}>
 			<QuietRow first css={{ 'flex-wrap': 'wrap' }}>

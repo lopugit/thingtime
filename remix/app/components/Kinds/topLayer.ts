@@ -12,6 +12,9 @@ const each = <T extends Element>(selector: string, work: (element: T) => void) =
 	try { document.querySelectorAll<T>(selector).forEach(work); } catch {}
 };
 
+/** Whether a modal dialog of the page is open: it covers a notice in the page. */
+export const pageDialogOpen = (): boolean => { let open = false; each('dialog:modal', () => { open = true; }); return open; };
+
 /** Shows this dialog as the last one in the top layer until the returned function runs.
  * Put it in a shadow root: what is closed and refused here is everything outside one. */
 export const holdTopLayer = (dialog: Held): (() => void) => {

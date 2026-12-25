@@ -49,7 +49,7 @@ function LinkedPage({ thing }: { thing: ThingsThing }) {
   // Viewing an attachment must not make it Lopu's active builder target.
   const page = useWebpageDraft(target, { editable: false });
   const runtime = useStableWebpageRuntime();
-  return page.resolved ? <DrawnContent root={page.resolved.page?.id ?? null} documents={page.drawn} refresh={page.refresh} reload={runtime.refresh}><WebpageBlocksRenderer blocks={page.blocks} componentsByRef={page.componentsByRef} interactive /></DrawnContent> : <Text fontSize="sm" color="var(--tt-muted)">{page.loading ? 'Opening page…' : 'Open this page to view its content.'}</Text>;
+  return page.resolved ? <DrawnContent root={page.resolved.page?.id ?? null} documents={page.drawn} needsSave={page.needsSave} refresh={page.refresh} reload={runtime.refresh}><WebpageBlocksRenderer blocks={page.blocks} componentsByRef={page.componentsByRef} interactive /></DrawnContent> : <Text fontSize="sm" color="var(--tt-muted)">{page.loading ? 'Opening page…' : 'Open this page to view its content.'}</Text>;
 }
 export function PostInteractiveThing({ thing, compact, bare }: { thing: ThingsThing; compact?: boolean; bare?: boolean }) {
   const user = useCurrentUser();

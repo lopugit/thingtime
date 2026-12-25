@@ -69,6 +69,8 @@ try {
 			await page.route(`${origin}/.well-known/thingtime-capabilities.json`, (route) => route.fulfill({ json: { schemaVersion: 1, origin, features: { 'api.things': { version: '1.999.0' }, 'api.things-review': { version: '1.99.0' }, 'api.actions-run': { version: '1.999.0' }, 'api.webpages-resolve': { version: '1.999.0' } } } }));
 			await page.route(`${origin}/api/v1/**`, (route) => {
 				const request = route.request(), { pathname } = new URL(request.url());
+				if (pathname === '/api/v1/actions/run') return route.fulfill({ status: 409, json: { ok: false, error: 'It waits.', reason: 'review_needed', review: { path: '/p/fixture-page', documents: documents.map(({ id }) => id) } } });
+				if (pathname === '/api/v1/webpages/resolve') return route.fulfill({ json: { ok: true, page: { id: 'fixture-page', crystal: { name: 'Garden visits', blocks: [] } }, source: 'user', components: [], refs: {}, drawn: { root: 'fixture-page', documents: { 'fixture-page': null, 'fixture-part': null } } } });
 				if (pathname !== '/api/v1/things/review') return route.fulfill({ json: { ok: true } });
 				if (request.method() === 'GET') return route.fulfill({ json: { ok: true, documents, missing: 0 } });
 				approved.push(request.postDataJSON());
@@ -121,6 +123,15 @@ try {
 			if (query === '&over') await shot(page.page, 'over-review');
 			await page.page.close();
 		}
+
+		// A dialog of the page covers the notice, so a press in it opens the review.
+		const form = await open('&form');
+		await form.page.evaluate(() => document.getElementById('form').showModal());
+		await form.page.getByRole('button', { name: 'Plan from the form' }).click();
+		await form.page.getByRole('dialog').getByRole('button', { name: 'Approve' }).waitFor();
+		assert.equal((await look(form.page)).onTop, true);
+		await shot(form.page, 'form-review');
+		await form.page.close();
 
 		await review(plain);
 		await plain.page.waitForTimeout(800);

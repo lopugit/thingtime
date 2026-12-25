@@ -963,6 +963,7 @@ function GenericThingPage() {
 			pageId={thing.id}
 			drawn={{
 				documents: isWebpage ? webpage.drawn : isData ? (schemaRender?.context === schemaContext ? schemaRender?.drawn : undefined) : visibleState.data?.kind === 'thing' ? visibleState.data.drawn : undefined,
+				needsSave: isWebpage && webpage.needsSave,
 				refresh: isWebpage ? webpage.refresh : refreshThing
 			}}
 			shared={shared || (isData && !(isThingOwner && schemaRender?.context === schemaContext && schemaRender.owned))}

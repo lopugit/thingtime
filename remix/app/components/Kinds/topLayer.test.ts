@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { openDialog } from './domEffects';
-import { holdTopLayer, topLayerHeld } from './topLayer';
+import { holdTopLayer, pageDialogOpen, topLayerHeld } from './topLayer';
 import { runLocalEffect } from '../Actions/localUiEffects';
 
 test('while one dialog holds the top layer, page content opens and scrolls nothing', async (t) => {
@@ -19,6 +19,7 @@ test('while one dialog holds the top layer, page content opens and scrolls nothi
 	const page = { open: false, showModal: () => calls.push('page dialog'), close() {}, dispatchEvent: () => true } as any;
 	const frame = () => new Promise((resolve) => setTimeout(resolve, 40));
 
+	assert.equal(pageDialogOpen(), true);
 	const release = holdTopLayer({ showModal: () => calls.push('held') });
 	assert.deepEqual(calls.splice(0), ['held', 'close', 'hide'], 'what was open closes after the dialog is there');
 	assert.equal(topLayerHeld(), true);
@@ -41,4 +42,6 @@ test('while one dialog holds the top layer, page content opens and scrolls nothi
 	runLocalEffect({ op: 'scroll', target: 'part' });
 	await frame();
 	assert.deepEqual(calls, ['page dialog', 'scroll']);
+	open.dialog.length = 0;
+	assert.equal(pageDialogOpen(), false);
 });

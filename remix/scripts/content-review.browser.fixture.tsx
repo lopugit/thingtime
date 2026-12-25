@@ -22,6 +22,7 @@ const blocks = [
 	{ id: 'end', type: 'element', tag: 'p', text: 'End of the page', props: { id: 'end' } },
 	...(search.has('look') ? [{ id: 'look', type: 'component', component: 'fixture-look' }] : []),
 	...(search.has('over') ? [{ id: 'over', type: 'element', tag: 'div', text: 'Page layer', css: { position: 'fixed', inset: '0', 'z-index': '2147483647', 'pointer-events': 'none', background: 'rgba(120, 40, 160, 0.85)', color: '#fff' } }] : []),
+	...(search.has('form') ? [{ id: 'form', type: 'element', tag: 'dialog', props: { id: 'form' }, children: [{ id: 'form-plan', type: 'element', tag: 'button', text: 'Plan from the form', props: { type: 'button', 'data-tt-action': 'fixture-plan' } }] }] : []),
 	...(search.has('busy') ? [
 		{ id: 'page-dialog', type: 'element', tag: 'dialog', props: { id: 'page-dialog' }, text: 'A dialog of the page' },
 		every('open', { op: 'dialog', target: 'page-dialog', action: 'open' }), every('scroll', { op: 'scroll', target: 'end' }), every('focus', { op: 'focus', target: 'field' })

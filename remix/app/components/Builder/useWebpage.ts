@@ -205,6 +205,9 @@ export type UseWebpageDraft = {
 	componentsByRef: ComponentsByRef;
 	/** The statements of the page and of each Component drawn on it. */
 	drawn?: DrawnDocuments;
+	/** The draft holds what somebody else's hand put into it, such as Lopu's: nothing
+	 * runs from it until the person saves it or the saved page is read again. */
+	needsSave?: boolean;
 	// Edits to Components on this page (their template and the arguments they
 	// take), keyed by Component Thing ID. Save writes each one to its
 	// Component Thing. Absent on drafts that cannot write Components, such as
@@ -314,6 +317,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 	const [error, setError] = React.useState(false);
 	const [blocks, setBlocksState] = React.useState<WebpageBlock[]>([]);
 	const [dirty, setDirty] = React.useState(false);
+	const [needsSave, setNeedsSave] = React.useState(false);
 	const [extraComponents, setExtraComponents] = React.useState<ComponentsByRef>({});
 	// Statements of what was added or saved here after the page was read.
 	const [extraDrawn, setExtraDrawn] = React.useState<DrawnDocuments>({});
@@ -358,7 +362,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 	// has already painted under another user, target or hidden-link key.
 	if (stateScope !== scopeKey && isOpenPageById(stateScope, scopeKey, (madeRef.current ?? resolved)?.page?.id, !!madeRef.current)) {
 		setStateScope(scopeKey);
-		if (madeRef.current) setResolved(madeRef.current);
+		if (madeRef.current) { setResolved(madeRef.current); if (!dirtyRef.current) setNeedsSave(false); }
 		// The same page, so the read by id must not replace unsaved edits.
 		appliedTargetRef.current = targetKey;
 	} else if (stateScope !== scopeKey) {
@@ -370,6 +374,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 		setExtraDrawn({});
 		clearComponentEdits();
 		setDirty(false);
+		setNeedsSave(false);
 		setError(false);
 		setLoading(!!target);
 		dirtyRef.current = false;
@@ -410,6 +415,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 				if (data?.source === 'user') madeRef.current = null;
 				setBlocksState(openedBlocks(data?.page?.crystal));
 				setDirty(false);
+				setNeedsSave(false);
 				dirtyRef.current = false;
 				setExtraComponents({});
 				setExtraDrawn({});
@@ -445,6 +451,12 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 		// an edit makes this the draft Lopu's 'active' patches go to
 		if (handleRef.current) focusWebpageDraft(handleRef.current);
 	}, [scopeKey, historyEditable]);
+
+	/** For blocks that the person did not write here: what Lopu adds, and a stored draft that may hold it. */
+	const putBlocks = React.useCallback((next: WebpageBlock[]) => {
+		if (scopeRef.current === scopeKey) setNeedsSave(true);
+		setBlocks(next);
+	}, [scopeKey, setBlocks]);
 
 	const componentsRef = React.useRef<ComponentsByRef>({});
 	const extraDrawnRef = React.useRef(extraDrawn); extraDrawnRef.current = extraDrawn;
@@ -663,7 +675,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 					if (!resp?.ok) return { ok: false, error: resp?.error || 'Save failed' };
 					await draftHistory.release(draftEventId);
 					if (generation !== generationRef.current) return { ok: false, error: 'Page or account changed while saving. Reopen the saved page to continue.' };
-					if (sentAll()) { setDirty(false); dirtyRef.current = false; }
+					if (sentAll()) { setDirty(false); setNeedsSave(false); dirtyRef.current = false; }
 					const nextUpdatedAt = typeof resp?.thing?.updatedAt === 'string' ? resp.thing.updatedAt : page.updatedAt;
 					const nextAcl = Array.isArray(resp?.thing?.acl) ? (resp.thing.acl as string[]) : page.acl;
 					const nextLinkKey = typeof resp?.thing?.linkKey === 'string' ? resp.thing.linkKey : undefined;
@@ -700,6 +712,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 				if (generation !== generationRef.current) return { ok: false, error: 'Page or account changed while saving. Find the saved page in your Things.' };
 				const id = resp?.thing?.id || resp?.id;
 				madeRef.current = mergeSavedWebpage(current && { ...current, page: null }, { ...resp?.thing, id, crystal });
+				// `drawn` is still that of the page before it, so `needsSave` stays until the new page is here.
 				if (sentAll()) { setDirty(false); dirtyRef.current = false; }
 				// re-resolve so source flips to 'user' and future saves update in place;
 				// an id goes on meaning the page that was copied
@@ -773,6 +786,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 				: null;
 		if (savedBlocks) { blocksRef.current = savedBlocks; setBlocksState(savedBlocks); }
 		setDirty(false);
+		setNeedsSave(false);
 		dirtyRef.current = false;
 		madeRef.current = null;
 		const next = mergeSavedWebpage(resolvedRef.current, thing);
@@ -826,11 +840,11 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 			get componentsByRef() {
 				return stateRef.current.componentsByRef;
 			},
-			setBlocks,
+			setBlocks: putBlocks,
 			addComponent,
 			markSaved
 		}),
-		[setBlocks, addComponent, markSaved]
+		[putBlocks, addComponent, markSaved]
 	);
 	handleRef.current = handle;
 
@@ -860,7 +874,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 				const value = event.after?.value as any;
 				if (event.after?.adapter !== 'webpage-draft' || !Array.isArray(value?.crystal?.blocks)) throw new Error('This draft cannot be opened in the page editor.');
 				if (value.baseUpdatedAt !== (resolvedRef.current?.page?.updatedAt ?? null)) throw new Error('The saved page changed since this draft. Open History to compare before merging it.');
-				setBlocks(value.crystal.blocks); await historyRef.current.flush(); await historyRef.current.dismissRecovery(event);
+				putBlocks(value.crystal.blocks); await historyRef.current.flush(); await historyRef.current.dismissRecovery(event);
 			}
 		},
 		loading,
@@ -872,6 +886,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 		repaired,
 		componentsByRef,
 		drawn,
+		needsSave,
 		componentEdits,
 		editComponentRender,
 		editComponentArgs,
