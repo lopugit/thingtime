@@ -470,7 +470,8 @@ change. Authored scope includes `map.zoom`, `map.markerScale` and
 `map.markerBaseScale`. Use `var(--tt-map-marker-min-target,44px)` as actual marker
 button minimum dimensions to retain screen touch targets. Native top-layer menus
 and dialogs retain viewport positioning. Empty marker-anchor space leaves neighbouring controls and the map
-surface available for pointer input. Use native or authored action targets for
+surface available for pointer input, also over the inline `pointer-events: auto`
+that Mapbox GL writes on each anchor (1.42.1). Use native or authored action targets for
 marker interactions.
 
 The children of a `tt-mapbox` are its marker, drawn once for each point. This

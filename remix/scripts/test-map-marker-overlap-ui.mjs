@@ -108,10 +108,35 @@ try {
 			assert.ok(member.left >= grid.left - 1 && member.right <= grid.right + 1 && member.top >= grid.top - 1 && member.bottom <= grid.bottom + 1, `${message}: a member leaves its grid`);
 	};
 
+	// A marker drawn small keeps its full-size box. That box lies over the next
+	// marker, on the map and in a grid, and must not take its pointer.
+	for (const query of ['', '&overlap=group']) for (const size of ['desktop', 'phone']) {
+		const page = await open(`scale=0.25${query}`, size), name = `marker boxes let the pointer through ${size}${query}`;
+		const pins = await page.evaluate(() => [...document.querySelectorAll('div[data-tt-map-point]')].map((anchor) => {
+			const button = anchor.querySelector('button'), at = button.getBoundingClientRect(), x = (at.left + at.right) / 2, y = (at.top + at.bottom) / 2;
+			const boxes = [...document.querySelectorAll('div[data-tt-map-point]')].filter((other) => {
+				const box = other.getBoundingClientRect();
+				return other !== anchor && box.left < x && x < box.right && box.top < y && y < box.bottom;
+			});
+			return { label: button.getAttribute('aria-label'), x, y, inGrid: !!anchor.closest('.tt-map-overlap-grid'), covered: boxes.length > 0, own: document.elementFromPoint(x, y)?.closest('button') === button };
+		}));
+		// Without the option the tight group is drawn on top of itself.
+		const apart = pins.filter(({ label, inGrid }) => inGrid || ['Place 1', 'Place 4'].includes(label));
+		assert.equal(apart.length, query ? 6 : 2, name);
+		assert.ok(apart.every(({ covered }) => covered), `${name}: each centre lies in another marker's box`);
+		assert.deepEqual(apart.filter(({ own }) => !own).map(({ label }) => label), [], name);
+		for (const { label, x, y } of apart) {
+			await page.mouse.click(x, y);
+			await page.waitForURL(new RegExp(`place=p${label.slice(6)}(&|$)`));
+		}
+		await page.context().close();
+	}
+
 	// Without the option, and with "allow", a map draws what it drew before the
-	// option existed: this markup is from the commit before it (8de2bfdc9c). A
+	// option existed: this markup is from the commit before it (8de2bfdc9c), with
+	// the pointer-events that the stand-in now writes as the SDK does. A
 	// child with some other part still draws in each marker.
-	const before = '<div class="mapboxgl-canvas-container"><div data-tt-map-point="[&quot;&quot;,&quot;p1&quot;]" class="mapboxgl-marker" style="--tt-map-marker-scale: 1; transform: translate(89.2225px, 467.564px) translate(-50%, -50%);">' +
+	const before = '<div class="mapboxgl-canvas-container"><div data-tt-map-point="[&quot;&quot;,&quot;p1&quot;]" class="mapboxgl-marker" style="--tt-map-marker-scale: 1; transform: translate(89.2225px, 467.564px) translate(-50%, -50%); pointer-events: auto;">' +
 		'<div data-tt-map-marker-visual="" style="--tt-map-marker-min-target: 44px; transform: scale(1); transform-origin: center center;">' +
 		'<button type="button" data-tt-action="$ui" data-tt-action-inputs="{&quot;op&quot;:&quot;query&quot;,&quot;params&quot;:{&quot;place&quot;:&quot;p1&quot;}}" aria-label="Place 1" class="pin" style="background: rgb(180, 85, 45);"><span>1</span></button>' +
 		'<i>note 1</i></div></div></div>';

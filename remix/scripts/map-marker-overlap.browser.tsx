@@ -19,6 +19,7 @@ import type { WebpageBlock } from '../app/components/Builder/webpageBlocks';
 // ?spot puts the tight group on one point, ?max=<z> is the closest zoom and
 // ?named is a map of made-up stops with a name under each pin, out of order; ?labels
 // and ?order set markerOverlapLabels and markerOverlapOrderPath;
+// ?scale sets markerScale and puts Place 4 beside Place 1, inside its box;
 // ?controls draws zoom buttons and an attribution as the SDK does.
 const search = new URLSearchParams(window.location.search);
 const DEGREE = 1024; // pixels per degree at zoom 10
@@ -79,7 +80,8 @@ class FlatMap {
 	remove() { this.canvas.remove(); }
 }
 class Bounds { at: [number, number][] = []; extend(at: [number, number]) { this.at.push(at); return this; } isEmpty() { return !this.at.length; } }
-/** Positions its element as the SDK does: absolute, with an inline translate. */
+/** Positions its element as the SDK does: absolute, with an inline translate, and
+ * with the pointer-events: auto that Mapbox GL 3.30 writes when none is set. */
 class FlatMarker {
 	element: HTMLElement; at!: [number, number]; map?: FlatMap;
 	constructor({ element }: { element: HTMLElement }) { this.element = element; element.classList.add('mapboxgl-marker'); element.setAttribute('role', 'img'); element.setAttribute('aria-label', 'Map marker'); }
@@ -87,6 +89,7 @@ class FlatMarker {
 		if (!this.map) return;
 		const { x, y } = this.map.project(this.at);
 		this.element.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+		if (!this.element.style.pointerEvents) this.element.style.pointerEvents = 'auto';
 	};
 	setLngLat(at: [number, number]) { this.at = at; this.update(); return this; }
 	getLngLat() { return this.at; }
@@ -128,7 +131,7 @@ const named = () => { let last = [0, 0]; return names.map((name, index) => {
 fixture.points = search.has('named') ? named() : search.has('plan') ? [...spread(51, across[0], 1).map((point, index) => ({ ...point, selected: index === 20 })), ...spread(100, across[1], 101, { markerLabel: '\u00b7', color: '#7d8597' }).map((point, index) => ({ ...point, label: `Address ${index + 1}` }))] : search.has('four') ? [place(1, -200, 0), place(2, -180, 0), place(3, 0, 0), place(4, 300, 0)] : count ? Array.from({ length: count }, (_, index) => place(index + 1, (random() - 0.5) * 1100, (random() - 0.5) * 560)) : [
 	// The tight group is numbered 11 and up; the others stand alone.
 	...Array.from({ length: tight }, (_, index) => place(11 + index, edge + (search.has('spot') ? 0 : (index % 3) * 9 - 9), search.has('spot') ? 0 : Math.floor(index / 3) * 9 - 9)),
-	place(1, -140, -150), place(2, 110, 160), place(3, -120, 170, { markerLabel: 'A' })
+	place(1, -140, -150), place(2, 110, 160), place(3, -120, 170, { markerLabel: 'A' }), ...(search.has('scale') ? [place(4, -126, -150)] : [])
 ];
 
 const pin = { id: 'pin', type: 'element', tag: 'button', props: { type: 'button', 'data-tt-action': '$ui', 'data-tt-action-inputs': { op: 'query', params: { place: '{point.id}' } }, 'aria-label': '{point.label}', className: 'pin', style: { background: '{point.color}' } }, children: [{ id: 'pin-text', type: 'element', tag: 'span', text: '{point.markerLabel}' }, ...(search.has('named') ? [{ id: 'pin-name', type: 'element', tag: 'span', props: { 'data-tt-map-overlap-label': 'true', className: 'name' }, text: '{point.label}' }] : [])] };
@@ -141,7 +144,7 @@ const long = { id: 'long', type: 'element', tag: 'span', part: 'overlap', text: 
 const styled = (map: unknown) => (search.has('styled') ? [{ id: 'style', type: 'element', tag: 'tt-style', props: { rules: [{ selector: '.tt-map-overlap-face', declarations: { background: '#2f6f5e', padding: '10px 14px' } }, { selector: '.tt-map-overlap-grid .pin', declarations: { height: '24px' } }] }, children: map }] : map);
 const blocks = (points: unknown[]) => styled([
 	{ id: 'map', type: 'element', tag: 'tt-mapbox', props: { title: 'Places', vaultId: 'synthetic-vault', height: Math.min(640, window.innerHeight), center: [145, -37], zoom: Number(search.get('zoom') || 10), fitBounds: false, points, ...(search.has('pad') ? { fitPadding: { top: 90, right: 20, bottom: 120, left: 20 } } : {}),
-		...(search.has('overlap') ? { markerOverlap: search.get('overlap') } : {}), ...(search.has('labels') ? { markerOverlapLabels: search.get('labels') } : {}), ...(search.has('order') ? { markerOverlapOrderPath: search.get('order') } : {}), onMapClick: [{ op: 'query', params: { place: 'none' } }] },
+		...(search.has('scale') ? { markerScale: Number(search.get('scale')) } : {}), ...(search.has('overlap') ? { markerOverlap: search.get('overlap') } : {}), ...(search.has('labels') ? { markerOverlapLabels: search.get('labels') } : {}), ...(search.has('order') ? { markerOverlapOrderPath: search.get('order') } : {}), onMapClick: [{ op: 'query', params: { place: 'none' } }] },
 	children: [...(search.has('pins') ? [] : [pin, ...(search.has('draft') ? [draft] : [])]), ...(search.has('other') ? [other] : []), ...(search.has('wide') ? [wide] : []), ...(search.has('slot') ? [slot] : []), ...(search.has('long') ? [long] : [])] }
 ]) as unknown as WebpageBlock[];
 
