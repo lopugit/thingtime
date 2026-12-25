@@ -57,6 +57,7 @@ await until('three comments in the bell', async () => (await previews(wren)).len
 
 const browser = await loadPlaywright().chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined });
 const errors = [];
+let reason = 'Please try again in a moment.';
 const open = async (who, width = 1280) => {
 	const context = await browser.newContext({ viewport: { width, height: 800 }, hasTouch: width < 500, isMobile: width < 500, reducedMotion: 'reduce' });
 	await context.addCookies(who.cookie.split('; ').map((pair) => ({ name: pair.slice(0, pair.indexOf('=')), value: pair.slice(pair.indexOf('=') + 1), url: origin })));
@@ -64,7 +65,7 @@ const open = async (who, width = 1280) => {
 	page.setDefaultTimeout(45_000);
 	page.on('pageerror', (error) => errors.push(error.message));
 	// The toast under test: Settings cannot save a switch.
-	await page.route(`**${SETTINGS}`, (route) => (route.request().method() === 'POST' ? route.fulfill({ status: 503, json: { ok: false, error: 'Please try again in a moment.' } }) : route.continue()));
+	await page.route(`**${SETTINGS}`, (route) => (route.request().method() === 'POST' ? route.fulfill({ status: 503, json: { ok: false, error: reason } }) : route.continue()));
 	return page;
 };
 const go = (page, path) => gotoPage(page, origin + path, { waitUntil: 'domcontentloaded', timeout: 120_000 });
@@ -121,7 +122,15 @@ try {
 		const before = await historyCount(wren);
 		await failSwitch(page);
 		await until('the hidden toast is in history', async () => (await historyCount(wren)) === before + 1);
-		assert.equal(await page.locator('.lopuToast', { hasText: 'Please try again in a moment.' }).count(), 0, 'a turned-off toast does not show');
+		assert.equal(await page.locator('.lopuToast', { hasText: reason }).filter({ hasNotText: 'Turned off' }).count(), 0, 'a turned-off toast does not show');
+
+		// Another failure with the same title is another message.
+		reason = 'The address was not found.';
+		await failSwitch(page);
+		await card(page, reason).waitFor();
+		if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/other-error-still-shows-${width}.png` });
+		await card(page, reason).getByRole('button', { name: /close|dismiss/i }).first().click();
+		reason = 'Please try again in a moment.';
 
 		await page.getByRole('button', { name: 'Undo' }).click();
 		await until('undone', async () => (await call(wren, MUTES)).data.mutes.length === 0);
@@ -222,8 +231,11 @@ try {
 	console.log('PASS history page, reload, Settings list, Turn all back on');
 
 	// Another account in the same browser is not affected.
-	await call(wren, MUTES, { mutes: [{ type: 'toast:error', subType: 'could not update notifications', label: TITLE }] });
 	const shared = await open(wren);
+	await go(shared, '/settings/notifications');
+	await failSwitch(shared);
+	await card(shared, TITLE).getByRole('button', { name: press }).click();
+	await until('saved', async () => (await call(wren, MUTES)).data.mutes.length === 1);
 	await go(shared, '/settings/notifications');
 	await failSwitch(shared);
 	assert.equal(await shared.locator('.lopuToast', { hasText: 'Please try again in a moment.' }).count(), 0);

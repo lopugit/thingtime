@@ -8,7 +8,7 @@ import { safeInternalHref } from '~/utils/notificationDestination';
 // Never retain a URL's bearer key, auth return code or fragment in history. Only
 // the ids that say which chat, thread or comment to open stay in the link.
 const OPENS = ['chat', 'thread', 'comment', 'view'];
-const historyHref = (value: unknown): string | null => {
+export const historyHref = (value: unknown): string | null => {
   const [path, query = ''] = typeof value === 'string' ? value.split('#', 1)[0].split('?') : [''];
   const params = new URLSearchParams(query);
   const kept = OPENS.filter(key => /^[\w-]{1,100}$/.test(params.get(key) || '')).map(key => `${key}=${params.get(key)}`);

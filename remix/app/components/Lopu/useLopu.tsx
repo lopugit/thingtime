@@ -258,7 +258,7 @@ export const useLopu = () => {
 			void saveLopuHistory(user?.id, { ...message, status, link, noticeType: key.type, noticeSubType: key.subType });
 			// Turned off: kept in the history above, never shown.
 			if (isNoticeMuted(user?.id, key)) return undefined;
-			const onTurnOff = user?.id && canTurnOff(key) ? () => dontShowAgain({ key, label: message.title || message.description || '', actorName }) : undefined;
+			const onTurnOff = user?.id && canTurnOff(key) ? () => dontShowAgain({ key, label: [message.title, status === 'error' && message.description].filter(Boolean).join(': ') || message.description || '', actorName }) : undefined;
       return toast({
         duration,
         ...lopuToastPlacement(),

@@ -9106,6 +9106,24 @@ default` unsets it, and runtime usage reports the effective cap. A custom
       At 390px, the temporary drawer leaves notifications readable and dismissible
       without horizontal overflow. Check both page top and bottom.
 
+## Questions and connection messages (`notifications/questions.ts`, `/api/v1/notifications/send`)
+
+- [ ] Report `askQuestion` for a prepared task, then send the same request again.
+      The workspace owner gets one notification: the task Character's display
+      name, "has a question about “<task>”" and the question. No other account
+      gets one. A click opens the task page at 1280 and 360 px.
+- [ ] Report `answerQuestion` for it. The notification is read, and no second one
+      appears.
+- [ ] Mention somebody from a Character with a generated username. The stored
+      `actorName`, the push title and the email show the display name.
+- [ ] Mint a token with only **Send notifications to your own account** and POST
+      to `/api/v1/notifications/send`. The bell shows Connection “<token name>”.
+      The same `requestId` answers `duplicate: true` and adds nothing.
+- [ ] A token without the permission, a browser session, a token limited to what
+      it created, an outside link and a `recipientId` field are each refused.
+- [ ] "Don't show again" on that notification offers this connection only, or all
+      messages from connections.
+
 ## Don't show again (`schemas/notificationMutes.ts`, `components/Notifications/NoticeMuteHost.tsx`, `/api/v1/notifications/mutes`)
 
 - [ ] `npm --prefix remix run test:notifications` and, on a running local stack,
@@ -9115,6 +9133,9 @@ default` unsets it, and runtime usage reports the effective cap. A custom
 - [ ] A press on a message from the app closes it and shows "Turned off" with
       Undo and no "Don't show again". The same message fired again does not show,
       but is in `/notifications`. Undo brings it back.
+- [ ] Turning off one error leaves every other error on: two failures with the
+      title "That didn’t work" and different reasons, or from two Actions, are
+      two messages.
 - [ ] A press on a comment, message, follow or other notification from a person
       opens a dialog with tick boxes and nothing ticked. Ticking "All …" with
       another box says that it covers the rest. Turn off stays disabled until a

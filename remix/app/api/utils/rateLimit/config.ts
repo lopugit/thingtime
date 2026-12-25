@@ -159,6 +159,8 @@ export const RATE_LIMIT_DEFAULTS: RateLimitConfig = {
   'notifications.list': { limit: 120, windowMs: 60_000, enabled: true },
   'notifications.read': { limit: 60, windowMs: 60_000, enabled: true },
   'notifications.record': { limit: 120, windowMs: 60_000, enabled: true },
+  // a connection rings its own account's phone: every token of one account shares this window
+  'notifications.send': { limit: 20, windowMs: 3_600_000, enabled: true },
   'timeline.read': { limit: 240, windowMs: 60_000, enabled: true },
   'timeline.write': { limit: 240, windowMs: 60_000, enabled: true },
   'timeline.explain': { limit: 20, windowMs: 600_000, enabled: true },

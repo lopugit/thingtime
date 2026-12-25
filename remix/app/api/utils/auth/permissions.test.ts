@@ -29,8 +29,9 @@ test('rows have unique keys and unique ids per screen', () => {
   }
 });
 
-test('capabilities are exact on both screens under the same id', () => {
-  for (const row of PERMISSION_ROWS.filter((entry) => entry.token?.capability)) {
+test('capabilities offered on both screens are exact under the same id', () => {
+  assert.deepEqual(PERMISSION_ROWS.filter((row) => row.token?.capability && !row.app).map((row) => row.key), ['notifications.send'], 'token screens only');
+  for (const row of PERMISSION_ROWS.filter((entry) => entry.token?.capability && entry.app)) {
     assert.equal(row.app?.id, row.token?.id, row.key);
     assert.equal(row.app?.exact, true, row.key);
   }

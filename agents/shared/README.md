@@ -239,8 +239,9 @@ coordinate_thingtime_agent_task({
   new and when an existing post is updated. A retry with the same `requestId`
   and inputs does not notify twice.
 - The notification shows only the first 140 characters of the text, and it
-  names the sender by the Character's generated username. Start the text with
-  `@lopu`, the chat title and what is needed.
+  names the sender by the Character's display name (by its generated username
+  before `api.agent-reporting` 1.4.0). Start the text with `@lopu`, the chat
+  title and what is needed.
 - The text says which chat (its title), what is needed in one sentence, the
   exact words to reply or the click to make, and what stays blocked until
   then. No secrets, tokens, codes, file contents or another person's data.
@@ -265,25 +266,34 @@ coordinate_thingtime_agent_task({
   failure once and do not retry in a loop.
 - It does not replace the completion report, and it is not for routine status.
 
-What does not work today (checked 25 December 2026), and must not be worked
-around:
+Better ways, once they are live. Check that the origin's
+`/.well-known/thingtime-capabilities.json` lists the version named here. Until
+it does, the mention recipe above is the way, and it stays the fallback.
 
-- Only @lopu is connected to the MCP in the Claude desktop app. A post, comment
-  or reaction made as @lopu never notifies @lopu.
-- The saved `askQuestion` Action saves a question record and notifies nobody.
-  A saved Action run notifies only the identity that ran it.
+1. **The chat has a reporting binding** (`api.agent-reporting` 1.4.0): save the
+   question with `report_thingtime_agent_task` and the `askQuestion` Action,
+   status `open`. The workspace owner gets one notification with the task's
+   display name, the task title and the question, and a click opens the task.
+   Report the answer with `answerQuestion`; that marks the notification read.
+   Put what is needed and the exact words to reply first, because a phone shows
+   about 140 characters.
+2. **The chat has no reporting binding** (`api.notifications-send` 1.0.0): call
+   `send_thingtime_notification` with a new `requestId`, a title and a text. The
+   connection needs the permission **Send notifications to your own account**
+   (`notifications.send`). It starts unticked, and existing connections do not
+   gain it: the owner ticks it when they reconnect. The notification names the
+   connection, so say in the title which chat is waiting.
+
+Use one way for each question, never two. The rules above on when to notify,
+what to say and what to leave out apply to every way.
+
+What does not work, and must not be worked around:
+
+- A post, comment or reaction made as @lopu never notifies @lopu.
+- A connection can notify only its own account, never another person.
 - The MCP has no Messenger tool, and a task Character cannot send a message.
 - More than one post per task needs `publish_thingtime_agent_post` and the
-  `agents.publish` permission, which the connection does not have.
-- The notification names the sender by the Character's generated username,
-  not its display name.
-
-The general fix, for the Lead Dev to build in the one `thingtime` MCP: a
-question saved through the reporting workspace notifies the workspace owner,
-with the task's display name as the sender and a link to the task, and
-answering it clears the notification. That is one general rule, "a question
-addressed to a user notifies that user", not a new tool for approvals. Until
-then the mention recipe above is the way.
+  `agents.publish` permission.
 
 ### One chat, one state file, one set of instructions per role
 
