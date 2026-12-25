@@ -2,7 +2,18 @@ import { createHash } from 'node:crypto';
 import { getHomeThingsCollection } from '../mongodb/collections';
 import { redactNotificationText } from '../errors/adminDiagnostic';
 import { isNoticeSubType, isNoticeType } from '~/schemas/notificationMutes';
-import { notificationDoc, safeInternalHref, SYSTEM_NOTIFICATION_ACTOR } from './notifications';
+import { notificationDoc, SYSTEM_NOTIFICATION_ACTOR } from './notifications';
+import { safeInternalHref } from '~/utils/notificationDestination';
+
+// Never retain a URL's bearer key, auth return code or fragment in history. Only
+// the ids that say which chat, thread or comment to open stay in the link.
+const OPENS = ['chat', 'thread', 'comment', 'view'];
+const historyHref = (value: unknown): string | null => {
+  const [path, query = ''] = typeof value === 'string' ? value.split('#', 1)[0].split('?') : [''];
+  const params = new URLSearchParams(query);
+  const kept = OPENS.filter(key => /^[\w-]{1,100}$/.test(params.get(key) || '')).map(key => `${key}=${params.get(key)}`);
+  return safeInternalHref(kept.length ? `${path}?${kept.join('&')}` : path);
+};
 
 // Client messages are explicitly NOT authoritative action/login audit events.
 // Account + event UUID fences retries, including retries after an account switch.
@@ -19,8 +30,7 @@ export const parseNotificationMessage = (userId: string, body: any) => {
   if (body.noticeSubType !== undefined && (body.noticeType === undefined || !isNoticeSubType(body.noticeSubType))) return null;
   const title = redactNotificationText(body.title);
   const description = body.description ? redactNotificationText(body.description) : '';
-  // Never retain a URL's bearer key, auth return code or fragment in history.
-  const href = safeInternalHref(body.href?.split(/[?#]/, 1)[0]);
+  const href = historyHref(body.href);
   return { title, description, href, noticeType: (body.noticeType as string) || null, noticeSubType: (body.noticeSubType as string) || null, status: body.status as 'success' | 'error' | 'info' | 'warning',
     id: `notification-message-${createHash('sha256').update(JSON.stringify([userId, body.eventId])).digest('hex')}` };
 };

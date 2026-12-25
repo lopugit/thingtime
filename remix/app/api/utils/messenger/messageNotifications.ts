@@ -5,6 +5,7 @@ import { findUsersByIds, findUsersByUsernames } from '../auth/users';
 import { characterAccountLive } from '../auth/characterSession';
 import { emitNotificationOnce, type EmitNotificationInput } from '../notifications/notifications';
 import { canonicalMentionUsername, extractMentionUsernames } from '~/utils/mentions';
+import { chatPath } from '~/utils/notificationDestination';
 
 type Access = (userId: string, chatId: string) => Promise<any>;
 const RECIPIENT_BATCH_SIZE = 32;
@@ -31,7 +32,6 @@ const mentionsOf = (message: any): Set<string> => {
 };
 const mentionsUser = (message: any, user: any): boolean =>
   typeof user?.username === 'string' && !!user.username && mentionsOf(message).has(canonicalMentionUsername(user.username));
-const chatHref = (chatId: string) => `/messages?chat=${encodeURIComponent(chatId)}`;
 const actorOf = (senderId: string, actor: any) => ({
   id: senderId,
   username: 'username' in actor && typeof actor.username === 'string' ? actor.username : null,
@@ -84,7 +84,7 @@ export const notifyChatMessage = (senderId: string, messageId: string, access: A
               const mentioned = state === 'active' && mentionsUser(initial, target) && mentionsUser(message, target);
               return { recipientId, type: state === 'pending' ? 'chat-request' : mentioned ? 'mention' : 'chat-message',
                 actor: actorOf(senderId, actor),
-                targetId: chatId, href: state === 'pending' ? '/messages?view=requests' : chatHref(chatId),
+                targetId: chatId, href: state === 'pending' ? '/messages?view=requests' : chatPath(chatId, message.crystal?.threadRootId),
                 historyOnly: !mentioned && recipient.member.crystal?.muted === true };
             }, input => input.type === 'chat-request' ? JSON.stringify(['chat-request', chatId, recipientId, requestMembershipId]) : undefined);
           }));
@@ -129,7 +129,7 @@ export const notifyChatMessageMentionEdit = (senderId: string, messageId: string
           const target = users.find((row: any) => String(row._id) === recipientId);
           if (!actor || !target || !mentionsUser(message, target)) return null;
           if (!(await characterAccountLive(actor)) || !(await characterAccountLive(target))) return null;
-          return { recipientId, type: 'mention', actor: actorOf(senderId, actor), targetId: chatId, href: chatHref(chatId) };
+          return { recipientId, type: 'mention', actor: actorOf(senderId, actor), targetId: chatId, href: chatPath(chatId, message.crystal?.threadRootId) };
         });
       }
     } catch {

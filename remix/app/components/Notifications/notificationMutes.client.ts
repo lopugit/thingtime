@@ -116,7 +116,11 @@ export const turnOnNotices = async (userId: string, which: string[] | 'all'): Pr
 	try {
 		await send('DELETE', which === 'all' ? { all: true } : { ids: which });
 		changes++;
-		if (owner === userId) announce(userId);
+		if (owner === userId) {
+			// A read that ended before the server deleted them put these rows back.
+			publish(mutes.filter((mute) => !removed.some((gone) => gone.id === mute.id)));
+			announce(userId);
+		}
 	} catch (error) {
 		if (owner === userId) publish([...mutes, ...removed].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
 		throw error;

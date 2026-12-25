@@ -4,11 +4,12 @@ import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { SharedMediaProvider } from '~/components/Sharing/SharedMedia';
 import React from 'react';
 import { Box, Button, Center, Flex, Spinner, Text } from '@chakra-ui/react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ArrowLeft } from 'lucide-react';
 
 import { useApi } from '~/hooks/useApi';
 import { PostCard } from '~/components/Feed/PostCard';
+import { useFocusComment } from '~/components/Feed/useFocusComment';
 import { useViewTracking } from '~/components/Feed/useViewTracking';
 import { mergeReactionOverlay } from '~/components/Feed/reactionOverlay';
 import { RAINBOW_TEXT } from '~/theme/rainbow';
@@ -37,6 +38,8 @@ export const PostPage = () => {
   const api = useApi();
   const user = useCurrentUser();
   const navigate = useNavigate();
+  const { search } = useLocation();
+  const focusComment = useFocusComment();
 
   const [data, setData] = React.useState<ThingResponse | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -57,6 +60,8 @@ export const PostPage = () => {
       .get({ id: id || '', key: linkKey || undefined, sharedRoot: sharedRoot || undefined })
       .then((resp: any) => {
         if (cancelled) return;
+        // a comment can answer any Thing: one that is not a post has its own page
+        if (!resp.post && resp.thing) return navigate(`/thing/${encodeURIComponent(resp.thing.id)}${search}`, { replace: true });
         setData({
           post: resp.post ? mergeReactionOverlay(startedAt, resp.post) : null,
           parent: resp.parent ? mergeReactionOverlay(startedAt, resp.parent) : null,
@@ -190,7 +195,7 @@ export const PostPage = () => {
 
         {!loading && post && (
           <Box ref={(element: HTMLDivElement | null) => observeView(element, post.id)}>
-            <PostCard post={post} onChanged={handleChanged} defaultCommentsOpen allowFullWidth />
+            <PostCard post={post} onChanged={handleChanged} defaultCommentsOpen allowFullWidth focusComment={focusComment} />
           </Box>
         )}
       </Flex>

@@ -13561,7 +13561,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // Includes the 1.6.2 APNs collapse-identifier fix.
     // 1.7.0 adds lopu-message for scheduled conversation updates.
     // 1.10.0 adds agent-request (system) — additive.
-    // 1.11.0 leaves out what "Don't show again" turned off (never from
+    // 1.11.0: a chat row for a thread reply names its thread in href; leaves out what "Don't show again" turned off (never from
     // history=1) and adds noticeType / noticeSubType — additive.
     featureVersion: '1.11.0',
     contractVersion: '1.11.0',
@@ -13570,7 +13570,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     endpoint: '/api/v1/notifications',
     summary: 'Your searchable notification history. Add history=1 to include all records regardless of delivery settings; the default bell view still applies preferences.',
     detail:
-      'Version 1.9.0 adds private chat-message and chat-request notifications with actor-only copy, durable idempotent history and email opt-in. Notifications are server-minted things (new followers, friend requests/accepts, comments, ' +
+      'Version 1.11.0: the href of a thread reply is /messages?chat=<id>&thread=<root message id>. For a comment, reply or mention in a comment, targetId is the comment and postId is what it was written on: /post/<postId>?comment=<targetId> shows it. Version 1.9.0 adds private chat-message and chat-request notifications with actor-only copy, durable idempotent history and email opt-in. Notifications are server-minted things (new followers, friend requests/accepts, comments, ' +
       'replies, reactions, shares, @mentions, capped posts-from-followed/friends fan-out, and subspace ' +
       'moderation: subspace-join-request, subspace-join-accepted, subspace-post-removed, ' +
       'subspace-report, subspace-role, subspace-ban) plus SYSTEM ' +
@@ -13701,10 +13701,11 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     title: 'Save an in-app notification',
     endpoint: '/api/v1/notifications/record',
     // 1.1.0 adds the toast's optional noticeType and noticeSubType, for "Don't show again".
+    // It also keeps the ids of a chat, thread or comment link.
     featureVersion: '1.1.0',
     contractVersion: '1.1.0',
     summary: 'Save a private system-message for the authenticated account, without another popup, push or email.',
-    detail: 'Body: userId (must equal the current account), eventId (UUID v4 reused only for transport retries), title (1–400 characters), description (optional, up to 48000 characters), status (success/error/info/warning), href (optional internal path), noticeType and noticeSubType (optional since 1.1.0: the identity of the toast, which GET /api/v1/notifications returns and POST /api/v1/notifications/mutes takes as type and subType; the row itself stays a system-message). Unknown fields are rejected. The server fixes actor, type, owner and creation time; clients cannot forge login-success or action-run records. Credential-like content is redacted and URL queries/fragments are dropped. Retries are idempotent and never overwrite a record or reset read state. Anonymous requests are refused, and rate limits bound ingestion. A successful response confirms the database write.',
+    detail: 'Body: userId (must equal the current account), eventId (UUID v4 reused only for transport retries), title (1–400 characters), description (optional, up to 48000 characters), status (success/error/info/warning), href (optional internal path), noticeType and noticeSubType (optional since 1.1.0: the identity of the toast, which GET /api/v1/notifications returns and POST /api/v1/notifications/mutes takes as type and subType; the row itself stays a system-message). Unknown fields are rejected. The server fixes actor, type, owner and creation time; clients cannot forge login-success or action-run records. Credential-like content is redacted and URL fragments and queries are dropped, except the ids in chat, thread, comment and view (version 1.1.0), so the saved message opens the same place. Retries are idempotent and never overwrite a record or reset read state. Anonymous requests are refused, and rate limits bound ingestion. A successful response confirms the database write.',
     auth: { mode: 'session', description: 'Requires the authenticated first-party account; app/PAT credentials remain default-denied.' },
     methods: ['POST'],
     steps: ['Negotiate api.notifications-record 1.0.0 at this origin; 1.1.0 before sending noticeType or noticeSubType.', 'POST the message and a new UUID for each event; reuse that UUID on retries.', 'Read it with GET /api/v1/notifications?history=1&category=system.'],

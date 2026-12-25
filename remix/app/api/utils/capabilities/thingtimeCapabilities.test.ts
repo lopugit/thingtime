@@ -315,6 +315,7 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
   assert.equal(manifest.features['api.subspaces-delete']?.version, '1.3.0');
   // S4 review: post-removed / ban rows carry the subspace's mod team as actor (1.2.0, additive)
   // 1.10.0 adds the agent-request system type (additive)
+  // 1.11.0: a thread reply names its thread in href, and what "Don't show again" turned off is left out (additive)
   assert.equal(manifest.features['api.notifications-list']?.version, '1.11.0');
   assert.equal(manifest.features['api.notifications-settings']?.version, '1.11.0');
   assert.equal(manifest.features['api.notifications-record']?.version, '1.1.0');

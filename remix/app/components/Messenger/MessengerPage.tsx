@@ -1,7 +1,7 @@
 import { subscribeBackgroundRefresh } from '~/hooks/backgroundRefresh';
 import React from 'react';
 import { Box, Button, Checkbox, Flex } from '@chakra-ui/react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { LopuChatView } from '../Lopu/LopuChatView';
 import { useLopu } from '../Lopu/useLopu';
@@ -62,6 +62,7 @@ export const MessengerPage = () => {
   const electron = useElectronDesktop();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const locationKey = useLocation().key;
 
 	const [mode, setMode] = React.useState<MessengerMode>(() => (readLocalCache<MessengerMode>(modeKey(userId)) === 'slack' ? 'slack' : 'messenger'));
   const [lopuPreference, setLopuPreference] = React.useState(() => ({
@@ -135,17 +136,27 @@ export const MessengerPage = () => {
     };
   }, [refresh, userId]);
 
-  // deep links stay shareable: ?chat= opens a conversation, ?view=requests
-  // (the drawer's Requests entry) opens the requests pane
+  // deep links stay shareable: ?chat= opens a conversation (&thread= its
+  // thread), ?view=requests (the drawer's Requests entry) opens the requests
+  // pane. A request notification sends both: the chat opens once it is accepted.
+  const linkedChat = searchParams.get('chat');
+  const linkedThread = searchParams.get('thread');
+  const linksRequests = searchParams.get('view') === 'requests';
+  const linkedChatListed = !!linkedChat && chats.some((c) => c.id === linkedChat);
   React.useEffect(() => {
-    const fromUrl = searchParams.get('chat');
-    if (fromUrl && fromUrl !== selectedChatId) setSelectedChatId(fromUrl);
-    if (searchParams.get('view') === 'requests') {
+    if (linksRequests && !linkedChatListed) {
       setShowRequests(true);
       setSelectedChatId(null);
+    } else if (linkedChat) {
+      setShowRequests(false);
+      setSelectedChatId(linkedChat);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams]);
+    // a chat newer than this list: read the list now, not at the next poll
+    if (linkedChat && !linkedChatListed) window.dispatchEvent(new Event(MESSENGER_REFRESH_EVENT));
+  }, [linkedChat, linksRequests, linkedChatListed, locationKey]);
+  // A new object per navigation, so the same link opens its thread again.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const openThread = React.useMemo(() => ({ id: linkedThread }), [linkedThread, locationKey]);
 
   const selectChat = (chat: ChatSummary | string | null) => {
     const id = typeof chat === 'string' ? chat : chat?.id || null;
@@ -333,6 +344,7 @@ export const MessengerPage = () => {
   ) : selectedChat ? (
     <ChatView
       key={selectedChat.id}
+      openThread={selectedChat.id === linkedChat ? openThread : undefined}
       api={api}
       chatSummary={selectedChat}
       mode={mode}

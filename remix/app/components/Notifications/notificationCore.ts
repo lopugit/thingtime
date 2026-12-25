@@ -6,9 +6,9 @@ import {
   notificationCategoryOf,
   type NotificationCategory,
   type NotificationType,
-  subspaceNotificationDetail,
-  subspaceSlugFromNotificationPreview
+  subspaceNotificationDetail
 } from '~/schemas/registry';
+import { notificationDestination } from '~/utils/notificationDestination';
 
 // Pure client-side vocabulary shared by the nav bell, Settings →
 // Notifications, and the /notifications history page: per-type copy, the row
@@ -161,20 +161,8 @@ export const notificationHeadline = (item: NotificationItem): { actor: string | 
   return { actor: item.actorName || item.actorUsername || 'Someone', text: notificationVerb(item) };
 };
 
-const isInternalPath = (value: unknown): value is string => typeof value === 'string' && value.startsWith('/') && !value.startsWith('//');
-
-// Click-through: a system note's own path, else the post, else the actor.
-export const notificationHref = (item: NotificationItem): string | null => {
-  if (isInternalPath(item.href)) return item.href;
-  if (item.postId) return `/post/${encodeURIComponent(item.postId)}`;
-  // subspace-scoped rows deep-link to the subspace (the slug leads the preview)
-  if (item.type.startsWith('subspace-')) {
-    const slug = subspaceSlugFromNotificationPreview(item.preview);
-    if (slug) return `/s/${encodeURIComponent(slug)}`;
-  }
-  if (item.actorUsername) return `/profile/${encodeURIComponent(item.actorUsername)}`;
-  return null;
-};
+// Click-through: see utils/notificationDestination.ts, shared with push and email.
+export const notificationHref = (item: NotificationItem): string => notificationDestination(item);
 
 // ── history page filters ─────────────────────────────────────────────────────
 
