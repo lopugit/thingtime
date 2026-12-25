@@ -96,11 +96,16 @@ function bareText(text: string): string {
 // takes an object with one of the other keys for its keyframes.
 const EMOTION_KEY = /label$|^(anim|styles|__emotion_styles)$/i;
 
+/** Chakra's names for screen widths: the value of one stands for the value of its parent. */
+export const isBreakpointName = (key: string): boolean => /^(base|sm|md|lg|xl|2xl)$/.test(key);
+
+/** A property or a breakpoint, which may hold text. Every other key opens a block. */
+export const isStyleName = (key: string): boolean => /^(--)?[a-z_][a-z0-9_-]*$/i.test(key) || VENDOR_PROPERTIES.has(key) || isBreakpointName(key);
+
 /** Whether a key of a Chakra style object stays in its own element: a property,
  * a breakpoint, a condition, or a selector for this element or what is in it. */
 export const isOwnStyleKey = (key: string): boolean => {
-	if (/^(--)?[a-z_][a-z0-9_-]*$/i.test(key)) return !EMOTION_KEY.test(key);
-	if (VENDOR_PROPERTIES.has(key)) return true;
+	if (isStyleName(key)) return !EMOTION_KEY.test(key);
 	if (/[{};\\]|\/\*/.test(key)) return false;
 	const parts = topLevelSelectors(key);
 	if (!parts) return false;

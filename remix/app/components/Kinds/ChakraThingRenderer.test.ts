@@ -45,7 +45,8 @@ test('a drawn block styles nothing outside it', () => {
 });
 
 test('nothing is added to the class name of a block', () => {
-	for (const props of [{ sx: { label: 'x,dialog' } }, { sx: { content: '"label:x,dialog"' } }, { css: { '--label': 'x,dialog' } }]) assert.ok(!draw({ ...props, color: 'red' }).includes('dialog'), JSON.stringify(props));
+	for (const props of [{ sx: { label: 'x,dialog' } }, { sx: { content: '"label:x,dialog"' } }, { css: { '--label': 'x,dialog' } },
+		...['& label', '> label', '& .mylabel', '& label:hover', '@media label'].flatMap((key) => ['x,dialog', ['x,dialog'], { base: 'x,dialog' }, [{ base: ['x,dialog'] }], { base: { md: 'x,dialog' } }].flatMap((value) => [{ sx: { [key]: value } }, { css: { [key]: value } }, { sx: { _hover: { [key]: value } } }]))]) assert.ok(!draw({ ...props, color: 'red' }).includes('dialog'), JSON.stringify(props));
 	assert.deepEqual(typographyFromCss({ color: 'a;--a:label:x,dialog', 'font-size': '12px' }), { fontSize: '12px' });
 });
 
@@ -58,6 +59,8 @@ test('a block stays in the flow, however its position is written', () => {
 
 test('ordinary styles and texts are kept', () => {
 	assert.match(draw({ sx: { '& > *': { marginTop: '7px' } } }), /margin-top:7px/);
+	assert.match(draw({ sx: { '& label': { marginTop: '7px' }, '& label:hover': { base: { marginTop: '8px' }, md: { marginTop: '9px' } } } }), /label\{margin-top:7px;\}.*label:hover\{margin-top:8px;\}.*label:hover\{margin-top:9px;\}/s);
+	assert.match(draw({ marginTop: { base: '7px', '2xl': '9px' } }), /margin-top:7px.*margin-top:9px/s);
 	assert.match(draw({ sx: { listStyleImage: 'url("data:image/svg+xml;utf8,a")' } }), /data:image\/svg\+xml;utf8,a/);
 	assert.ok(draw({ isLoading: true, loadingText: "Don't close" }, 'Button').includes('Don&#x27;t close'));
 	const texts = draw({ title: 'One; two {three}', 'aria-label': 'a; b' });

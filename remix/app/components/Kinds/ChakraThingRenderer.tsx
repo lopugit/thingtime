@@ -1,7 +1,7 @@
 import { ComponentChange } from '../Builder/ComponentChange';
 import { ComponentMenu } from '../Builder/ComponentMenu';
 import { ComponentStyle } from '../Builder/ComponentStyle';
-import { isInFlowPosition, isOwnStyleKey, isOwnStyleValue } from '../Builder/componentStyleRules';
+import { isBreakpointName, isInFlowPosition, isOwnStyleKey, isOwnStyleValue, isStyleName } from '../Builder/componentStyleRules';
 import { ComponentCollection } from '../Builder/ComponentCollection';
 import { ComponentDragSource, ComponentDropTarget } from '../Builder/ComponentDrag';
 import { ComponentSelect } from '../Builder/ComponentSelect';
@@ -190,28 +190,29 @@ const scrubPositionValue = (value: unknown): unknown => {
 // prop into a style by its own rules, so every other prop is held to CSS.
 const TEXT_PROPS = /^(aria-.+|data-.+|id|className|title|alt|name|value|defaultValue|label|loadingText|summary|abbr|placeholder|lang|role|rel|target|download|type)$/;
 
-const sanitizeValue = (value: unknown, depth: number, css: boolean): unknown => {
-	if (typeof value === 'string') return isSafeCssText(value) && (!css || isOwnStyleValue(value)) ? value : undefined;
-	if (typeof value === 'number' || typeof value === 'boolean') return value;
+// `block`: this belongs to a selector or a condition, which holds only an object. Text
+// there would be printed as a declaration with the selector for its name.
+const sanitizeValue = (value: unknown, depth: number, css: boolean, block = false): unknown => {
+	if (value === null || typeof value !== 'object') {
+		if (block) return undefined;
+		if (typeof value === 'string') return isSafeCssText(value) && (!css || isOwnStyleValue(value)) ? value : undefined;
+		return typeof value === 'number' || typeof value === 'boolean' ? value : undefined;
+	}
+	if (depth >= MAX_PROP_DEPTH) return undefined;
 	if (Array.isArray(value)) {
-		if (depth >= MAX_PROP_DEPTH) return undefined;
-		const out = value.map((entry) => sanitizeValue(entry, depth + 1, css)).filter((entry) => entry !== undefined);
+		const out = value.map((entry) => sanitizeValue(entry, depth + 1, css, block)).filter((entry) => entry !== undefined);
 		return out.length ? out : undefined;
 	}
-	if (value && typeof value === 'object') {
-		// responsive values ({ base, md }), sx blocks, pseudo props (_hover)
-		if (depth >= MAX_PROP_DEPTH) return undefined;
-		const out: Record<string, unknown> = {};
-		Object.entries(value as Record<string, unknown>).forEach(([key, entry]) => {
-			if (isEventHandlerProp(key) || BLOCKED_PROPS.has(key) || (css && !isOwnStyleKey(key))) return;
-			let sanitized = sanitizeValue(entry, depth + 1, css);
-			// nested position (sx / style / pseudo / selector blocks)
-			if (POSITION_PROPS.has(key)) sanitized = scrubPositionValue(sanitized);
-			if (sanitized !== undefined) out[key] = sanitized;
-		});
-		return Object.keys(out).length ? out : undefined;
-	}
-	return undefined;
+	// responsive values ({ base, md }), sx blocks, pseudo props (_hover)
+	const out: Record<string, unknown> = {};
+	Object.entries(value as Record<string, unknown>).forEach(([key, entry]) => {
+		if (isEventHandlerProp(key) || BLOCKED_PROPS.has(key) || (css && !isOwnStyleKey(key))) return;
+		let sanitized = sanitizeValue(entry, depth + 1, css, css && (!isStyleName(key) || (block && isBreakpointName(key))));
+		// nested position (sx / style / pseudo / selector blocks)
+		if (POSITION_PROPS.has(key)) sanitized = scrubPositionValue(sanitized);
+		if (sanitized !== undefined) out[key] = sanitized;
+	});
+	return Object.keys(out).length ? out : undefined;
 };
 
 const sanitizeProps = (props: unknown): Record<string, unknown> => {
