@@ -9,6 +9,8 @@ export type RouteHours = {
 	/** Everything, including the drive back, is done by then. */
 	end: number;
 	breakSeconds: number;
+	/** Two or more, in order, from `start` to `end`: the only hours of this day in which somebody drives or works. */
+	windows?: { start: number; end: number }[];
 };
 export type RouteDayRules = RouteHours & {
 	returnToStart: boolean;
@@ -53,6 +55,15 @@ const ROUNDS = 100;
 const HOT = 0.3;
 const COLD = 0.01;
 
+/** The working time between two moments of a day. */
+export const workingTime = ({ start, end, windows }: RouteHours, from = start, to = end) => windows
+	? windows.reduce((sum, window) => sum + Math.max(0, Math.min(to, window.end) - Math.max(from, window.start)), 0) : to - from;
+/** The first moment from `from` on with this much time in one piece, or Infinity: no drive, stop or break is split between two windows. */
+const soonest = ({ windows }: RouteHours, from: number, needed: number) => {
+	if (!windows) return from;
+	const window = windows.find(({ start, end }) => Math.max(from, start) + needed <= end + EPSILON);
+	return window ? Math.max(from, window.start) : Infinity;
+};
 const isDated = ({ firstDay, lastDay, onDays }: RouteStop) => firstDay !== undefined || lastDay !== undefined || onDays !== undefined;
 /** Does this request use a schedule field: listed days, dates of stops or levels? The others were promised the replies of 1.5.0, so they keep its search too. */
 const hasSchedule = ({ priorityMode, stops }: RouteProblem, { each }: RouteDayRules) => priorityMode === 'tiered' || !!each || stops.some(isDated);
@@ -99,8 +110,8 @@ function sortDays(days: RouteDayRules): { days: RouteDayRules; kinds: DayKinds }
 	const kinds: DayKinds = new Map();
 	const known = new Map<string, RouteHours>();
 	const each = days.each.slice(0, days.maxDays).map((hours, day) => {
-		const { start, end, breakSeconds } = hours;
-		const key = [start, end, breakSeconds].join();
+		const { start, end, breakSeconds, windows = [] } = hours;
+		const key = [start, end, breakSeconds, ...windows.flatMap(window => [window.start, window.end])].join();
 		const same = known.get(key) ?? hours;
 		if (same === hours) { known.set(key, hours); kinds.set(hours, []); }
 		kinds.get(same)!.push(day);
@@ -169,7 +180,7 @@ export function planRouteDays(problem: RouteProblem, rulesOfDays: RouteDayRules,
 	const level = (index: number) => problem.priorityMode === 'strict' ? stops[index].priority ?? Infinity : planned[index];
 	const starts = order.filter(index => !follows.has(index) && !(fixedEnd && index === n - 1) && level(index) === level(order[0]));
 	const closing = (index: number) => stops[index].windowEnd ?? Infinity;
-	const soonest = starts.reduce((a, b) => closing(b) < closing(a) ? b : a, starts[0]);
+	const tightest = starts.reduce((a, b) => closing(b) < closing(a) ? b : a, starts[0]);
 	const open = starts.find(index => (stops[index].windowStart ?? 0) <= days.start && closing(index) === Infinity);
 	// Close to everybody first: there may not be time for all of them.
 	if (thorough) {
@@ -186,7 +197,7 @@ export function planRouteDays(problem: RouteProblem, rulesOfDays: RouteDayRules,
 	const forTrial = { ...forDays, budgetMs: thorough ? budgetMs / START_SHARE : budgetMs, ranOut: undefined, worked: (work: number) => { spent += work; } };
 	let best = order;
 	let bestScore: number[] | null = null;
-	for (const start of [...new Set([order[0], soonest, open ?? order[0], ...starts])].slice(0, tries)) {
+	for (const start of [...new Set([order[0], tightest, open ?? order[0], ...starts])].slice(0, tries)) {
 		if (spent > budgetMs / START_SHARE * WORK_PER_MS) break;
 		if (bestScore && now() > deadline) { ranOut?.(); break; }
 		const from = [start, ...order.filter(index => index !== start)];
@@ -215,11 +226,11 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 	const after: number[][] = stops.map(() => []);
 	const before: number[][] = stops.map(() => []);
 	for (const [first, second] of rules) { after[first].push(second); before[second].push(first); }
-	const length = days.end - days.start;
+	const length = workingTime(days);
 	const homeward = (from: number) => days.returnToStart ? seconds[from][base] : 0;
 
 	// Days are all alike and always used from the first one on, unless hours, dates or levels tell them apart.
-	const varied = !!days.each && [...kinds.keys()].some(hours => hours.start !== days.start || hours.end !== days.end || hours.breakSeconds !== days.breakSeconds);
+	const varied = !!days.each && [...kinds.keys()].some(hours => hours.start !== days.start || hours.end !== days.end || hours.breakSeconds !== days.breakSeconds || hours.windows !== days.windows);
 	const scheduled = tiered || varied || stops.some(isDated);
 	const thorough = hasSchedule(problem, days);
 	const dayCount = Math.min(days.maxDays, days.each?.length ?? Infinity);
@@ -244,18 +255,20 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 		let cost = 0;
 		let at = base;
 		let breakStart: number | undefined;
-		const rest = () => { breakStart = clock; clock += hours.breakSeconds; };
+		const rest = () => { breakStart = soonest(hours, clock, hours.breakSeconds); clock = breakStart + hours.breakSeconds; };
 		const visit = (index: number) => {
 			const { location } = stops[index];
 			const travel = seconds[at][location];
-			const arrive = clock + travel;
-			const start = Math.max(arrive, opens[index]);
+			const arrive = soonest(hours, clock, travel) + travel;
+			const start = soonest(hours, Math.max(arrive, opens[index]), service[index]);
+			const wait = workingTime(hours, arrive, start);
 			clock = start + service[index];
 			// Nights are not counted, so a later day costs a priority stop one working day.
-			cost += travel + WAIT_WEIGHT * (start - arrive) + (pull[index] && pull[index] * (day * length + arrive - hours.start));
-			if (arrive > closes[index] + EPSILON) cost = days.lateAllowed ? cost + LATE_WEIGHT * (arrive - closes[index]) : Infinity;
+			cost += travel + WAIT_WEIGHT * wait + (pull[index] && pull[index] * (day * length + workingTime(hours, hours.start, arrive)));
+			// Somebody who is there in time can still have to wait for the next working hours.
+			if (start > closes[index] + EPSILON) cost = days.lateAllowed ? cost + LATE_WEIGHT * (start - closes[index]) : Infinity;
 			if (day === givenDay[index] && arrive > latest[index] + EPSILON) cost = Infinity;
-			out?.visits.push({ stop: index, arrive, start, depart: clock, wait: start - arrive, late: 0, travel, meters: meters[at][location] });
+			out?.visits.push({ stop: index, arrive, start, depart: clock, wait, late: 0, travel, meters: meters[at][location] });
 			at = location;
 			// The break follows the first stop finished in the second half of the day.
 			if (hours.breakSeconds && breakStart === undefined && clock >= middle) rest();
@@ -263,7 +276,7 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 		if (withHome) visit(home);
 		for (const index of list) visit(index);
 		if (hours.breakSeconds && breakStart === undefined) rest();
-		clock += homeward(at);
+		clock = soonest(hours, clock, homeward(at)) + homeward(at);
 		if (out) {
 			out.finish = clock;
 			if (breakStart !== undefined) out.breakStart = breakStart;
@@ -299,7 +312,7 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 		});
 		if (!fits.length) {
 			const { location } = stops[index];
-			return allHours.every(hours => seconds[base][location] + service[index] + hours.breakSeconds + homeward(location) > hours.end - hours.start + EPSILON) ? 'too-long' : 'window';
+			return allHours.every(hours => [seconds[base][location], service[index], hours.breakSeconds, homeward(location)].reduce((clock, part) => soonest(hours, clock, part) + part, hours.start) > hours.end + EPSILON) ? 'too-long' : 'window';
 		}
 		roomy[index] = fits.length === allHours.length ? allHours : fits;
 		const day = fitting(index, 0);
@@ -310,8 +323,8 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 		guard?.step();
 		const { start, end, breakSeconds } = hours;
 		const { location } = stops[index];
-		const begin = Math.max(opens[index], start + seconds[base][location], start + (end - start) / 2 + breakSeconds);
-		return breakSeconds > 0 && begin <= closes[index] + EPSILON && begin + service[index] + homeward(location) <= end + EPSILON && nextWith(hours, index, 0) < Infinity;
+		const begin = soonest(hours, Math.max(opens[index], start + seconds[base][location], start + (end - start) / 2 + breakSeconds), service[index]);
+		return breakSeconds > 0 && begin <= closes[index] + EPSILON && soonest(hours, begin + service[index], homeward(location)) + homeward(location) <= end + EPSILON && nextWith(hours, index, 0) < Infinity;
 	});
 	// Stops no day can take, whatever else happens, and those that need another stop to take the break.
 	const reasons = new Map<number, UnassignedReason>();
@@ -372,8 +385,8 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 		let from = base;
 		for (const index of list) { reach[day].push(reach[day].at(-1)! + seconds[from][stops[index].location]); from = stops[index].location; }
 		whole[day] = reach[day].at(-1)! + homeward(from);
-		const { start, end, breakSeconds } = days.each?.[nth[day]] ?? days;
-		spare[day] = list.reduce((time, index) => time - service[index], end - start - breakSeconds - (withHome(day) ? service[home] : 0)) - whole[day];
+		const hours = days.each?.[nth[day]] ?? days;
+		spare[day] = list.reduce((time, index) => time - service[index], workingTime(hours) - hours.breakSeconds - (withHome(day) ? service[home] : 0)) - whole[day];
 	};
 	const load = (lists: number[][], unplaced: number[], numbers = lists.map((_, day) => day)) => {
 		plan = [];
@@ -686,6 +699,7 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 	/**
 	 * Reorders one day with the single-route solver. Returns whether the day changed. `forMs`, its share of
 	 * the budget, is counted work: a share of the clock would be a few milliseconds, which any pause uses up.
+	 * shortcut: that solver does not know the windows of a day, so price() can refuse its order. Teach it when days with windows drive too much.
 	 */
 	const reorder = (day: number, atMost: number, rank?: Int32Array, forMs = shareMs / REORDER_SHARE / plan.length) => {
 		const list = plan[day];
@@ -820,7 +834,7 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 			if (skipsDay(true)) best(); else keep();
 		};
 		const served = (list: number[]) => list.reduce((sum, index) => sum + service[index], 0);
-		const fewest = served(placed) / Math.max(...allHours.map(hours => hours.end - hours.start - hours.breakSeconds));
+		const fewest = served(placed) / Math.max(...allHours.map(hours => workingTime(hours) - hours.breakSeconds));
 
 		// First do without a day: the stops of the one with the least work have to fit in the others.
 		for (let fewer = true; fewer && plan.length - 1 >= fewest;) {
@@ -924,9 +938,9 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 	const planLevel = (members: number[]) => {
 		setDue(members);
 		if (scheduled) members.sort(byImportance);
-		// With windows the cut can open needless days, so fewer days win. Without, less driving wins,
+		// With windows, of stops or of the day, the cut can open needless days, so fewer days win. Without, less driving wins,
 		// but never for an extra day.
-		const windowed = members.some(index => opens[index] > days.start || closes[index] < days.end);
+		const windowed = !!days.windows || members.some(index => opens[index] > days.start || closes[index] < days.end);
 		const start = save();
 		const share = workLimit;
 		if (thorough) workLimit = roomLimit = work + (share - work) / EXCHANGE_SHARE;

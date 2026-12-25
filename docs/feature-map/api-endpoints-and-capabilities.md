@@ -1268,6 +1268,10 @@ solver, run `benchmark:route-quality` with the seeds of
 tune on. 1.7.2 gives the long route its full search again where its order decides
 the plan: with priorities in `prefer` mode, and when there can only be one day.
 
+`api.maps` 1.9.0 adds `days.windows`: several working windows a day, also for one
+date of `days.dates`. `windowHours()` in `mapbox.ts` checks them, and `soonest()` in
+`routeDays.ts` starts each drive, stop and break in the first window with room for it.
+
 `api.things` 1.49.0 also adds ordered authenticated `ids` JSON-array exact reads
 on the existing GET endpoint. Missing/denied/protected positions are null;
 canonical ACLs and projections are shared with single reads. This remains a

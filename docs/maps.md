@@ -167,7 +167,8 @@ leaves from the start point. It also selects Thingtime's own solver.
 | --- | --- |
 | `dayStart` | `HH:MM`; defaults to `departAt`, and replaces it when both are sent. |
 | `dayEnd` | `HH:MM`, after `dayStart` and at most 24 hours later. |
-| `maxMinutesPerDay` | Longest day, up to 1440. With `dayEnd`, the earlier bound applies. One of the two is required. |
+| `maxMinutesPerDay` | Longest day, up to 1440. With `dayEnd`, the earlier bound applies. One of the two, or `windows`, is required. |
+| `windows` | Several working windows a day, instead of the three fields above: see [several windows a day](#several-windows-a-day-apimaps-190) (1.9.0). |
 | `breakMinutes` | One break per day, inside the hours. It follows the first stop finished in the second half of the available day, or the last stop of a shorter day. |
 | `returnToStart` | Drive back each day, inside the hours. Defaults to `roundtrip`. |
 | `maxDays` | Most days to use. Absent means no limit. |
@@ -225,6 +226,48 @@ With soft priorities the order of the whole route decides which stops stay out
 when the days are too few. From 1.7.2 on it is searched as long as before 1.7.1,
 and whole days change places when that brings important stops forward.
 
+### Several windows a day (api.maps 1.9.0)
+
+`days.windows` lists the working windows of a day, for example a morning and an
+evening:
+
+```json
+{
+  "windows": [{ "start": "07:00", "end": "11:00" }, { "start": "16:00", "end": "19:00" }],
+  "dates": ["2027-01-04", { "date": "2027-01-05", "windows": [{ "start": "08:00", "end": "12:00" }] }]
+}
+```
+
+The rule: every drive, every stop with its buffer, the break and the drive back
+happens inside a window, and none of them is split between two windows. What does
+not fit into the rest of a window begins in the first later window that has room
+for it. The time between two windows is off. A drive can end one window and its
+stop begin the next.
+
+- `windows` replaces `dayStart`, `dayEnd` and `maxMinutesPerDay`. Sending `windows`
+  with one of them, in `days` or in one entry of `days.dates`, returns 400. An
+  entry with `windows` replaces the hours of `days` for its date, and an entry with
+  one of the three fields replaces the `windows` of `days`; it then needs a `dayEnd`
+  or `maxMinutesPerDay` of its own. `departAt` is not used.
+- The list may be in any order and needs at least one window. Windows may touch but
+  not overlap. The first starts before 24:00, and all of them together span at most
+  24 hours, so `25:00` is one in the morning. Anything else returns 400. One window
+  is the same as `dayStart` and `dayEnd`.
+- `breakMinutes`: time off of at least that long is the break, and the day gets no
+  other. When all time off is shorter, the break is planned as on any day: after
+  the first stop finished in the second half of the time from the first start to the
+  last end, inside a window. Then `days[].break` is in the reply.
+- The arrival window of a stop holds for the moment its work starts: a stop that is
+  reached in time, but cannot start before its window closes, goes to another day.
+- A stop is `too-long` when its drive, its work or the drive back does not fit into
+  any window of a day.
+- The reply has the same fields. `days[].start` is the start of the first window,
+  and `end` is when the day is over. `waitMinutes` and `freeMinutes` count working
+  time only, so they leave out the time off. Between two stops, `arrive` can be
+  later than `depart` plus the drive, because the drive waited for the next window.
+- A client must negotiate `api.maps` 1.9.0 before it sends `windows`. An older
+  server ignores them, and returns 400 when there are no other hours.
+
 ### Free days, must-do dates and priority levels (api.maps 1.6.0)
 
 All of these fields are optional additions to `optimize`. A request without them
@@ -243,7 +286,8 @@ replaces `startDate` and `skipWeekdays`; sending both returns 400. An entry is
 }
 ```
 
-An entry may set `dayStart`, `dayEnd`, `maxMinutesPerDay` and `breakMinutes`. A
+An entry may set `dayStart`, `dayEnd`, `maxMinutesPerDay` and `breakMinutes`, or
+[`windows`](#several-windows-a-day-apimaps-190) instead of the first three. A
 field it leaves out keeps the value from `days`. A day ends at the earlier of
 `dayEnd` and `dayStart` plus `maxMinutesPerDay`. With `maxDays`, only the
 earliest dates are used. A repeated or invalid date returns 400, and so does an

@@ -47,19 +47,25 @@ const checkRoutePlan = (input: RouteProblem, rules: RouteDayRules, plan: RouteDa
 		let clock = start;
 		let at = input.stops[day.from ?? day.visits[0].stop].location;
 		let rested = 0;
-		const rest = () => { if (day.breakStart !== undefined && !rested && Math.abs(day.breakStart - clock) < 1e-6) { rested = breakSeconds; clock += rested; } };
+		const { windows = [{ start, end }] } = rules.each?.[day.day] ?? rules;
+		/** When something of this length is done, begun as early as one of the windows lets it. */
+		const done = (from: number, needed: number) => Math.min(...windows.map(window => Math.max(from, window.start) + needed).filter((until, at) => until <= windows[at].end + 1e-6));
+		// After the first stop finished in the second half of the day, or after the last one.
+		const rest = (last: boolean) => { if (breakSeconds && !rested && (last || clock >= (start + end) / 2)) { rested = breakSeconds; clock = done(clock, rested); assert.ok(Math.abs(day.breakStart! + rested - clock) < 1e-6, `${label}: break`); } };
 		for (const visit of day.visits) {
 			const stop = input.stops[visit.stop];
-			assert.ok(Math.abs(visit.arrive - clock - input.seconds[at][stop.location]) < 1e-6, `${label}: times follow the travel table`);
-			assert.ok(visit.arrive <= (stop.windowEnd ?? Infinity) + 1e-6 && visit.start >= (stop.windowStart ?? 0), `${label}: window`);
+			assert.ok(Math.abs(visit.arrive - done(clock, input.seconds[at][stop.location])) < 1e-6, `${label}: times follow the travel table`);
+			assert.ok(Math.abs(visit.depart - done(Math.max(visit.arrive, stop.windowStart ?? 0), visit.depart - visit.start)) < 1e-6, `${label}: starts as soon as it fits`);
+			assert.ok(visit.wait <= visit.start - visit.arrive + 1e-6 && (rules.windows || rules.each || Math.abs(visit.wait - visit.start + visit.arrive) < 1e-6), `${label}: waits`);
+			assert.ok(visit.start <= (stop.windowEnd ?? Infinity) + 1e-6 && visit.start >= (stop.windowStart ?? 0), `${label}: window`);
 			assert.ok(day.day >= (stop.firstDay ?? 0) && day.day <= (stop.lastDay ?? Infinity) && (stop.onDays?.includes(day.day) ?? true), `${label}: stop ${visit.stop} on day ${day.day}`);
 			clock = visit.start + (stop.serviceSeconds ?? 0) + (stop.bufferSeconds ?? 0);
 			assert.equal(visit.depart, clock);
 			at = stop.location;
-			rest();
+			rest(visit === day.visits.at(-1));
 		}
 		assert.equal(rested, breakSeconds, `${label}: break`);
-		if (rules.returnToStart) clock += day.returnLeg!.travel;
+		if (rules.returnToStart) clock = done(clock, day.returnLeg!.travel);
 		assert.ok(Math.abs(day.finish - clock) < 1e-6 && clock <= end + 1e-6, `${label}: inside the hours`);
 	}
 	const placed = new Set(order);
@@ -101,6 +107,32 @@ test('51 clustered half-hour stops become full days that drive no more than cutt
 		}
 		assert.ok(planTotal < cutTotal * 0.97, `${planTotal} against ${cutTotal}`);
 	}
+});
+
+test('windows of a day: drives and stops wait for the next one, and time off is no waiting', () => {
+	const working = (...windows: [number, number][]) => ({ start: windows[0][0] * HOUR, end: windows.at(-1)![1] * HOUR, windows: windows.map(([start, end]) => ({ start: start * HOUR, end: end * HOUR })) });
+	const line = (...stops: Partial<RouteStop>[]) => problem([[0, 0], ...stops.map((_, index): [number, number] => [(index + 1) * HOUR / 2, 0])], { rules: stops.slice(1).map((_, index): [number, number] => [index + 1, index + 2]) }, [{}, ...stops]);
+	const times = (plan: RouteDayPlan) => plan.days.map(day => [...day.visits.flatMap(visit => visit.stop ? [[visit.arrive / HOUR, visit.start / HOUR, visit.depart / HOUR, visit.wait / HOUR]] : []), day.finish / HOUR]);
+	// Half an hour to the first job, two and a half hours of work, half an hour to the next, which does not fit before noon.
+	const input = line({ serviceSeconds: 2.5 * HOUR }, { serviceSeconds: 2 * HOUR });
+	const split = hours(working([8, 12], [14, 18]));
+	assert.deepEqual(times(planRouteDays(input, split, steady)), [[[8.5, 8.5, 11, 0], [11.5, 14, 16, 0.5], 17]]);
+	// A drive that does not fit waits as well.
+	assert.deepEqual(times(planRouteDays(line({ serviceSeconds: 3.25 * HOUR }, { serviceSeconds: 2 * HOUR }), split, steady)), [[[8.5, 8.5, 11.75, 0], [14.5, 14.5, 16.5, 0], 17.5]]);
+	// Coming home has to fit into a window too: that would be 18:15, so three jobs need a second day.
+	assert.equal(planRouteDays(line({ serviceSeconds: 2.5 * HOUR }, { serviceSeconds: 2 * HOUR }, { serviceSeconds: HOUR / 4 }), split, steady).days.length, 2);
+	// Six hours of work are fine in ten hours, but not in two pieces of four and five.
+	assert.deepEqual(planRouteDays(line({ serviceSeconds: 6 * HOUR }), hours(working([7, 11], [12, 17])), steady).unassigned, [{ stop: 1, reason: 'too-long' }]);
+	// Somebody is only there until 13:00, so after the time off is too late.
+	assert.deepEqual(planRouteDays(line({ serviceSeconds: 3 * HOUR, windowStart: 10 * HOUR, windowEnd: 13 * HOUR }), split, steady).unassigned, [{ stop: 1, reason: 'window' }]);
+	// Until 14:00 is just in time.
+	assert.deepEqual(times(planRouteDays(line({ serviceSeconds: 3 * HOUR, windowStart: 10 * HOUR, windowEnd: 14 * HOUR }), split, steady)), [[[8.5, 14, 17, 3.5], 17.5]]);
+	// A break inside a window, for time off that is too short to be one.
+	const short = planRouteDays(line({ serviceSeconds: 2.5 * HOUR }, { serviceSeconds: 2 * HOUR }), hours({ ...working([8, 12], [12.25, 18]), breakSeconds: HOUR / 2 }), steady);
+	assert.deepEqual([short.days.length, short.days[0].breakStart! / HOUR, short.days[0].finish / HOUR], [1, 14.25, 15.75]);
+	// The same windows on two listed days are one kind of day, other windows are another.
+	const each = [working([8, 12], [14, 18]), working([8, 12], [14, 18]), working([8, 10], [16, 18])].map(day => ({ ...day, breakSeconds: 0 }));
+	assert.deepEqual(planRouteDays(line(...[3, 3, 2.5].map(work => ({ serviceSeconds: work * HOUR }))), hours({ ...each[0], each }), steady).days.map(day => ids(day).filter(Boolean).length), [2, 1]);
 });
 
 test('hours, windows, rules, priorities, breaks and ends hold on random routes', () => {
@@ -508,6 +540,31 @@ test('schedules hold every hard constraint on random routes in every mode', () =
 		assert.deepEqual(planRouteDays(input, days, { ...steady, budgetMs: 50 }), plan, `seed ${seed}: the same request gives the same plan`);
 	}
 	assert.ok(reasons.has('date') && reasons.has('max-days'));
+});
+
+test('days with several windows hold every hard constraint on random routes in every mode', () => {
+	let later = 0;
+	for (let seed = 1; seed <= 48 * FUZZ; seed++) {
+		const random = seeded(seed + 5000);
+		// Strict: a free start may have a day of its own after less important stops.
+		const options = { priorityMode: (['tiered', 'prefer', 'strict'] as const)[seed % 3], fixedStart: seed % 3 === 2 || seed % 5 !== 0, fixedEnd: seed % 4 === 0, tolerance: { days: seed % 2, ...(seed % 7 ? {} : { seconds: 900 }) } };
+		const { input, rules } = randomSchedule(seed, 8 + seed % 20, 2 + seed % 4, seed % 2 ? 0.3 : 0, options);
+		if (options.fixedEnd) for (const field of ['onDays', 'firstDay', 'lastDay'] as const) delete input.stops.at(-1)![field];
+		if (findRouteConflict(input)) continue;
+		const day = (): RouteHours => {
+			let clock = (6 + random() * 3) * HOUR;
+			const windows = Array.from({ length: 2 + Math.floor(random() * 2) }, () => { const start = clock; const end = start + (1.5 + random() * 3.5) * HOUR; clock = end + random() * 3 * HOUR; return { start, end }; });
+			return { start: windows[0].start, end: windows.at(-1)!.end, breakSeconds: random() < 0.3 ? 1800 : 0, windows };
+		};
+		// One day in four has one window, like a day without `windows`. Every other route has no listed days: the older search, unless something is dated or tiered.
+		const each = rules.each!.map((plain, at) => at % 4 === 3 ? plain : day());
+		const days = seed % 2 ? { ...rules, ...each[0], each } : { ...rules, ...day(), each: undefined, maxDays: seed % 8 ? Infinity : 2 };
+		const plan = planRouteDays(input, days, { ...steady, budgetMs: 50 });
+		checkRoutePlan(input, days, plan, `seed ${seed}`);
+		later += plan.days.filter(({ day: number, visits }) => { const { windows } = days.each?.[number] ?? days; return windows && visits.some(({ start }) => start >= windows[1].start); }).length;
+		assert.deepEqual(planRouteDays(input, days, { ...steady, budgetMs: 50 }), plan, `seed ${seed}: the same request gives the same plan`);
+	}
+	assert.ok(later > 48, `${later} days go on after the first window`);
 });
 
 test('tiered: lower levels push no stop out, or past its place without them and the tolerance', () => {

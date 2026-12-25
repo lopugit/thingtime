@@ -13,6 +13,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-25: **Planned routes can have several working windows a day.** With
+  `days.windows`, for example 07:00 to 11:00 and 16:00 to 19:00, `optimize` puts
+  every drive and stop inside a window and keeps the time in between free. A date
+  can have windows of its own. Without the field nothing changes
+  (`api.maps` 1.9.0). **Claude (AI)**
 - 2026-12-25: **Health checks for unknown addresses no longer start a function.**
   On Thingtime's own hosts the CDN now answers `400` for a `targetOrigin` that
   the server does not know. The status panel works as before. Linked deployments
