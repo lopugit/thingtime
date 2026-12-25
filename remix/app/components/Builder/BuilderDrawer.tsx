@@ -1095,9 +1095,12 @@ const BlockInspector = ({
       </Text>
      ) : null}
 
-					<Text color="var(--tt-muted, #9a9aa6)" fontFamily="var(--tt-font-mono, ui-monospace, monospace)" fontSize="10px">
-						🧩 {block.component}
-					</Text>
+					{/* The heading names a Component the page can resolve. This line shows a reference it cannot. */}
+					{component ? null : (
+						<Text color="var(--tt-muted, #9a9aa6)" fontFamily="var(--tt-font-mono, ui-monospace, monospace)" fontSize="10px">
+							🧩 {block.component}
+						</Text>
+					)}
 					{component ? <ComponentArgumentsSection draft={draft} block={block} component={component} specs={specs} patch={patch} /> : null}
 				</>
 			) : null}
@@ -1328,7 +1331,8 @@ export const BuilderDrawer = (props: {
 				</Box>
 			</Flex>
 
-			<Flex flexDirection="column" rowGap={4} padding={4} flex="1" minHeight={0} overflowY="auto" paddingBottom={props.footerSpace} sx={{ '& > *': { flexShrink: 0 } }}>
+			{/* The drawer keeps its own scroll: reaching its end must not scroll the page behind it. */}
+			<Flex flexDirection="column" rowGap={4} padding={4} flex="1" minHeight={0} overflowY="auto" overscrollBehavior="contain" paddingBottom={props.footerSpace} sx={{ '& > *': { flexShrink: 0 } }}>
 				{props.onSelectBlock ? <FieldRow label="Blocks"><Select aria-label="Select block" value={props.selectedId || ''} onChange={e=>props.onSelectBlock?.(e.target.value)}>
      <option value="">Select a block…</option>
      {(() => { const rows:React.ReactNode[]=[]; const queue=draft.blocks.map(block=>({block,depth:0})).reverse(); while(queue.length) { const {block,depth}=queue.pop()!; rows.push(<option key={block.id} value={block.id}>{'· '.repeat(depth)}{blockLabel(block, block.type==='component' ? draft.componentsByRef[block.component || '']?.crystal?.name : undefined)}</option>); if(block.children) for(const child of [...block.children].reverse()) queue.push({block:child,depth:depth+1}); } return rows; })()}

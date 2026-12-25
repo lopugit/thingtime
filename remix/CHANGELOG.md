@@ -13,6 +13,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-26: **The app shell loads its pages in one request.** Every page load
+  asked separately for the app layout, the navbar and the drawer, and three times
+  for the drawer's menu, and most of it again on each return to the window. They
+  now go together: `GET /api/v1/webpages/resolve?ids=<id>,<id>` answers each page
+  exactly as `?id=` does, with its own status (`api.webpages-resolve` 1.46.0). An
+  older server still gets single reads, and the page that you open keeps its own.
 - 2026-12-25: **Questions about runs and page data have a dialog of their own.**
   "Run this Action?", "Let this app save in your account?" and "Load what was
   shared with you?" open in the same dialog as a content review. The first one

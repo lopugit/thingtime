@@ -10,6 +10,7 @@ import { BUILDER_SAVE_REQUIREMENTS, requiresEditableBlockContract, requiresEdita
 import { bindingsForBlocks } from '../../timeline/componentBindings';
 import React from 'react';
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
+import { readWebpageAnswer, readWebpageTogether, type WebpageReader } from './webpageReads';
 
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
@@ -68,7 +69,10 @@ export type WebpageLoadResult =
 	| { status: 'missing' }
 	| { status: 'error' };
 
-export const loadWebpageClient = async (target: WebpageTarget, signal?: AbortSignal): Promise<WebpageLoadResult> => {
+/** `together` is for the pages of the app shell: the read shares one request with
+ * the others that are asked for at the same moment (webpageReads.ts). A page that
+ * a person opened leaves it out and never waits for the shell. */
+export const loadWebpageClient = async (target: WebpageTarget, signal?: AbortSignal, together?: WebpageReader & { ahead?: boolean }): Promise<WebpageLoadResult> => {
 	// SiteBlocksHost resolves EVERY route a signed-in viewer lands on, and many
 	// of them can never be a siteRoute: /post/<id>, /docs/api/<group>/<docId>
 	// and the `*` thing-tree catch-all routinely carry characters the server
@@ -78,10 +82,11 @@ export const loadWebpageClient = async (target: WebpageTarget, signal?: AbortSig
 	if (target.kind === 'path' && (target.path.length > MAX_WEBPAGE_ROUTE_CHARS || !WEBPAGE_ROUTE_PATTERN.test(target.path))) return { status: 'missing' };
 	try {
 		await requireThingtimeCapability('api.webpages-resolve', CONTENT_EXECUTION_READ_REQUIREMENTS['api.webpages-resolve']);
-		const response = await fetch(`/api/v1/webpages/resolve?${targetQuery(target)}`, { credentials: 'include', signal });
-		if ([400, 401, 403, 404].includes(response.status)) return { status: 'missing' };
-		if (!response.ok) return { status: 'error' };
-		const data = await response.json();
+		const { status, body: data } = together && target.kind === 'id' && !target.key
+			? await readWebpageTogether(target.id, together, { signal, ahead: together.ahead })
+			: await fetch(`/api/v1/webpages/resolve?${targetQuery(target)}`, { credentials: 'include', signal }).then(readWebpageAnswer);
+		if ([400, 401, 403, 404].includes(status)) return { status: 'missing' };
+		if (status < 200 || status > 299) return { status: 'error' };
 		if (data?.ok !== true || !Object.prototype.hasOwnProperty.call(data, 'page')) return { status: 'error' };
 		if (usesSourceInputReferences(data)) await requireThingtimeCapability('api.webpages-resolve', SOURCE_INPUT_REFERENCE_REQUIREMENTS['api.webpages-resolve']);
 		if (usesComponentArgumentBindings(data)) await requireThingtimeCapability('api.webpages-resolve', COMPONENT_ARGUMENT_BINDING_REQUIREMENTS['api.webpages-resolve']);
