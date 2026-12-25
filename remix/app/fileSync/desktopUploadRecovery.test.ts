@@ -20,7 +20,7 @@ if (!process.execArgv.includes('--experimental-test-module-mocks')) {
 		const result = spawnSync(process.execPath, ['--experimental-test-module-mocks', '--import', 'tsx', '--test', fileURLToPath(import.meta.url)], {
 			cwd: process.cwd(),
 			encoding: 'utf8',
-			timeout: 30_000,
+			timeout: 180_000, // a guard against a hang: 8 s alone, longer on a busy computer
 			env: childEnvironment
 		});
 		assert.equal(result.status, 0, result.stdout + result.stderr);
