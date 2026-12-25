@@ -1,17 +1,17 @@
 # Graph Report - source  (2026-12-25)
 
 ## Corpus Check
-- 6772 files · ~12,315,656 words
+- 6772 files · ~12,315,886 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 129 file(s) not represented in the graph (top: (none) 37, .css 18, .plist 11)
 
 ## Summary
-- 68098 nodes · 203510 edges · 2131 communities (1433 shown, 698 thin omitted)
+- 68098 nodes · 203514 edges · 2131 communities (1433 shown, 698 thin omitted)
 - Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 10315 edges (avg confidence: 0.87)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `cc263b85`
+- Built from commit: `f57539c6`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -8298,6 +8298,8 @@ Nodes (4): Social Card Renderer, Social Card Endpoint, Social Preview Model, Soc
   PRs/assets/timeline-published-components/restore-mobile.png · relation: references
 - `Storage admission error correction` → `Transient native-fixture settings POST 503`  [AMBIGUOUS]
   PRs/1397-codex-device-location-history-private-device-location-and-alerts.md · relation: conceptually_related_to
+- `Environment Gateway and Index Lifecycle` → `Commander.app`  [AMBIGUOUS]
+  TESTING.md · relation: conceptually_related_to
 - `Bundled Page Design Mockup` → `Flashy SaaS Theme Design Image`  [AMBIGUOUS]
   docs/design/claude-design-mockup-v1/index.html · relation: semantically_similar_to
 - `Library Examples Catalog` → `Thingtime Isolated Map SDK Page`  [AMBIGUOUS]
@@ -8314,8 +8316,6 @@ Nodes (4): Social Card Renderer, Social Card Endpoint, Social Preview Model, Soc
   docs/feature-map/attachments-and-media.md · relation: conceptually_related_to
 - `Thingtime Commander Raycast Extension` → `Command Icon Image`  [AMBIGUOUS]
   Commander/extensions/raycast/assets/command-icon.png · relation: references
-- `Commander.app` → `Environment Gateway and Index Lifecycle`  [AMBIGUOUS]
-  TESTING.md · relation: conceptually_related_to
 - `Thingtime Pink Logo Master (SVG)` → `Thingtime Confetti Tile Pattern 2048x2048`  [AMBIGUOUS]
   remix/public/branding/presskit/thingtime-confetti-pattern-2048x2048.png · relation: conceptually_related_to
 
@@ -8334,7 +8334,7 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `remoteSyncProtocol.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.023518469306404464 - nodes in this community are weakly interconnected._
 - **Why does `FileSyncOwnerScope` connect `FileSyncOwnerScope` to `NativeBackgroundPhotoUpload`, `NativeDeferredUpload`, `MobileSyncStaging`, `MobileDeviceDiagnosticOutbox`, `Sendable`, `MobileFolderInventory`, `MobileFolderStore`, `ReadGuard`, `Foundation`, `MobileDeviceDiagnostics`, `LiDARUploadOutbox`, `mobile-sync-editor.browser.tsx`, `Mac download staging stream (2026-10-17)`, `XCTestCase`, `ManagedFileReplica`, `Error`, `SystemMetricsService`, `.performFolderRequest`?**
-  _High betweenness centrality (0.061) - this node is a cross-community bridge._
+  _High betweenness centrality (0.060) - this node is a cross-community bridge._
 - **Should `json` be split into smaller, more focused modules?**
   _Cohesion score 0.013012484687361535 - nodes in this community are weakly interconnected._
 
