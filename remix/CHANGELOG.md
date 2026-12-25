@@ -17,6 +17,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   exact older version numbers and limits that Thingtime no longer sets. A newer
   compatible version no longer fails them. No product change. — Claude (AI)
 
+- 2026-12-26: **A page stays in place while its setup Action runs.** The small
+  spinner took a line of its own, so the page sat 32 px lower until the Action
+  finished and a press could land on the wrong control. It now lies over the top
+  of the page. — Claude (AI)
 - 2026-12-26: **The access-token check script passes again.** Eight of its checks
   in `verify-pat-tokens.mjs` expected older answers for hidden links, large bodies
   and private Things. No product change. — Claude (AI)

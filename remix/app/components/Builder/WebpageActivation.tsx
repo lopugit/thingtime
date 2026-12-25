@@ -260,16 +260,18 @@ export function WebpageActivation({ binding, revision, scheduleRevision, refresh
 
 	const state = visibleState?.identity === identity && (visibleState.binding === bindingKey || visibleState.rereading) ? visibleState : null;
 	if (!state || state.phase === 'done' || state.waits) return null;
+	// Over the page, without a height of its own: the page does not move when the run starts or ends.
+	if (state.phase === 'running') return (
+		<Flex position="relative" zIndex={1} height={0} flexShrink={0} justify="center" pointerEvents="none">
+			<Flex as="span" role="status" aria-label="Preparing this page" position="absolute" top="4px" p="4px" borderRadius="full" bg="var(--tt-surface, #fafafb)">
+				<Spinner size="xs" aria-hidden sx={{ '@media (prefers-reduced-motion: reduce)': { animation: 'none' } }} />
+			</Flex>
+		</Flex>
+	);
 	return (
 		<Flex align="center" gap={2} px={3} py={1} wrap="wrap">
-			{state.phase === 'running' ? (
-				<span role="status" aria-label="Preparing this page"><Spinner size="xs" aria-hidden sx={{ '@media (prefers-reduced-motion: reduce)': { animation: 'none' } }} /></span>
-			) : (
-				<>
-					<Text role="status" fontSize="sm">{state.scheduleChanged ? 'The page schedule changed. Refresh it to continue.' : 'Couldn’t run the page setup.'}</Text>
-					{state.attempts < 2 && <Button size="xs" variant="ghost" onClick={() => retry.current?.()}>Retry</Button>}
-				</>
-			)}
+			<Text role="status" fontSize="sm">{state.scheduleChanged ? 'The page schedule changed. Refresh it to continue.' : 'Couldn’t run the page setup.'}</Text>
+			{state.attempts < 2 && <Button size="xs" variant="ghost" onClick={() => retry.current?.()}>Retry</Button>}
 		</Flex>
 	);
 }
