@@ -13,6 +13,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-26: **A notifications page saved before "Don't show again" has the
+  link too.** A copy of the Thingtime notifications page keeps the row it was
+  saved with, so older copies had no link. The app now draws the link under each
+  row of such a copy without changing what is saved. The Builder opens the copy
+  with the link as its own element, says what was added, and Save keeps it. A
+  copy whose owner deleted the link stays without it
+  (`schemas/thingtimeApp/savedPageAdditions.ts`). — Claude (AI)
+
 - 2026-12-26: **A request in the first seconds of a release waits instead of
   failing.** The network can name the previous deployment a little longer than
   the first fix allowed for. The new deployment now waits up to three seconds for

@@ -26,6 +26,7 @@ import { buildComponentsByRef, type ComponentsByRef, type ComponentThingLike } f
 import type { WebpageBlock, WebpageCrystal, WebpageSaveOptions } from './webpageBlocks';
 import { useTimelineDraft } from '~/timeline/useTimelineDraft';
 import { repairAppLayoutBlocks } from '~/schemas/thingtimeApp/appLayout';
+import { savedPageAdditions, withSavedPageAdditions } from '~/schemas/thingtimeApp/savedPageAdditions';
 import type { DrawnDocuments } from '~/utils/contentReview';
 import type { TimelineEvent } from '~/timeline/contract';
 import { useTimelineSession } from '~/timeline/TimelineProvider';
@@ -263,6 +264,23 @@ export const withComponentFence = (fences: Record<string, string | undefined>, c
 export const componentWrites = (edits: Record<string, ComponentCrystalEdit>, fences: Record<string, string | undefined>) =>
 	Object.entries(edits).map(([componentId, edit]) => ({ componentId, edit, expectedUpdatedAt: fences[componentId] }));
 
+/** What Save writes to Components: the owner's edits, and for a Component they
+ * did not edit, what a newer build added to its template (savedPageAdditions),
+ * fenced on the copy it was added to. An edit of the `render` already holds the
+ * addition, because it was made on the Component as shown. One Component is one
+ * write, so after an edit of another field alone the addition waits for the next Save. */
+export const componentWritesWithAdditions = (
+	edits: Record<string, ComponentCrystalEdit>,
+	fences: Record<string, string | undefined>,
+	additions: Record<string, Record<string, unknown>>,
+	stored: Record<string, { id: string; updatedAt?: string } | null | undefined>
+) => [
+	...componentWrites(edits, fences),
+	...Object.entries(additions)
+		.filter(([componentId]) => !Object.prototype.hasOwnProperty.call(edits, componentId))
+		.map(([componentId, render]) => ({ componentId, edit: { render } as ComponentCrystalEdit, expectedUpdatedAt: Object.values(stored).find((component) => component?.id === componentId)?.updatedAt }))
+];
+
 // A background refresh replaces the draft only when nothing is pending. A
 // pending draft keeps its content and its original save fence.
 export const adoptsRefresh = (state: { hasPage: boolean; targetChanged: boolean; dirty: boolean; componentEdits: Record<string, unknown> }) =>
@@ -466,14 +484,22 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 	const componentsRef = React.useRef<ComponentsByRef>({});
 	const extraDrawnRef = React.useRef(extraDrawn); extraDrawnRef.current = extraDrawn;
 	const drawn = React.useMemo(() => resolved?.drawn && { ...resolved.drawn, ...extraDrawn }, [resolved?.drawn, extraDrawn]);
+	// A viewer's saved app page opens with what a newer build added to its
+	// Components' templates, as the app draws it; written only on Save.
+	const additionsPageKey = resolved?.source === 'user' ? resolved.page?.crystal?.pageKey : undefined;
+	const additions = React.useMemo(
+		() => savedPageAdditions(additionsPageKey, { ...(resolved?.componentsByRef || {}), ...extraComponents }),
+		[additionsPageKey, resolved?.componentsByRef, extraComponents]
+	);
+	const additionsRef = React.useRef(additions); additionsRef.current = additions;
 	const componentsByRef = React.useMemo(() => {
-		const all: ComponentsByRef = { ...(resolved?.componentsByRef || {}), ...extraComponents };
+		const all: ComponentsByRef = withSavedPageAdditions({ ...(resolved?.componentsByRef || {}), ...extraComponents }, additions.renders);
 		if (!Object.keys(componentEdits).length) return all;
 		return Object.fromEntries(Object.entries(all).map(([ref, component]) => [ref,
 			component && Object.prototype.hasOwnProperty.call(componentEdits, component.id)
 				? { ...component, crystal: { ...component.crystal, ...componentEdits[component.id] } }
 				: component]));
-	}, [resolved?.componentsByRef, extraComponents, componentEdits]);
+	}, [resolved?.componentsByRef, extraComponents, componentEdits, additions]);
 	const editComponent = React.useCallback((componentId: string, edit: ComponentCrystalEdit) => {
 		if (scopeRef.current !== scopeKey) return;
 		const stored = Object.values(componentsRef.current).find((component) => component?.id === componentId);
@@ -559,7 +585,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 			const page = current?.page || null;
 			// Component template edits save to their own Component Things first;
 			// a refused write leaves the page and the rest of the draft unsaved.
-			const componentEdits = componentWrites(componentEditsRef.current, componentFencesRef.current);
+			const componentEdits = componentWritesWithAdditions(componentEditsRef.current, componentFencesRef.current, additionsRef.current.renders, componentsRef.current);
 			const viewport = options?.viewport === undefined ? page?.crystal?.viewport : options.viewport;
 			// Checked before the first write, so a refusal leaves nothing half saved.
 			try {
@@ -872,7 +898,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 	}, [resolved, dirty]);
 
 	const savedCrystal = resolved?.page?.crystal;
-	const repaired = React.useMemo(() => repairAppLayoutBlocks(savedCrystal)?.added || [], [savedCrystal]);
+	const repaired = React.useMemo(() => [...(repairAppLayoutBlocks(savedCrystal)?.added || []), ...additions.added], [savedCrystal, additions]);
 
 	return {
 		editorScope: scopeKey,

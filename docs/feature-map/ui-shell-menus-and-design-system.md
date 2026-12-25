@@ -1614,6 +1614,20 @@ words. A Builder notifications row reads `canTurnOff` and `turnedOff`, and runs 
 shell command `notifications.turn-off`. Tests: `test:notifications` and
 `test:notification-mutes:browser`.
 
+A viewer's saved copy of the notifications page keeps the row its template had
+when it was saved, so a copy from before 25 December 2026 has no link in its
+Component. `schemas/thingtimeApp/savedPageAdditions.ts` holds what a newer build
+added to an app page's template, one row per page key;
+`withNotificationsTurnOff` (`notificationsPageComponent.ts`) adds the link as the
+same ordinary elements the built-in row has. `Shell/ShellPageHost.tsx` draws the
+copy with the addition and writes nothing. `Builder/useWebpage.ts` opens it the
+same way, lists it in `repaired` (the "Added since your copy was made" note) and
+writes it to the Component only when the owner saves
+(`componentWritesWithAdditions`). A copy that has the link, or what is left of the
+row after its owner deleted the link, gets nothing. To add a part to another app
+page's template later, add a row there instead of editing saved Things. Tests:
+`test:schemas`, `test:webpages` and `test:notifications-saved-page:browser`.
+
 ## Copy this app
 
 `copy-app` is a Thing verb for pages and app folders (`isCopyableApp`). Every

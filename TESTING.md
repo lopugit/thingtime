@@ -9208,6 +9208,15 @@ default` unsets it, and runtime usage reports the effective cap. A custom
       same browser, and a signed-out visitor, are not affected.
 - [ ] A toast whose title holds a name or a count passes `type: 'toast:<name>'`,
       so one press covers every name.
+- [ ] A notifications page saved before the row had the link (25 December
+      2026) shows "Don't show again" under every row at 360 and 1280 px, and its
+      saved Component is not written by opening the page:
+      `npm --prefix remix run test:schemas`, `test:webpages` and, on a running
+      local stack, `npm --prefix remix run test:notifications-saved-page:browser`
+      pass. In the Builder that page says "Added since your copy was made: “Don’t
+      show again” under each notification", the link is selectable by itself under
+      Elements, and Save writes it to the Component once. A copy whose owner
+      deleted the link does not get it back.
 
 ## Notification history (`/notifications`, `remix/app/components/Notifications/`, `api/utils/notifications/listQuery.ts`)
 

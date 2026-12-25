@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { adoptsRefresh, COMPONENT_CONFLICT_MESSAGE, componentWrites, hasPendingEdits, isOpenPageById, loadWebpageClient, mergeSavedWebpage, pageNeedsSave, requireAppPageRuntime, resolveWebpageClient, saveComponentEdit, withComponentFence, type ResolvedWebpage } from './useWebpage';
+import { adoptsRefresh, COMPONENT_CONFLICT_MESSAGE, componentWrites, componentWritesWithAdditions, hasPendingEdits, isOpenPageById, loadWebpageClient, mergeSavedWebpage, pageNeedsSave, requireAppPageRuntime, resolveWebpageClient, saveComponentEdit, withComponentFence, type ResolvedWebpage } from './useWebpage';
 import { readFileSync } from 'node:fs';
 import { APP_LAYOUT_PAGE_KEY } from '~/schemas/thingtimeApp/appLayout';
 import { MAX_WEBPAGE_ROUTE_CHARS } from '~/schemas/registry';
@@ -243,7 +243,8 @@ test('save, refresh and both editors go through the tested helpers', () => {
 	const read = (name: string) => readFileSync(new URL(name, import.meta.url), 'utf8');
 	const hook = read('./useWebpage.ts');
 	const save = hook.slice(hook.indexOf('const save = React.useCallback'), hook.indexOf('const resetToDefault'));
-	assert.match(save, /componentWrites\(componentEditsRef\.current, componentFencesRef\.current\)/);
+	assert.match(save, /componentWritesWithAdditions\(componentEditsRef\.current, componentFencesRef\.current, additionsRef\.current\.renders, componentsRef\.current\)/);
+	assert.match(hook, /\.\.\.componentWrites\(edits, fences\),/);
 	assert.match(save, /saveComponentEdit\([^;]*expectedUpdatedAt\)/);
 	assert.match(save, /if \(!resp\.ok\) return resp;/);
 	assert.match(save, /if \(!dirtyRef\.current && current\?\.source === 'user' && page && !pageNeedsSave\(page, options\)/);
@@ -277,4 +278,21 @@ test('the address of a named Thing changes without a router navigation', () => {
 	const hook = readFileSync(new URL('../Sharing/useThingAddress.ts', import.meta.url), 'utf8');
 	assert.doesNotMatch(hook, /useNavigate/, 'a navigation starts new page state and drops the setup result (test:url-name-address:browser)');
 	assert.match(hook, /window\.history\.replaceState\(window\.history\.state,/);
+});
+
+test('Save writes what a newer build added to a Component the owner did not edit, fenced on the stored copy', () => {
+	const stored = { 'ref-a': { id: 'c1', updatedAt: '2026-12-20T00:00:00.000Z' }, 'ref-b': { id: 'c2', updatedAt: '2026-12-21T00:00:00.000Z' }, gone: null };
+	const added = { tag: 'div', children: ['with the addition'] };
+	// Nothing added, nothing more to write.
+	assert.deepEqual(componentWritesWithAdditions({ c2: { render: { tag: 'p' } } }, { c2: 'fence' }, {}, stored), componentWrites({ c2: { render: { tag: 'p' } } }, { c2: 'fence' }));
+	// An addition alone is one write, and a copy that changed elsewhere is refused by its fence.
+	assert.deepEqual(componentWritesWithAdditions({}, {}, { c1: added }, stored), [{ componentId: 'c1', edit: { render: added }, expectedUpdatedAt: '2026-12-20T00:00:00.000Z' }]);
+	// The owner's edit was made on the Component as shown, so it is the one write for that Component.
+	const edit = { render: { tag: 'div', children: ['edited'] } };
+	assert.deepEqual(componentWritesWithAdditions({ c1: edit }, { c1: 'fence' }, { c1: added }, stored), [{ componentId: 'c1', edit, expectedUpdatedAt: 'fence' }]);
+	// An edit to one Component and an addition to another are two writes.
+	assert.deepEqual(
+		componentWritesWithAdditions({ c2: edit }, { c2: 'fence' }, { c1: added }, stored).map((write) => write.componentId),
+		['c2', 'c1']
+	);
 });
