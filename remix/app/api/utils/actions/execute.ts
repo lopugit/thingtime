@@ -36,6 +36,7 @@ import { freeHeapBytes } from '../serverWorkGuard';
 import { HOST_RUN_MS, SERVER_HOLD_MS, WorkGuardError, createWorkGuard, type WorkGuard } from '../../../utils/workGuard';
 import { evaluateExpression, type ExpressionContext, type ExpressionLambdaScope } from '~/schemas/actionExpressions';
 import { getThingsCollection } from '../mongodb/collections';
+import { isCustomMongoEndpointActive } from '../mongodb/endpoint';
 import { newThingDoc } from '../messenger/shared';
 import {
 	ACTION_RESERVED_ID_PREFIX,
@@ -1216,6 +1217,8 @@ const executeActionRun = async (
 	if (context?.browserOnly && program.crystal.runtime !== 'browser') return fail(409, 'Use a browser Action when composing browser flows');
 	if (program.crystal.runtime === 'browser') {
 		if (shared || program.ownerId !== viewer.id || viewer.pat || context?.firstPartyActorId !== viewer.id) return fail(403, 'Browser flows require your own Action and a first-party session');
+		// Account routes always answer from the home database, so a browser run works only there.
+		if (isCustomMongoEndpointActive()) return fail(409, 'Browser flows run only on the home database. Select the home database to run this Action');
 		if (request.execution !== 'browser') return fail(409, 'This Action runs in the browser. Use a client supporting api.actions-run 1.7.0');
 		if (browserActionMinimumVersion(program.crystal) !== '1.7.0' && !capabilitySatisfies(typeof request.executionVersion === 'string' ? request.executionVersion : undefined, browserActionMinimumVersion(program.crystal)))
 			return fail(409, `This Action needs a client supporting api.actions-run ${browserActionMinimumVersion(program.crystal)} for its configured limits`);

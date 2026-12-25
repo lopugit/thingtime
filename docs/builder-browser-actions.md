@@ -37,6 +37,8 @@ steps, conditions, expressions, capabilities and limits. The guided server
 builder remains available. New full-program Actions are private by default.
 Request steps require the browser runtime; replace server `things.*` steps with
 requests when changing runtimes. Permissions can be derived from the steps.
+A browser Action runs only while the home database is selected; with another
+database selected the run answers 409 (`api.actions-run` 1.56.1).
 
 ## Browser request program
 
