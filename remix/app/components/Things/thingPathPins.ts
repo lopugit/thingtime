@@ -26,3 +26,8 @@ export function orderPinned<T>(items: T[], ids: string[], getId: (item: T) => st
   const rank = new Map(ids.map((id, index) => [id, index]));
   return [...items].sort((a, b) => (rank.get(getId(a)) ?? Infinity) - (rank.get(getId(b)) ?? Infinity));
 }
+/** Pinned Things that are on no loaded page and are not a device, so each needs a read of its own. */
+export function unlistedPinIds(pinIds: string[], deviceIds: string[], listed: { id: string }[]): string[] {
+  const known = new Set([...deviceIds, ...listed.map(thing => thing.id)]);
+  return [...new Set(pinIds)].filter(id => !known.has(id));
+}

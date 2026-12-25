@@ -104,6 +104,7 @@ const { loader } = await import('../../../routes/api/v1/things/_things.tsx');
 const { searchThings } = await import('./search');
 const readsChildren = (read: any) => !!read.query.targetId;
 const date = new Date('2026-09-21T00:00:00Z');
+const { debugFolderId } = await import('../devices/deviceDiagnosticIdentity');
 const doc = (id: string, extra: any = {}) => ({ shareId: id, ownerId: 'author', thingtime: ['data'], acl: ['tt:all'], crystal: {}, schemaVersion: 2, createdAt: date, updatedAt: date, ...extra });
 const comment = (id: string, extra: any = {}) => doc(id, { thingtime: ['post', 'comment'], targetId: 'root', acl: ['tt:inherit'], crystal: { text: id, richText: { blocks: [{ type: 'paragraph', data: { text: 'Rich text' } }] } }, ...extra });
 const viewer = { id: 'reader', friendIds: new Set<string>(), groupIds: new Set<string>(), subspaceRoles: new Map() };
@@ -399,6 +400,16 @@ test('offset pages skip authorized rows only and hydrate one content window', as
   for (const invalid of [{ offset: -1 }, { offset: 1.5 }, { offset: 0, cursor: 'x' }]) assert.equal((await listThings(viewer, invalid)).ok, false);
 });
 
+
+test('count and offset pages include the Debug folder of its owner, and of nobody else', async () => {
+  const debugOrigin = 'https://thingtime.test', folder = (ownerId: string) => doc(debugFolderId(ownerId, debugOrigin), { ownerId, thingtime: ['folder'], acl: ['tt:user'], libraryHidden: true, crystal: { name: 'Debug', debugOrigin } });
+  rows.push(folder('reader'), folder('author'), doc('plain', { ownerId: 'reader', thingtime: ['folder'], acl: ['tt:user'] }));
+  const query = { thingtime: ['folder'] }, list = await listThings(viewer, query), page = await listThings(viewer, { ...query, offset: 0, limit: 10 });
+  assert.equal(list.ok && page.ok, true); if (!list.ok || !page.ok) return;
+  const ids = [debugFolderId('reader', debugOrigin), 'plain'].sort();
+  assert.deepEqual([list, page].map(({ things }) => things.map(row => row.id).sort()), [ids, ids]);
+  assert.deepEqual(await countThings(viewer, query), { ok: true, count: 2 });
+});
 
 test('later cursor failure never publishes a partial count', async () => {
   for (let index = 0; index < 131; index++) rows.push(doc(`row-${index}`, { ownerId: 'reader' }));

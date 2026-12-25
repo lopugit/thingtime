@@ -10282,8 +10282,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.89.0: folder on a numeric summary.
     // 1.90.0: id also takes a chosen URL name, and Things carry urlName.
     // 1.93.0: queries answers several reads in one request.
-    featureVersion: '1.93.0',
-    contractVersion: '1.93.0',
+    // 1.93.1: count and offset pages include the owner's Debug folder.
+    featureVersion: '1.93.1',
+    contractVersion: '1.93.1',
 
 
     group: 'things',
@@ -10293,7 +10294,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     endpoint: '/api/v1/things',
     summary: 'One endpoint for every thing: create, read, update/upsert, and delete posts, comments, reactions, and shares. OAuth app tokens may use explicitly approved account Things permissions; legacy picker and app-storage grants retain their prior boundaries. Optional gallery and per-attachment styling is saved in mediaLayout.',
     detail:
-      'Version 1.93.0: GET ?queries= answers several reads of this endpoint in one request. It is one URL-encoded JSON array; each entry is an object with the parameters of one ordinary GET as text, such as {"id":"thing-one"} or {"thingtime":"data","parentId":"thing-one","count":"true"}. The answer is { ok, results }, one { status, body } per entry in the same order. Every entry is authorized, rate limited, counted against a token’s uses and answered exactly as if it was sent alone with the same credentials, so a missing or forbidden Thing refuses only its own entry. A null result was not read here because the answer was already large or that read broke: ask for it alone. queries cannot be combined with other parameters or nested. ' +
+      'Version 1.93.1: count=true and offset pages include your own Debug folder, as the list does. Version 1.93.0: GET ?queries= answers several reads of this endpoint in one request. It is one URL-encoded JSON array; each entry is an object with the parameters of one ordinary GET as text, such as {"id":"thing-one"} or {"thingtime":"data","parentId":"thing-one","count":"true"}. The answer is { ok, results }, one { status, body } per entry in the same order. Every entry is authorized, rate limited, counted against a token’s uses and answered exactly as if it was sent alone with the same credentials, so a missing or forbidden Thing refuses only its own entry. A null result was not read here because the answer was already large or that read broke: ask for it alone. queries cannot be combined with other parameters or nested. ' +
       'Version 1.92.0: a page, Component, Action, app folder or schema drawing waits for its owner when somebody or something else changed it: another person, a connected app, an access token without actions.run or with a limit, an Action, or a chat. Until the owner approves it (api.things-review), it runs nothing with the owner’s access. An ordinary save by the owner keeps it as it was. POST, PUT and PATCH take needsReview: true, for a save of content that the person did not make themselves; that content waits too. The field can only make a save wait, and it is never stored or returned. POST also takes madeFrom, the id of the Component that the new content was taken from: a copy of content that waits, waits too. For the account’s own full session, a read of one Thing and each save also return drawn { documents }: a statement for each drawn document, or null for one that waits. Send the statements with a run (api.actions-run 1.55.0). ' +
       'Version 1.91.0: PATCH takes an optional X-Thingtime-Owner-Edit header, which the comment editor sends with the hash of the text that a person saves. ' +
       'Version 1.90.1: chats and their messages are read in Messages. An access token or app with lopu.chat also reads Lopu chats and their messages here; a receipt in a message names a Thing only when the credential may read that Thing. ' +
