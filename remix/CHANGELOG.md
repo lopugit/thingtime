@@ -13,6 +13,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-26: **An app can read its storage usage for a new user again.** When the
+  app's owner had set an allowance for someone who had saved nothing yet, usage
+  answered 503 until the first save (`api.apps-storage` 1.0.1). The check script
+  for connections passes again. — Claude (AI)
 - 2026-12-26: **The Builder's settings panel no longer gives two fields one key.**
   React warned about it on every selection. Nothing went wrong on screen, because
   the panel is built anew for each block. — Claude (AI)
