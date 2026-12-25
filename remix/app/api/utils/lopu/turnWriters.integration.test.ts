@@ -377,6 +377,25 @@ assert.ok(events.some(({ type }) => type === 'tool_result'), text);
 		} finally { await mongo.close(); }
 	});
 
+	await t.test('a page that a turn saves', { skip: !process.env.TT_SHARED_TEST_MONGO && 'Set TT_SHARED_TEST_MONGO' }, async () => {
+		const { MongoClient } = await import('mongodb'), { approvalHash } = await import('../things/contentApproval'), { ACTION_REQUEST_HEADER } = await import('../../../schemas/browserActions');
+		const mongo = await MongoClient.connect(process.env.TT_SHARED_TEST_MONGO!);
+		try {
+			const rows = mongo.db().collection('things_v2'), person = await signUp(), { id } = (await request('/api/v1/auth/me', 'GET', undefined, person)).data.user;
+			await post('/api/v1/admin/users/lopu-access', { userId: id, verified: true }, adminAuth);
+			await post('/api/v1/admin/lopu/credits', { userId: id, credits: 100, reason: 'Test' }, adminAuth);
+			for (const [name, headers, wanted] of [['the owner sends it', {}, true], ['an Action sends it', { [ACTION_REQUEST_HEADER]: '1' }, false]] as const) for (const background of [false, true]) {
+				const page = await save(person, 'webpage', { name: 'Page', blocks: [] }), title = `title${randomUUID()}`, requestId = randomUUID();
+				const text = script([{ name: 'update_thing', input: { id: page.id, crystal: { name: title }, replaceCrystal: false } }]);
+				const { status, text: answer } = await send('/api/v1/lopu/chats/reply', 'POST', { requestId, accessMode: 'full', text }, { ...person, ...headers, ...(background ? { 'X-Thingtime-Background-Id': requestId } : {}) });
+				assert.equal(status, background ? 202 : 200, answer);
+				await until(async () => (await rows.findOne({ shareId: page.id }))!.crystal.name === title);
+				const approval = await rows.findOne({ targetId: page.id, 'crystal.family': 'approval' });
+				assert.equal(approval!.crystal.hash === approvalHash((await rows.findOne({ shareId: page.id })) as any), wanted, `${name}${background ? ', in the background' : ''}`);
+			}
+		} finally { await mongo.close(); }
+	});
+
 	await t.test('a token reads its own messages through a GET address too', async () => {
 		const chatId = await newChat(), auth = await mint(owner, [CHAT], { allowGet: true }), other = await mint(owner, [CHAT], { allowGet: true }), word = `word${randomUUID()}`;
 		const viaGet = async (who: Auth, text: string) => {
