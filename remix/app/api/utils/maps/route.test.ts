@@ -110,6 +110,8 @@ test('optimize refuses invalid constraints with a readable 400 before any provid
 		[{ stops, days: { maxMinutesPerDay: 60, skipWeekdays: [7] } }, /Skipped weekdays/],
 		[{ stops, days: { maxMinutesPerDay: 60, skipWeekdays: [0, 1, 2, 3, 4, 5, 6] } }, /At least one weekday/],
 		[{ stops, days: { maxMinutesPerDay: 60, fill: 'back' } }, /days\.fill must be driving or front/],
+		...['yes', 1, [-1], [0.5], ['0'], [null], { 0: true }].map((continueFromLastStop): [object, RegExp] => [{ stops, days: { maxMinutesPerDay: 60, continueFromLastStop } }, /continueFromLastStop must be true, false or a list of day numbers/]),
+		[{ stops: change({ earliestDate: '2027-02-01' }), days: { maxMinutesPerDay: 60, startDate: '2027-01-04', continueFromLastStop: [0] } }, /needs the free days in days\.dates/],
 		[{ stops, days: { dayStart: '07:00', windows: [{ start: '08:00', end: '12:00' }] } }, /Send windows or dayStart, not both/],
 		[{ stops, days: { maxMinutesPerDay: 60, windows: [{ start: '08:00', end: '12:00' }], dates: [{ date: '2027-01-04', dayEnd: '17:00' }] } }, /Send windows or maxMinutesPerDay, not both/],
 		[{ stops, days: { dayEnd: '17:00', dates: [{ date: '2027-01-04', dayEnd: '12:00', windows: [{ start: '08:00', end: '12:00' }] }] } }, /Send windows or dayEnd on 2027-01-04, not both/],
@@ -385,6 +387,31 @@ test('days with several windows: work stays inside them, and one window is the s
 	assert.deepEqual([front.days.length <= listed.days.length, front.unassigned], [true, []]);
 	const plain = (await plan({ dayStart: '07:00', dayEnd: '10:00', dates: dates.slice(1).reverse() })).body;
 	assert.deepEqual(plain.days.map((day: any) => day.start), ['09:00', '07:00']);
+});
+
+test('days.continueFromLastStop: the next day starts at the last stop, and without it nothing changes', async () => {
+	// A degree is about four and a half hours at 40 km/h.
+	const stops = [0, 0.5, 1, 1.5].map((east, index) => ({ id: `job ${index}`, coordinates: [east, 0], ...(index ? { serviceMinutes: 120 } : {}) }));
+	const ask = async (more: object, days: object = { startDate: '2027-01-08', skipWeekdays: [0, 6] }) => { const { status, text } = await optimize({ stops, days: { dayStart: '08:00', dayEnd: '18:00', ...days, ...more } }); assert.equal(status, 200, text); return text; };
+	for (const days of [undefined, { startDate: '2027-01-08' }, { dates: ['2027-01-08', '2027-01-09', '2027-01-10', '2027-01-11'] }]) {
+		const text = await ask({}, days);
+		for (const continueFromLastStop of [false, null, []]) assert.equal(await ask({ continueFromLastStop }, days), text);
+	}
+	for (const continueFromLastStop of [true, [0, 1, 2, 9]]) {
+		const { days, legs, schedule, unassigned, geometry } = JSON.parse(await ask({ continueFromLastStop }));
+		assert.deepEqual([unassigned, days.length], [[], 2]);
+		// Over the weekend, which is skipped, somebody stays at the last stop of Friday.
+		assert.deepEqual(days.map((day: any) => [day.date, 'from' in day, day.from]), [['2027-01-08', false, undefined], ['2027-01-11', true, days[0].stopIds.at(-1)]]);
+		const [first, second] = [0, 1].map(day => legs.filter((leg: any) => leg.day === day));
+		assert.ok(first.every((leg: any) => leg.to !== 'job 0'));
+		assert.deepEqual([second[0].from, second[0].to, second.at(-1).to], [days[1].from, days[1].stopIds[0], 'job 0']);
+		const next = schedule.find((visit: any) => visit.id === days[1].stopIds[0]);
+		assert.deepEqual([next.travelMinutesFromPrevious, next.distanceMetersFromPrevious], [second[0].travelMinutes, second[0].distanceMeters]);
+		const at = (id: string) => stops.find(stop => stop.id === id)!.coordinates;
+		assert.deepEqual(days.map((day: any) => day.geometry.coordinates), [days[0].stopIds.map(at), [at(days[1].from), ...days[1].stopIds.map(at), at('job 0')]]);
+		// Nobody jumps from one day to the next any more.
+		assert.deepEqual(geometry.coordinates, days.flatMap((day: any) => day.geometry.coordinates));
+	}
 });
 
 test('optimize plans listed free days with must-do dates and priority levels', async () => {
