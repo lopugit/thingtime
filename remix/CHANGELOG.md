@@ -79,6 +79,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   box around a `tt-mapbox` marker took the mouse, so a small marker's neighbour
   could not be hovered or pressed. Now only what a marker draws takes the
   pointer (`api.webpages-resolve` 1.44.1). **Claude (AI)**
+- 2026-12-26: **A planned day can start where the day before it ended.** With
+  `days.continueFromLastStop`, `true` or a list of days such as `[0, 1]`,
+  `optimize` lets those days end at their last stop and starts the next day there.
+  The last day with stops still drives back when `returnToStart` is on. Without the
+  field nothing changes (`api.maps` 1.10.0). **Claude (AI)**
 - 2026-12-25: **Planned routes can have several working windows a day.** With
   `days.windows`, for example 07:00 to 11:00 and 16:00 to 19:00, `optimize` puts
   every drive and stop inside a window and keeps the time in between free. A date

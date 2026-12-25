@@ -193,7 +193,8 @@ export function expandGroupInPlan(plan: SchedulePlan, groupId: string, members: 
 		...(plan.unassigned ? { unassigned: plan.unassigned.flatMap(item => item.stopId === groupId ? members.map(stop => ({ ...item, stopId: stop.id })) : [item]) } : {})
 	};
 }
-export const expandPlan = (plan: SchedulePlan, groups: Group[]) => groups.reduce((all, group) => expandGroupInPlan(all, group.id, group.members), plan);
+// The legs still name the groups, so they say nothing about the members.
+export const expandPlan = (plan: SchedulePlan, groups: Group[]) => groups.reduce<SchedulePlan>((all, group) => expandGroupInPlan(all, group.id, group.members), { ...plan, legs: undefined });
 export const expandReferences = (references: References, groups: Group[]): References => new Map([...references].map(([level, plans]) =>
 	[level, Object.fromEntries(Object.entries(plans).map(([name, plan]) => [name, expandPlan(plan, groups)]))]));
 

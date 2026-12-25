@@ -29,7 +29,8 @@ const solve = (input: ScheduleInput, plan?: unknown) => optimize('owner-1', { op
 /** Solves, and holds the answer to every hard constraint and to what the reply promises to add. */
 const solved = async (input: ScheduleInput, { tiers = false, label = '' } = {}) => {
 	const plan = await solve(input);
-	const references = tiers ? await solveReferences(input, solve) : undefined;
+	// The best place of a stop is the one in the plan without `fill`.
+	const references = tiers ? await solveReferences({ ...input, ...(input.days ? { days: { ...input.days, fill: undefined } } : {}) }, solve) : undefined;
 	const found = verifySchedulePlanIndependently(input, plan, { references });
 	assert.deepEqual(found, [], explainViolations(found, input, plan, label, references));
 	assert.ok(!plan.days?.length || plan.days.at(-1)!.stopIds.length, `${label}: no empty days at the end`);
@@ -217,6 +218,45 @@ solverTest('the same request gives the same plan', async t => {
 
 solverTest('random requests keep every hard constraint', async () => {
 	for (let seed = 1; seed <= 40; seed++) await solved(randomInput(seed, 4 + seed % 22, 2 + seed % 6), { label: `seed ${seed}: randomInput(${seed}, ${4 + seed % 22}, ${2 + seed % 6})` });
+});
+
+solverTest('days that stay: a line away from the start, the last day back, and the start point again after that', async () => {
+	// About 39 minutes between two stops; two hours of work at each.
+	const line = (count: number) => Array.from({ length: count }, (_, at): ScheduleStop => ({ id: `s${at + 1}`, coordinates: [10 + (at + 1) * 0.18, 0], serviceMinutes: 120 }));
+	const minutes = (plan: SchedulePlan) => plan.legs!.reduce((sum, leg) => sum + leg.travelMinutes, 0);
+	const two = [{ start: '07:00', end: '12:00' }, { start: '14:00', end: '19:00' }];
+	for (const hours of [{ dayStart: '08:00', dayEnd: '18:00' }, { windows: two, breakMinutes: 60 }]) for (const fill of ['driving', 'front'] as const) for (const [count, used] of [[6, 2], [9, 3]]) {
+		const ask = (more: object): ScheduleInput => ({ stops: [home, ...line(count)], days: { ...hours, fill, returnToStart: false, dates: ['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08', '2027-01-11'], ...more } });
+		const label = `${count} stops, ${fill}, ${JSON.stringify(hours)}`;
+		const [plain, on] = [await solved(ask({}), { label }), await solved(ask({ continueFromLastStop: true }), { label })];
+		assert.deepEqual([on.days!.length, on.unassigned], [used, []], label);
+		assert.ok(minutes(on) * 1.5 < minutes(plain), `${label}: ${minutes(on)} minutes, ${minutes(plain)} from the start point`);
+		// The first day ends far out, and the next one goes on from there.
+		assert.deepEqual([on.days![1].from, on.days![0].stopIds.at(-1)], ['s3', 's3'], label);
+	}
+	// A trip of three days and then one of its own: day 2 is not listed, so it drives back.
+	const around = Array.from({ length: 14 }, (_, at): ScheduleStop => ({ id: `s${at + 1}`, coordinates: [10 + Math.cos(at) * 0.5, Math.sin(at) * 0.5], serviceMinutes: 120 }));
+	const trip = await solved({ stops: [home, ...around], days: { dayStart: '08:00', dayEnd: '18:00', dates: [D1, D2, '2027-01-06', D3, D4, '2027-01-13'], continueFromLastStop: [0, 1] } });
+	assert.deepEqual(trip.unassigned, []);
+	assert.ok(trip.days!.length >= 4);
+	assert.deepEqual(trip.days!.slice(0, 4).map((day, at) => [day.from, trip.legs!.some(leg => leg.day === at && leg.to === 's0')]), [[undefined, false], [trip.days![0].stopIds.at(-1), false], [trip.days![1].stopIds.at(-1), true], [undefined, true]]);
+	// The second day has no stops. Listed, the trip goes on from s1; otherwise somebody drives home on it.
+	for (const [continueFromLastStop, from, until] of [[[0, 1], 's1', '08:00'], [[0], undefined, '10:10']] as const) {
+		const plan = await solved({ stops: [home, { id: 's1', coordinates: [10.6, 0], serviceMinutes: 60, dates: [D1] }, { id: 's2', coordinates: [10.7, 0], serviceMinutes: 60, dates: [D3] }], days: { dayStart: '08:00', dayEnd: '18:00', dates: [D1, D2, D3], continueFromLastStop: [...continueFromLastStop] } });
+		assert.deepEqual(plan.days!.map(day => [day.from, day.stopIds.length]), [[undefined, 2], ['s1', 0], [from, 1]]);
+		assert.equal(plan.days![1].end, until);
+	}
+});
+
+solverTest('days that stay keep every hard constraint on random requests', async () => {
+	for (let seed = 1; seed <= 30; seed++) {
+		const input = randomInput(seed, 4 + seed % 22, 2 + seed % 6);
+		const days = { ...input.days!, continueFromLastStop: seed % 3 ? true : [0, 2, 3, 40], ...(seed % 2 ? { fill: 'front' as const } : {}), ...(seed % 5 ? {} : { returnToStart: false }), ...(seed % 4 ? {} : { dayStart: undefined, dayEnd: undefined, windows: [{ start: '08:00', end: '12:00' }, { start: '13:00', end: '18:00' }], dates: input.days!.dates!.map(entry => typeof entry === 'string' ? entry : entry.date) }) };
+		// Further apart than in the other tests, so it matters where a day starts.
+		const stops = input.stops.map(stop => ({ ...stop, coordinates: [10 + (stop.coordinates[0] - 10) * 3, stop.coordinates[1] * 3] as [number, number] }));
+		const priorityMode = (['tiered', 'prefer', 'tiered'] as const)[seed % 3];
+		await solved({ ...input, stops, priorityMode, priorityTolerance: priorityMode === 'tiered' ? input.priorityTolerance : undefined, days }, { tiers: priorityMode === 'tiered', label: `seed ${seed}` });
+	}
 });
 
 solverTest('random requests protect each level from the ones below', async () => {

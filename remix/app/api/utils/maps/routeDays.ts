@@ -1,5 +1,6 @@
 // Splits one route into working days. Pure: no I/O, no provider, no limit on stops or days.
-// Every day leaves from the same start point; times are seconds from that day's midnight.
+// Every day leaves from the same start point, unless the day before it stays where it ended; times are
+// seconds from that day's midnight.
 
 import { isOutOfTime, type WorkGuard } from '~/utils/workGuard';
 import { EPSILON, LATE_WEIGHT, ROUTE_ORDER_BUDGET_MS, WAIT_WEIGHT, WORK_PER_MS, firstFrom, nextAllowedDay, orderRoute, priorityWeight, repeatableRandom, type RouteProblem, type RouteSchedule, type RouteStop } from './routeOrder';
@@ -22,8 +23,10 @@ export type RouteDayRules = RouteHours & {
 	lateAllowed?: boolean;
 	/** `front`: no stop waits for a later day while an earlier one with work has room for it. Absent: as little driving as possible. */
 	fill?: 'front';
+	/** Days that stay at their last stop when a later day has visits, so the next day starts there. `true`: every day. */
+	continueFromLastStop?: true | number[];
 };
-/** `from` is the start point, unless the start is itself the first visit of the day. `day` counts free days from 0. */
+/** `from` is where the day starts, unless that is itself the first visit of the day. `day` counts free days from 0. */
 export type RouteDay = RouteSchedule & { day: number; from?: number; breakStart?: number };
 export type UnassignedReason = 'too-long' | 'window' | 'rule' | 'max-days' | 'date';
 /** `delays`: how much later than their best place stops are visited because of less important ones. */
@@ -67,8 +70,8 @@ const soonest = ({ windows }: RouteHours, from: number, needed: number) => {
 	return window ? Math.max(from, window.start) : Infinity;
 };
 const isDated = ({ firstDay, lastDay, onDays }: RouteStop) => firstDay !== undefined || lastDay !== undefined || onDays !== undefined;
-/** Does this request use a schedule field: listed days, dates of stops or levels? The others were promised the replies of 1.5.0, so they keep its search too. */
-const hasSchedule = ({ priorityMode, stops }: RouteProblem, { each }: RouteDayRules) => priorityMode === 'tiered' || !!each || stops.some(isDated);
+/** Does this request use a schedule field: listed days, dates of stops, levels or days that stay? The others were promised the replies of 1.5.0, so they keep its search too. */
+const hasSchedule = ({ priorityMode, stops }: RouteProblem, { each, continueFromLastStop }: RouteDayRules) => priorityMode === 'tiered' || !!each || !!continueFromLastStop || stops.some(isDated);
 /** Every index that `from` depends on through `before`, itself included, that `take` accepts. */
 const spread = (from: number, before: number[][], take: (index: number) => boolean) => {
 	const reached = take(from) ? [from] : [];
@@ -230,12 +233,19 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 	for (const [first, second] of rules) { after[first].push(second); before[second].push(first); }
 	const length = workingTime(days);
 	const homeward = (from: number) => days.returnToStart ? seconds[from][base] : 0;
+	const dayCount = Math.min(days.maxDays, days.each?.length ?? Infinity);
+	// The last day there can be never stays, and without listed days no plan gets to day 2n.
+	const { continueFromLastStop = [] } = days;
+	const staying = new Set(continueFromLastStop === true ? [] : continueFromLastStop.filter(day => day < Math.min(dayCount - 1, 2 * n)));
+	const listed = (day: number) => continueFromLastStop === true || staying.has(day);
+	const lastListed = [...staying].reduce((most, day) => Math.max(most, day), -1);
+	/** Can a day start where the one before it ended? Then the cost of a day depends on the days before it. */
+	const chained = dayCount > 1 && (continueFromLastStop === true || staying.size > 0);
 
 	// Days are all alike and always used from the first one on, unless hours, dates or levels tell them apart.
-	const varied = !!days.each && [...kinds.keys()].some(hours => hours.start !== days.start || hours.end !== days.end || hours.breakSeconds !== days.breakSeconds || hours.windows !== days.windows);
+	const varied = chained || !!days.each && [...kinds.keys()].some(hours => hours.start !== days.start || hours.end !== days.end || hours.breakSeconds !== days.breakSeconds || hours.windows !== days.windows);
 	const scheduled = tiered || varied || stops.some(isDated);
 	const thorough = hasSchedule(problem, days);
-	const dayCount = Math.min(days.maxDays, days.each?.length ?? Infinity);
 	const allHours = [...kinds.keys()];
 	// A free start may have a later day of its own. A fixed end is not visited before it.
 	let endFrom = 0;
@@ -249,13 +259,13 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 	const givenDay: number[] = new Array(n).fill(-1);
 	const latest: number[] = new Array(n).fill(Infinity);
 	const limits = [lastDay, givenDay, latest];
-	/** Cost of one day, or Infinity when it breaks the hours or a window. `out` collects its schedule. */
-	const run = (day: number, list: number[], withHome: boolean, out?: RouteDay): number => {
+	/** Cost of one day, or Infinity when it breaks the hours or a window. `out` collects its schedule. It leaves from the stop `start`, and `stays` where it ends. */
+	const run = (day: number, list: number[], withHome: boolean, out?: RouteDay, start = home, stays = false): number => {
 		const hours = days.each?.[day] ?? days;
 		const middle = hours.start + (hours.end - hours.start) / 2;
 		let clock = hours.start;
 		let cost = 0;
-		let at = base;
+		let at = stops[start].location;
 		let breakStart: number | undefined;
 		const rest = () => { breakStart = soonest(hours, clock, hours.breakSeconds); clock = breakStart + hours.breakSeconds; };
 		const visit = (index: number) => {
@@ -277,15 +287,17 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 		};
 		if (withHome) visit(home);
 		for (const index of list) visit(index);
-		if (hours.breakSeconds && breakStart === undefined) rest();
-		clock = soonest(hours, clock, homeward(at)) + homeward(at);
+		// A day that only drives home needs no break.
+		if (hours.breakSeconds && breakStart === undefined && (!chained || withHome || list.length)) rest();
+		const back = stays ? 0 : homeward(at);
+		clock = soonest(hours, clock, back) + back;
 		if (out) {
 			out.finish = clock;
 			if (breakStart !== undefined) out.breakStart = breakStart;
-			if (days.returnToStart) out.returnLeg = { travel: seconds[at][base], meters: meters[at][base] };
-			if (!withHome) out.from = home;
+			if (days.returnToStart && !stays) out.returnLeg = { travel: seconds[at][base], meters: meters[at][base] };
+			if (!withHome || start !== home) out.from = start;
 		}
-		return clock > hours.end + EPSILON ? Infinity : cost + homeward(at);
+		return clock > hours.end + EPSILON ? Infinity : cost + back;
 	};
 
 	/** The hours in which each stop fits on a day of its own; `allHours` itself when that is all of them. */
@@ -302,13 +314,24 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 		return Infinity;
 	};
 	/** The first day from `from` on that this stop may be on and fits on by itself. */
-	const fitting = (index: number, from: number) => roomy[index] === allHours ? next(index, from)
+	const fitting = (index: number, from: number) => chained || roomy[index] === allHours ? next(index, from)
 		: roomy[index].reduce((first, hours) => Math.min(first, nextWith(hours, index, from)), Infinity);
 	/** The first day this stop can have to itself, or why there is none. */
 	const alone = (index: number): number | UnassignedReason => {
 		roomy[index] = [];
 		if (next(index, 0) === Infinity) return 'date';
-		const fits = allHours.filter(hours => {
+		if (chained) {
+			const known = new Set<string>();
+			for (let day = next(index, 0); day < Infinity; day = next(index, day + 1)) {
+				guard?.step();
+				const hours = days.each?.[day] ?? days;
+				const key = [allHours.indexOf(hours), listed(day)].join();
+				if (!known.has(key) && run(day, index === home ? [] : [index], index === home, undefined, home, listed(day)) < Infinity) return day;
+				known.add(key);
+				if (!days.each && day > lastListed) break;
+			}
+		}
+		const fits = chained ? [] : allHours.filter(hours => {
 			guard?.step();
 			return run(kinds.get(hours)![0] ?? 0, index === home ? [] : [index], index === home) < Infinity;
 		});
@@ -328,7 +351,12 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 		const begin = soonest(hours, Math.max(opens[index], start + seconds[base][location], start + (end - start) / 2 + breakSeconds), service[index]);
 		return breakSeconds > 0 && begin <= closes[index] + EPSILON && soonest(hours, begin + service[index], homeward(location)) + homeward(location) <= end + EPSILON && nextWith(hours, index, 0) < Infinity;
 	});
-	// Stops no day can take, whatever else happens, and those that need another stop to take the break.
+	/** Does this stop fit on a day that starts at another stop and stays? Then its own day from the start point says nothing. */
+	const closer = (index: number) => chained && allHours.some(hours => stops.some((_, other) => {
+		guard?.step();
+		return other !== index && run(kinds.get(hours)![0] ?? 0, [index], false, undefined, other, true) < Infinity;
+	}));
+	// Stops no day can take, whatever else happens, and those that need another stop to take the break or to start from.
 	const reasons = new Map<number, UnassignedReason>();
 	const needsBreak = new Map<number, UnassignedReason>();
 	const homeDay = alone(home);
@@ -336,7 +364,7 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 	if (!homeVisited) reasons.set(home, homeDay);
 	for (const index of order.slice(1)) {
 		const day = alone(index);
-		if (typeof day === 'string' && !restedBefore(index)) reasons.set(index, day);
+		if (typeof day === 'string' && !restedBefore(index) && !(day !== 'date' && closer(index))) reasons.set(index, day);
 		else if (before[index].some(prior => reasons.has(prior))) reasons.set(index, 'rule');
 		else if (typeof day === 'string') needsBreak.set(index, day);
 	}
@@ -379,8 +407,91 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 	const usable = (day: number) => plan[day].length > 0 || (!homeIdle && nth[day] === homeDay);
 	const may = (index: number, day: number) => day <= lastDay[index] && next(index, day) === day;
 	const price = (day: number, list: number[], out?: RouteDay) => scheduled && !list.every(index => may(index, nth[day])) ? Infinity : run(nth[day], list, withHome(day), out);
+	// Chained days: the stop where each day starts, the drive home on a day without work just before it, and whether it stays where it ends.
+	const startOf: number[] = [];
+	const lead: number[] = [];
+	const stay: boolean[] = [];
 	const mark = (day: number, list: number[]) => { plan[day] = list; list.forEach((index, spot) => { dayOf[index] = day; spotOf[index] = spot; }); };
+	/** Chained: what a day costs that breaks something. Finite, so that two broken plans can be compared. */
+	const BROKEN = 1e9;
+	const priced = (value: number) => value === Infinity ? BROKEN : value;
+	const broken = () => chained && cost.slice(0, plan.length).includes(Infinity);
+	/** The stop to go on from after this day, if there is a later one. */
+	const endOf = (day: number, list: number[], start: number) => listed(nth[day]) ? list.at(-1) ?? (withHome(day) ? home : start) : home;
+	/** How day `number` starts when the last day before it, `prior`, ended at the stop `at`. The first free day in between that is not listed drives home. */
+	const startAfter = (prior: number, at: number, number: number): [start: number, lead: number] => {
+		if (at === home) return [home, 0];
+		let gap = prior + 1;
+		while (gap < number && listed(gap)) gap = continueFromLastStop === true ? number : gap + 1;
+		if (gap >= number) return [at, 0];
+		const hours = days.each?.[gap] ?? days;
+		const back = homeward(stops[at].location);
+		return [home, soonest(hours, hours.start, back) + back > hours.end + EPSILON ? Infinity : back];
+	};
+	const lastUsed = (lists?: Map<number, number[]>) => {
+		let day = plan.length - 1;
+		while (day > 0 && !(lists?.get(day) ?? plan[day]).length && !withHome(day)) day--;
+		return day;
+	};
+	const priceFrom = (day: number, list: number[], start: number, stays: boolean) => list.every(index => may(index, nth[day])) ? run(nth[day], list, withHome(day), undefined, start, stays) : Infinity;
+	/** The location from which a day that starts at `start` drives to the first stop of its list. */
+	const originOf = (day: number, start: number) => withHome(day) ? base : stops[start].location;
+	/** Works out the days from `first` on again as far as they differ; every day up to `through` does. */
+	const chain = (first: number, through = first) => {
+		const last = lastUsed();
+		let at = first ? endOf(first - 1, plan[first - 1], startOf[first - 1]) : home;
+		for (let day = first; day < plan.length; day++) {
+			const list = plan[day];
+			const [start, before] = day ? startAfter(nth[day - 1], at, nth[day]) : [home, 0];
+			const stays = day < last && listed(nth[day]);
+			if (day <= through || start !== startOf[day] || before !== lead[day] || stays !== stay[day]) {
+				[startOf[day], lead[day], stay[day]] = [start, before, stays];
+				cost[day] = before + priceFrom(day, list, start, stays);
+				let from = originOf(day, start);
+				const toFirst = withHome(day) ? seconds[stops[start].location][base] : 0;
+				reach[day] = [before + toFirst];
+				for (const index of list) { reach[day].push(reach[day].at(-1)! + seconds[from][stops[index].location]); from = stops[index].location; }
+				whole[day] = reach[day].at(-1)! + (stays ? 0 : homeward(from));
+				const hours = days.each?.[nth[day]] ?? days;
+				spare[day] = list.reduce((time, index) => time - service[index], workingTime(hours) - hours.breakSeconds - (withHome(day) ? service[home] : 0)) - (whole[day] - before);
+			}
+			at = endOf(day, list, start);
+		}
+	};
+	/** Chained: what the whole plan costs more with these days changed. BROKEN or more when that breaks a day that was fine. */
+	const changeOf = (changes: [number, number[]][]) => {
+		const lists = new Map(changes);
+		const [old, last] = [lastUsed(), lastUsed(lists)];
+		const first = Math.min(old, last, ...lists.keys());
+		const through = Math.max(old, last, ...lists.keys());
+		let more = 0;
+		let at = first ? endOf(first - 1, plan[first - 1], startOf[first - 1]) : home;
+		for (let day = first; day < plan.length; day++) {
+			const list = lists.get(day) ?? plan[day];
+			const [start, before] = day ? startAfter(nth[day - 1], at, nth[day]) : [home, 0];
+			const stays = day < last && listed(nth[day]);
+			if (list !== plan[day] || start !== startOf[day] || before !== lead[day] || stays !== stay[day]) more += priced(before + priceFrom(day, list, start, stays)) - priced(cost[day]);
+			else if (day >= through) break;
+			at = endOf(day, list, start);
+		}
+		return more;
+	};
+	/** Chained: at least this much more is what the days from `day` on cost when the one before them ends at the stop `at`. */
+	const knockOn = (day: number, at: number) => {
+		if (day >= plan.length) return 0;
+		const [start, before] = startAfter(nth[day - 1], at, nth[day]);
+		if (start === startOf[day] && before === lead[day]) return 0;
+		if (!plan[day].length) return -Infinity;
+		const toFirst = withHome(day) ? seconds[stops[start].location][base] : 0;
+		return before + toFirst + seconds[originOf(day, start)][stops[plan[day][0]].location] + whole[day] - reach[day][1] - priced(cost[day]);
+	};
 	const store = (day: number, list: number[]) => {
+		if (chained) {
+			const last = lastUsed();
+			mark(day, list);
+			chain(Math.min(day, last, lastUsed()), day);
+			return;
+		}
 		mark(day, list);
 		cost[day] = price(day, list);
 		reach[day] = [0];
@@ -396,7 +507,7 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 		left = unplaced;
 		dayOf.fill(-1);
 		if (homeVisited) { dayOf[home] = homeIdle ? 0 : nth.indexOf(homeDay); spotOf[home] = -1; }
-		lists.forEach((list, day) => store(day, list));
+		if (chained) { lists.forEach((list, day) => mark(day, list)); chain(0, plan.length); } else lists.forEach((list, day) => store(day, list));
 	};
 	const save = () => {
 		const [lists, unplaced, numbers, old] = [plan.slice(), left.slice(), nth.slice(), limits.map(values => values.slice())];
@@ -433,13 +544,23 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 		let rest: [number, number[]][] = [];
 		let less = 0;
 		let best: [number, number[]][] | null = null;
-		let bestCost = below;
+		let bestCost = chained ? Math.min(below, BROKEN / 2) : below;
+		// Taking the stop out of an earlier day can change where this one starts, and a day without stops can become one that stays.
+		const bounded = !chained || (source < 0 && list.length > 0);
 		for (let spot = 0; spot <= list.length; spot++) {
 			guard?.step();
-			const from = spot ? stops[list[spot - 1]].location : base;
-			const onward = spot < list.length ? seconds[location][stops[list[spot]].location] - seconds[from][stops[list[spot]].location] : homeward(location) - homeward(from);
+			const from = spot ? stops[list[spot - 1]].location : chained ? originOf(day, startOf[day]) : base;
+			const onward = spot < list.length ? seconds[location][stops[list[spot]].location] - seconds[from][stops[list[spot]].location] : chained && stay[day] ? 0 : homeward(location) - homeward(from);
 			// Waiting only takes more time than this. Twice the margin, for sums added up in another order.
-			if (seconds[from][location] + onward + service[index] > spare[day] + 2 * EPSILON) continue;
+			if ((bounded || source > day) && seconds[from][location] + onward + service[index] > spare[day] + 2 * EPSILON) continue;
+			if (chained) {
+				const least = whole[day] + seconds[from][location] + onward - priced(cost[day]) + (spot === list.length && stay[day] ? knockOn(day + 1, endOf(day, [index], startOf[day])) : 0);
+				if (bounded && least >= bestCost - EPSILON) continue;
+				const changes: [number, number[]][] = [[day, [...list.slice(0, spot), index, ...list.slice(spot)]], ...(source < 0 ? [] : [[source, plan[source].filter(other => other !== index)] as [number, number[]]])];
+				const more = changeOf(changes);
+				if (more < bestCost - EPSILON && allowed(changes, source < 0 ? index : -1)) { best = changes; bestCost = more; }
+				continue;
+			}
 			if (source >= 0 && !rest.length) {
 				rest = [[source, plan[source].filter(other => other !== index)]];
 				less = price(...rest[0]) - cost[source];
@@ -467,6 +588,15 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 		if (best) store(...(best as NonNullable<ReturnType<typeof spotOn>>).changes[0]);
 		return !!best;
 	};
+	/** Chained: does this stop fit on unused day `number`, at `position` in the plan, and does the day after it still fit then? */
+	const opensAt = (index: number, number: number, position: number) => {
+		const [start, before] = position ? startAfter(nth[position - 1], endOf(position - 1, plan[position - 1], startOf[position - 1]), number) : [home, 0];
+		const followed = position <= lastUsed();
+		if (before + run(number, [index], false, undefined, start, followed && listed(number)) === Infinity) return false;
+		if (!followed) return true;
+		const [then, more] = startAfter(number, listed(number) ? index : home, nth[position]);
+		return cost[position] === Infinity || more + run(nth[position], plan[position], !homeIdle && withHome(position), undefined, then, stay[position]) < Infinity;
+	};
 	/** The first unused day, up to `until`, that this stop can open. */
 	const unused = (index: number, until = Infinity) => {
 		for (let day = fitting(index, 0); day <= until && day <= lastDay[index] && day < Infinity; day = fitting(index, day + 1)) {
@@ -476,11 +606,12 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 				while (nth[position + 1] === day + 1) { position++; day++; }
 				continue;
 			}
+			if (chained && !days.each && position === nth.length && day > Math.max(nth.at(-1) ?? -1, lastListed) + 1) break;
 			const free = before[index].every(prior => (prior === home && homeIdle) || (dayOf[prior] < 0 ? lifted.has(prior) : dayOf[prior] < position))
 				&& after[index].every(later => dayOf[later] < 0 || dayOf[later] >= position)
 				&& tierBefore(position) <= tier[index] && tier[index] <= tierFrom(position);
 			// It fits by itself, so only the time it may not be later than can still keep it out, on one day.
-			if (free && run(day, [index], false) < Infinity) return day;
+			if (free && (chained ? opensAt(index, day, position) : run(day, [index], false) < Infinity)) return day;
 			// What keeps it out here does so on every day up to the next one in use.
 			if (free) continue;
 			if (position === nth.length) break;
@@ -562,7 +693,7 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 						lifted.delete(out);
 						return placed;
 					});
-					if (settled) return true;
+					if (settled && !broken()) return true;
 					restore();
 				}
 				for (const out of outs) lifted.delete(out);
@@ -570,8 +701,37 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 		}
 		return false;
 	};
+	/**
+	 * Chained: cuts a day in two and puts a stop between the parts, on a day of its own or with one of them,
+	 * and moves the later days on. A stop too far away for a day there and back can have a place in between.
+	 */
+	const wedge = (index: number) => {
+		const [restore, lists, numbers] = [save(), plan, nth];
+		let best: (() => void) | null = null;
+		let bestScore: number[] = [];
+		lists.forEach((list, day) => {
+			for (let cut = 0; cut <= list.length && work < roomLimit; cut++) {
+				const [head, tail] = [list.slice(0, cut), list.slice(cut)];
+				for (const parts of [[head, [index], tail], [[...head, index], tail], [head, [index, ...tail]]]) {
+					guard?.step();
+					const rest = [...parts.filter((part, at) => part.length || (!at && !homeIdle && numbers[day] === homeDay)), ...lists.slice(day + 1)];
+					const later = rest.length - (lists.length - day - 1);
+					const dates = numbers.slice(0, day);
+					rest.forEach((_, at) => dates.push(Math.max((dates.at(-1) ?? -1) + 1, at < later ? numbers[day] : numbers[day + 1 + at - later])));
+					if (dates.at(-1)! >= dayCount || (!homeIdle && !dates.includes(homeDay as number))) continue;
+					load([...lists.slice(0, day), ...rest], left, dates);
+					work += TRIAL_WORK * plan.reduce((sum, { length }) => sum + length, 0);
+					if (broken() || !plan.every((_, at) => ordered(at))) continue;
+					const found = [plan.length, total()];
+					if (!best || lower(found, bestScore)) { best = save(); bestScore = found; }
+				}
+			}
+		});
+		((best as (() => void) | null) ?? restore)();
+		return !!best;
+	};
 	const place = (index: number) => {
-		if (settle(index)) return true;
+		if (settle(index) || (chained && wedge(index))) return true;
 		// Each stop may use half of what is left for making room, so one hopeless stop cannot use it all.
 		const limit = work + (roomLimit - work) / 2;
 		for (let depth = 0; scheduled && depth < plan.length && work < limit; depth++) if (squeeze(index, depth, limit)) return true;
@@ -677,27 +837,43 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 	/** Travel of day `a` with `size` stops at `spot` replaced by `count` stops of day `b` from `from`. */
 	const swapped = (a: number, spot: number, size: number, b: number, from: number, count: number) => {
 		const list = plan[a];
-		let at = spot ? stops[list[spot - 1]].location : base;
+		let at = spot ? stops[list[spot - 1]].location : chained ? originOf(a, startOf[a]) : base;
 		let travel = reach[a][spot];
 		if (count) {
 			travel += seconds[at][stops[plan[b][from]].location] + reach[b][from + count] - reach[b][from + 1];
 			at = stops[plan[b][from + count - 1]].location;
 		}
 		const rest = spot + size;
-		return rest < list.length ? travel + seconds[at][stops[list[rest]].location] + whole[a] - reach[a][rest + 1] : travel + homeward(at);
+		return rest < list.length ? travel + seconds[at][stops[list[rest]].location] + whole[a] - reach[a][rest + 1] : chained && stay[a] ? travel : travel + homeward(at);
+	};
+	/** Chained: at least this much more is what the plan costs after an exchange. */
+	const leastMore = (a: number, i: number, s: number, b: number, j: number, t: number) => {
+		const [first, second] = [plan[a], plan[b]];
+		if (first.length === s - t || second.length === t - s) return -Infinity;
+		const endA = i + s < first.length ? first.at(-1)! : t ? second[j + t - 1] : first[i - 1];
+		const endB = j + t < second.length ? second.at(-1)! : s ? first[i + s - 1] : second[j - 1];
+		let more = swapped(a, i, s, b, j, t) + swapped(b, j, t, a, i, s) - cost[a] - cost[b];
+		if (stay[b] && endB !== second.at(-1)) more += knockOn(b + 1, endB);
+		if (!stay[a] || endA === first.at(-1)) return more;
+		if (a + 1 < b) return more + knockOn(a + 1, endA);
+		// Day `b` itself starts somewhere else.
+		const [start, before] = startAfter(nth[a], endA, nth[b]);
+		if (withHome(b)) return -Infinity;
+		const to = stops[j ? second[0] : s ? first[i] : second[t]].location;
+		return more + before - lead[b] + seconds[stops[start].location][to] - seconds[stops[startOf[b]].location][to];
 	};
 	const tryExchange = (a: number, i: number, s: number, b: number, j: number, t: number) => {
 		if (++tried % CLOCK_EVERY === 0) stopNow();
 		work += TRIAL_WORK;
 		const old = cost[a] + cost[b] - EPSILON;
-		if (swapped(a, i, s, b, j, t) + swapped(b, j, t, a, i, s) >= old) return false;
+		if (chained ? leastMore(a, i, s, b, j, t) >= -EPSILON : swapped(a, i, s, b, j, t) + swapped(b, j, t, a, i, s) >= old) return false;
 		const [first, second] = [plan[a], plan[b]];
 		work += TRIAL_WORK * (first.length + second.length);
 		const changes: [number, number[]][] = [
 			[a, [...first.slice(0, i), ...second.slice(j, j + t), ...first.slice(i + s)]],
 			[b, [...second.slice(0, j), ...first.slice(i, i + s), ...second.slice(j + t)]]
 		];
-		if (price(...changes[0]) + price(...changes[1]) >= old || !allowed(changes)) return false;
+		if ((chained ? changeOf(changes) >= -EPSILON : price(...changes[0]) + price(...changes[1]) >= old) || !allowed(changes)) return false;
 		// Nothing moves to a later day that leaves an earlier one it could have unused.
 		if (scheduled && s && ((!changes[0][1].length && (homeIdle || nth[a] !== homeDay)) || first.slice(i, i + s).some(index => unused(index, nth[b] - 1) < Infinity))) return false;
 		for (const change of changes) store(...change);
@@ -718,6 +894,13 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 		}
 		return improved;
 	};
+	/** Chained: the place a day drives to after its last stop, when that is not where it started. */
+	const goal = (day: number, origin: number): RouteStop[] => {
+		if (!stay[day]) return days.returnToStart && origin !== base ? [{ location: base }] : [];
+		// Between this day and the next one there can be a free day that drives home.
+		if (lead[day + 1] || withHome(day + 1)) return [{ location: base }];
+		return plan[day + 1].length && startOf[day + 1] !== home ? [{ location: stops[plan[day + 1][0]].location }] : [];
+	};
 	/**
 	 * Reorders one day with the single-route solver. Returns whether the day changed. `forMs`, its share of
 	 * the budget, is counted work: a share of the clock would be a few milliseconds, which any pause uses up.
@@ -728,12 +911,16 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 		if (list.length < 2) return false;
 		const members = [home, ...list];
 		const spots = new Map(members.map((index, spot) => [index, spot]));
+		const ended = tier[list.at(-1)!] === Infinity;
+		const origin = chained ? originOf(day, startOf[day]) : base;
+		// A day that does not end where it starts gets a last stop without work: where it goes on, or the start point.
+		const onward = chained && !ended ? goal(day, origin) : [];
 		const found = orderRoute({
-			...problem, departAt: (days.each?.[nth[day]] ?? days).start, roundtrip: days.returnToStart, fixedStart: true, fixedEnd: tier[list.at(-1)!] === Infinity,
-			stops: members.map((index, spot) => !spot && !withHome(day) ? { location: base } : givenDay[index] === nth[day] ? { ...stops[index], windowEnd: Math.min(closes[index], latest[index]) } : stops[index]),
+			...problem, departAt: (days.each?.[nth[day]] ?? days).start, roundtrip: days.returnToStart && origin === base && !(chained && stay[day]), fixedStart: true, fixedEnd: ended || onward.length > 0,
+			stops: [...members.map((index, spot) => !spot && !withHome(day) ? { location: origin } : givenDay[index] === nth[day] ? { ...stops[index], windowEnd: Math.min(closes[index], latest[index]) } : stops[index]), ...onward],
 			rules: list.flatMap(index => after[index].filter(later => dayOf[later] === day).map((later): [number, number] => [spots.get(index)!, spots.get(later)!]))
-		}, { budgetMs: late() ? 0 : forMs, now: () => late() ? Infinity : 0, guard, ranOut, worked: units => { work += units; }, ...(rank ? { inputOrder: [0, ...[...list].sort((a, b) => rank[a] - rank[b]).map(index => spots.get(index)!)] } : {}) }).slice(1).map(spot => members[spot]);
-		if (found.every((index, spot) => index === list[spot]) || price(day, found) > cost[day] + atMost) return false;
+		}, { budgetMs: late() ? 0 : forMs, now: () => late() ? Infinity : 0, guard, ranOut, worked: units => { work += units; }, ...(rank ? { inputOrder: [0, ...[...list].sort((a, b) => rank[a] - rank[b]).map(index => spots.get(index)!), ...onward.map(() => members.length)] } : {}) }).slice(1, members.length).map(spot => members[spot]);
+		if (found.every((index, spot) => index === list[spot]) || (chained ? changeOf([[day, found]]) > atMost : price(day, found) > cost[day] + atMost)) return false;
 		store(day, found);
 		return true;
 	};
@@ -753,6 +940,16 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 				if (days.each && full.has(days.each[number])) continue;
 				const open = list.reduce((from, index) => next(index, from), number);
 				if (open > number) number = open - 1;
+				else if (chained) {
+					const old = nth[day];
+					const fine = !broken();
+					nth[day] = number;
+					chain(day);
+					if (fine && !broken()) continue;
+					nth[day] = old;
+					chain(day);
+					if (continueFromLastStop === true && !days.each) break;
+				}
 				else if (run(number, list, withHome(day)) < Infinity) { nth[day] = number; store(day, list); } else if (!days.each) return;
 				// On other days with these hours it is the same, unless a stop may only not be later than it was given this very day.
 				else if (!list.some(index => givenDay[index] === number)) full.add(days.each[number]);
@@ -765,6 +962,7 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 	 * that are both in `known` there is nothing to look for.
 	 */
 	const bringForward = (known = new Set<number[]>()) => {
+		if (chained) known = new Set();
 		for (let again = true; again; known = new Set()) {
 			again = false;
 			for (let day = 0; day < plan.length; day++) while (usable(day)) {
@@ -792,10 +990,12 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 			for (let day = 0; scheduled && plan.length < most && day < plan.length && !again; day++) for (const index of plan[day]) {
 				const number = unused(index, nth[day] - 1);
 				const rest = plan[day].filter(other => other !== index);
-				if (number === Infinity || price(day, rest) === Infinity) continue;
+				if (number === Infinity || (!chained && price(day, rest) === Infinity)) continue;
+				const undo = chained && save();
 				store(day, rest);
 				dayOf[index] = -1;
 				open(index, number);
+				if (undo && broken()) { undo(); continue; }
 				again = true;
 				break;
 			}
@@ -892,7 +1092,7 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 				guard?.step();
 				work += TRIAL_WORK * (plan[at].length + plan[at - 1].length);
 				const changes: [number, number[]][] = [[at - 1, plan[at]], [at, plan[at - 1]]];
-				if (price(...changes[0]) + price(...changes[1]) >= cost[at - 1] + cost[at] - EPSILON || !allowed(changes)) break;
+				if ((chained ? changeOf(changes) >= -EPSILON : price(...changes[0]) + price(...changes[1]) >= cost[at - 1] + cost[at] - EPSILON) || !allowed(changes)) break;
 				for (const change of changes) store(...change);
 			}
 			if (filling) bringForward();
@@ -919,7 +1119,7 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 				const kept = out;
 				out = recreate([...ruin(), ...out]);
 				for (const index of out) misses.set(index, misses.get(index)! + 1);
-				if (!out.length && !skipsDay(true)) { fewer = true; keep(); }
+				if (!out.length && !broken() && !skipsDay(true)) { fewer = true; keep(); }
 				else if (out.length && weigh() <= old) { undo = remember(out); old = weigh(); }
 				else { undo(); out = kept; }
 			}
@@ -941,7 +1141,7 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 			const { length } = plan;
 			const heat = hot * COLD ** Math.max(round / rounds, (work - from) / rest);
 			const accepted = current - heat * Math.log((random(1 << 30) + 1) / (1 << 30));
-			const failed = recreate(ruin()).length > 0;
+			const failed = recreate(ruin()).length > 0 || broken();
 			if (filling && !failed) bringForward(known);
 			if (failed || skipsDay(filling) || (plan.length === length && total() >= accepted)) { undo(); continue; }
 			undo = remember([]);
@@ -958,7 +1158,7 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 	const bestPlace: ({ day: number; arrive: number } | undefined)[] = new Array(n).fill(undefined);
 	const scheduleOf = (day: number) => {
 		const out: RouteDay = { day: nth[day], visits: [], returnLeg: null, finish: days.start };
-		price(day, plan[day], out);
+		run(nth[day], plan[day], withHome(day), out, startOf[day], stay[day]);
 		return out;
 	};
 	const lastDated = Math.max(...levels.filter(level => level < 0));
@@ -1109,8 +1309,14 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 	if (plan.length === 1 && !plan[0].length && !homeVisited) plan = [];
 	// Listed days without work are only shown before a day that has some.
 	const used = new Map(nth.map((number, day) => [number, day]));
-	const shown = days.each && plan.length ? Array.from({ length: nth.at(-1)! + 1 }, (_, number) => used.get(number) ?? -1) : plan.map((_, day) => day);
-	const result = shown.map((day, number): RouteDay => day < 0 ? { day: number, visits: [], returnLeg: null, finish: days.each![number].start, from: home } : scheduleOf(day));
+	const shown = (days.each || staying.size) && plan.length ? Array.from({ length: nth.at(-1)! + 1 }, (_, number) => used.get(number) ?? -1) : plan.map((_, day) => day);
+	let at = home;
+	const result = shown.map((day, number): RouteDay => {
+		if (day >= 0) { at = chained ? endOf(day, plan[day], startOf[day]) : home; return scheduleOf(day); }
+		const empty: RouteDay = { day: number, visits: [], returnLeg: null, finish: (days.each?.[number] ?? days).start, from: at };
+		if (at !== home && !listed(number)) { run(number, [], false, empty, at); at = home; }
+		return empty;
+	});
 	const delays = result.flatMap(({ day, visits }) => visits.flatMap(({ stop, arrive }) => {
 		const best = bestPlace[stop];
 		if (!best || day < best.day || (day === best.day && arrive <= best.arrive + EPSILON)) return [];
