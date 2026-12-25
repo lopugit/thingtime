@@ -14,7 +14,7 @@ import { SHELL_COMMANDS, SHELL_PREFERENCES } from '../components/Shell/shellComm
 // type, default and example an author needs is here, so nobody has to read a
 // minified bundle to find them.
 
-export const TEMPLATE_SCHEMA_VERSION = '1.24.0';
+export const TEMPLATE_SCHEMA_VERSION = '1.25.0';
 export const TEMPLATE_SCHEMA_PATH = '/docs/template-schema.json';
 
 const scopePath = { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z0-9_-]+)*$', description: 'A dotted scope path: an argument (pageSize), page state (query.limit), a source result (result.items), a row value (item.price) or a $ui value.' };
@@ -93,7 +93,12 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 						href: { type: 'string', description: '"#id" scrolls to that element on this page without navigating ("#" or "#top": page top); "?x=1" and "/path" navigate inside Thingtime.' },
 						'data-tt-reveal': { description: 'When this value changes to a selected value (non-empty text other than "false", any number, or true) the element scrolls into the nearest visible area. Not rendered as an attribute.', examples: [{ ttIf: { arg: 'item.id', op: 'eq', valueArg: 'query.selected', then: true, else: false } }] },
 						'data-tt-reveal-block': { enum: ['start', 'center', 'end', 'nearest'], default: 'nearest' },
-						'data-tt-reveal-behavior': { enum: ['smooth', 'auto'], description: 'Default: instant (auto). Reduced-motion visitors always get auto.' }
+						'data-tt-reveal-behavior': { enum: ['smooth', 'auto'], description: 'Default: instant (auto). Reduced-motion visitors always get auto.' },
+						'data-tt-keep-scroll': {
+							type: 'string',
+							description: 'Schema 1.25.0. A name of your own, on the element that scrolls. On a live page its scroll position is remembered under the name, for each viewer and page, until the tab is reloaded or closed. An element with the same name that is drawn again goes back there at once, without animation. It waits up to 3 seconds for rows that arrive later, and stops when the person scrolls, touches, presses or uses a key, or when a $ui scroll step or data-tt-reveal scrolls in it. Put a filter value in the name to give each filter its own position; a list that takes a new name starts at the top. It is no page state and is not stored. It does nothing while editing, in previews, or in the props of a component block.',
+							examples: ['addresses', 'addresses-{query.groupId}']
+						}
 					}
 				},
 				children: node,
