@@ -18,7 +18,7 @@ const LIVE_ATTRIBUTE = 'data-tt-reorder-live';
 /** Rows still to draw (a progressive edge, a windowed list) would make the order partial. */
 const PARTIAL_ROW_ATTRIBUTES = ['data-tt-list-edge', 'data-tt-virtual-row'];
 // A hold in a text field selects text, as everywhere else.
-const FIELDS = 'input, textarea, select, option, [contenteditable]';
+export const PRESS_FIELDS = 'input, textarea, select, option, [contenteditable]';
 // A hidden button is not a valid child of these.
 export const REORDER_SKIP_TAGS = new Set(['a', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'select', 'optgroup', 'colgroup', 'datalist']);
 
@@ -54,7 +54,7 @@ export const reorderIds = (container: Element): string[] | null => {
 export const heldRow = (container: Element, target: Element | null, handle?: string): Element | null => {
 	let row = target;
 	while (row && row.parentElement !== container) row = row.parentElement;
-	if (!row || !target || !row.hasAttribute(TEMPLATE_ROW_ATTRIBUTE) || target.closest(FIELDS)) return null;
+	if (!row || !target || !row.hasAttribute(TEMPLATE_ROW_ATTRIBUTE) || target.closest(PRESS_FIELDS)) return null;
 	if (!handle) return row;
 	try {
 		const match = target.closest(handle);
@@ -66,7 +66,9 @@ export const heldRow = (container: Element, target: Element | null, handle?: str
 
 // A press belongs to the innermost list whose row it holds: pointerdown bubbles
 // from the inner container first, and outer lists skip a press already claimed.
+// ttSnap (TemplateSnap.tsx) claims its presses here too.
 const CLAIMED = new WeakSet<Event>();
+export const claimPress = (event: Event): boolean => !CLAIMED.has(event) && !!CLAIMED.add(event);
 export const claimHeldRow = (container: Element, event: Event, handle?: string): Element | null => {
 	if (CLAIMED.has(event)) return null;
 	const row = heldRow(container, event.target as Element | null, handle);

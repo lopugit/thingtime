@@ -203,6 +203,29 @@ server Action with `appData: true`:
       says the app's own definitions are not included.
 - [ ] Desktop and 390 px, light and dark, and keyboard only.
 
+## Dragging a sheet or drawer between sizes: `ttSnap` (2026-12-25)
+
+Run `test:webpages` and `test:builder-snap:browser` from `remix/` (add
+`-- <directory>` for screenshots, light and dark). The browser test drags the
+two examples of `/docs/builder/change-and-drag` with real touches at 360px and
+covers every point below except the last two.
+
+- [ ] The sheet follows the finger from the first 8 px, a third of the way past
+      the end stops, and does not jump when it is let go or caught mid-settle.
+- [ ] A slow release goes to the nearest stop, a flick one stop further, and a
+      cancelled touch back to the stop it came from without a change.
+- [ ] During a drag only the sheet's own `style` and `data-tt-snap-moving`
+      change; the page state changes once, at rest.
+- [ ] Dragged to its largest stop, given in px, the drawer keeps that size at
+      rest. It once went back to 64 px, because the page wrote the same value
+      that the drag was holding.
+- [ ] A tap on the button in the handle changes the size, and the sheet slides.
+- [ ] The list in the sheet scrolls without moving it and keeps its place after
+      a drag. With reduced motion the sheet jumps.
+- [ ] In Builder Edit nothing drags, and the button, list and text in the sheet
+      are each selectable.
+- [ ] On an iPhone, a drag on the handle does not scroll the page or select text.
+
 ## Builder Edit on live data (2026-12-25)
 
 Run `test:builder-edit-live:browser` from `remix/` (add `-- <directory>` for

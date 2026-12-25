@@ -13,6 +13,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-25: **A Builder sheet or drawer can be dragged between sizes.** Put
+  `ttSnap` on the element: name the side it is fixed to and two or more sizes.
+  It follows the finger, goes to the nearest size or one further after a flick,
+  and then runs that size's `$ui` steps once. A button in the handle keeps its
+  tap. See `/docs/builder/change-and-drag` (`api.webpages-resolve` 1.45.0,
+  template schema 1.22.0). **Claude (AI)**
 - 2026-12-25: **An agent's question no longer waits for the phone.** Saving a
   question, or sending a notification from a connection, answered only after the
   push was delivered. A slow push made the MCP report "Thingtime endpoint could not
@@ -36,8 +42,8 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 - 2026-12-25: **A page with a setup Action reads its data once.** After a private
   page's `activationAction` ran, every source on the page was read a second time,
   also when the run had changed nothing. Now that second round is left out when
-  the run only found a Thing that it had already ensured in this browser before
-  the page opened, or, for a browser Action, when each request was
+  the run only found Things that were there at least a minute before, one by one
+  or as a batch (`api.actions-run` 1.56.0), or, for a browser Action, when each request was
   `GET /api/v1/things` or `GET /api/v1/things/search`. A run that made a Thing, or
   that cannot be shown to have only read, still makes every source read again.
   Two sources with the same Action and inputs also share one read when their

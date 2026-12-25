@@ -2024,7 +2024,8 @@ export const createThing = async (
   return { ok: true, doc, ...(rootSubspaceId !== undefined ? { rootSubspaceId } : {}) };
 };
 
-/** Bind an invoker's Action intent to one Data Thing in the selected data plane. */
+/** Bind an invoker's Action intent to one Data Thing in the selected data plane.
+ * `found` says that this call wrote nothing. */
 export const ensureOwnedDataThing = async (
 	viewer: NonNullable<Viewer>,
 	intent: { actionId: string; key: string },
@@ -2033,13 +2034,13 @@ export const ensureOwnedDataThing = async (
 	folderId?: string,
 	match?: Record<string, string | number | boolean>,
 	check?: () => void
-): Promise<CreateThingResult> => {
+): Promise<Fail | { ok: true; doc: ThingDoc; found?: true }> => {
 	const ownerId = viewer.id;
 	const keyFor = (...token: string[]) =>
 		toBin(`actionEnsure:${createHash('sha256').update(JSON.stringify([ownerId, intent.actionId, intent.key, ...token])).digest('hex')}`);
 	let uniqueKey = keyFor();
 	const things = await getThingsCollection();
-	const findExisting = async (): Promise<CreateThingResult | null> => {
+	const findExisting = async (): Promise<Fail | { ok: true; doc: ThingDoc; found: true } | null> => {
 		let doc = await things.findOne({ uniqueKeys: keyFor() }) as ThingDoc | null;
 		if (viewer.pat && tokenLimitsReads(viewer) && !(doc && await canViewInherited(doc, viewer))) {
 			// This token may not read the shared row, so it keeps a row of its own.
@@ -2053,7 +2054,7 @@ export const ensureOwnedDataThing = async (
 			|| !(await canViewInherited(doc, viewer))) {
 			return fail(409, 'The intent is bound to an unavailable or incompatible Thing');
 		}
-		return { ok: true, doc };
+		return { ok: true, doc, found: true };
 	};
 	const existing = await findExisting();
 	if (existing) return existing;
@@ -2071,7 +2072,7 @@ export const ensureOwnedDataThing = async (
 		if (candidate) {
 			if (genericThingReadBlocked(candidate) || await contentExecutionHeld(candidate) || !(await canViewInherited(candidate, viewer)))
 				return fail(409, 'The matching Thing is unavailable');
-			return { ok: true, doc: candidate };
+			return { ok: true, doc: candidate, found: true };
 		}
 	}
 	const create = () => createThing(ownerId, {
