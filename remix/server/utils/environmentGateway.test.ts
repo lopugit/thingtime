@@ -119,11 +119,11 @@ test('follower refuses database access and forged/repeated hops', async t => fix
 }));
 
 test('right after a release, a request at the gateway origin reads the owner again before it is forwarded or refused', async t => fixture(async () => {
-  let owner = 'owner', reads = 0;
+  let owner = 'owner', reads = 0, lateReads = 0;
   const forwarded: Request[] = [];
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     if (!String(url).includes('.well-known')) { forwarded.push(new Request(url, init)); return Response.json({ handler: 'gateway' }); }
-    reads++;
+    if (++reads > lateReads && lateReads) owner = 'follower';
     const manifest = aliasManifest(); manifest.gateway!.deploymentId = owner; return Response.json(manifest);
   });
   const staleOwner = async () => { owner = 'owner'; assert.equal((await gatewayAuthority.current(true))!.owner, false); reads = 0; owner = 'follower'; };
@@ -138,6 +138,19 @@ test('right after a release, a request at the gateway origin reads the owner aga
   assert.ok(restored instanceof Request); assert.equal(restored.url, follower + '/api/v1/things');
   assert.equal(reads, 1);
 
+  // The network can name the previous deployment a little longer: a signed relay waits for it.
+  await staleOwner();
+  await environmentGatewayIngress(new Request(follower + '/api/v1/things'));
+  owner = 'owner'; lateReads = 2;
+  assert.ok(await environmentGatewayIngress(forwarded.pop()!) instanceof Request);
+  assert.equal(reads, 3); lateReads = 0;
+
+  await staleOwner();
+  await environmentGatewayIngress(new Request(follower + '/api/v1/things'));
+  owner = 'owner';
+  assert.equal((await environmentGatewayIngress(forwarded.pop()!) as Response).status, 508, 'the wait ends');
+  assert.equal(reads, 7);
+
   await staleOwner();
   assert.equal(await environmentGatewayIngress(new Request(origin + '/api/v1/things')), null);
   assert.equal(reads, 1); assert.equal(forwarded.length, 0);
@@ -145,7 +158,7 @@ test('right after a release, a request at the gateway origin reads the owner aga
   await staleOwner();
   owner = 'owner';
   const refused = await environmentGatewayIngress(new Request(origin + '/api/v1/things', { headers: { [GATEWAY_RELAY_HEADER]: 'forged' } }));
-  assert.equal((refused as Response).status, 508, 'a deployment that is not the owner still refuses');
+  assert.equal((refused as Response).status, 508, 'a deployment that is not the owner still refuses, and an unsigned relay does not wait');
   assert.equal(reads, 1);
 }));
 
