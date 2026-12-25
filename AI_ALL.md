@@ -246,6 +246,11 @@ Original request (verbatim, 25 December 2026), sent with a link to the video "Th
 
 > Can you please install and setup all agents to use these skills please
 
+Follow-up (verbatim, 25 December 2026), after the first pass left out
+Impeccable and the main Taste Skill:
+
+> Install both 🥰🥰🥰🙌
+
 Every chat, agent role and subagent working on Thingtime follows this. The
 tools are installed on the owner's Mac, not in this repository. The global
 `AI_ALL.md` section "Use the design studio tools: Emil Kowalski's skills, Taste
@@ -266,16 +271,46 @@ this repository.
   - **Figma MCP** (`https://mcp.figma.com/mcp`): reads the Figma file or frame
     the owner links. It needs the owner's sign-in. Until he has signed in, say
     that it is not available and carry on.
-  - **Impeccable** (`pbakaus/impeccable`) and the main Taste Skill
-    (`design-taste-frontend`) are not installed. Both run code that could not
-    be read in full, and both add hooks. Do not install them unless the owner
-    asks in his own words.
+  - **Impeccable** (`pbakaus/impeccable`, installed at
+    `a6ee310ec2cd7dd51334d47a111dd25fc38ecdef`): one skill, `impeccable`, with
+    named commands such as `critique`, `audit`, `polish`, `harden`, `typeset`
+    and `layout`, and a detector for common AI-made patterns. Use it when the
+    owner names Impeccable or one of its commands, asks for a scored review or
+    a technical audit, or for one named move on an existing screen. Run its
+    launcher with `IMPECCABLE_NO_UPDATE_CHECK=1` in front, because the copy is
+    pinned.
+  - **Taste Skill's main skill**, `design-taste-frontend`
+    (`Leonxlnx/taste-skill`, installed at
+    `bada7b70eb0c0f0d59ebfeac5c3022d54646b0eb`): art direction for a new public
+    page that has no design system. Thingtime has one, so do not use it to
+    direct Thingtime product UI. Its `look.mjs` browser check may be used on a
+    local test page.
 - One design pass at each step:
-  1. Before you build anything visible, load `frontend-design`.
+  1. Before you build anything visible, load `frontend-design`. In Thingtime
+     that is always the direction skill, never `design-taste-frontend`.
   2. While you build, load the one Emil skill that matches the part you are
-     on, and `taste-copywriting` when you write the words.
+     on, and `taste-copywriting` when you write the words. One Impeccable
+     command can take this place for a single named move.
   3. Check the result in a browser and send the screenshots.
-  4. Before you hand over a new or changed screen, run `unslop` once.
+  4. Before you hand over a new or changed screen, run one finishing pass.
+     That is `unslop`. Use Impeccable's `polish` or `critique` instead only
+     when the owner asks for Impeccable. Never run two.
+- The hooks these two tools add, and what to do with them here:
+  - Impeccable's hook runs after an agent edits a UI file, and again when the
+    turn ends. It prints findings from a general rule list. In Thingtime,
+    Quiet surfaces decides: fix a real defect, and leave anything the design
+    system asks for. The hook writes `.impeccable/hook.cache.json` in the
+    checkout and adds ignore lines to `.git/info/exclude`. Do not commit the
+    `.impeccable` folder, a `PRODUCT.md` or a `DESIGN.md`, and do not add an
+    Impeccable or Taste Skill hook or settings file to this repository,
+    unless the owner asks. To silence the hook for one shell, set
+    `IMPECCABLE_HOOK_DISABLED=1`.
+  - Taste Skill's Stop hook does nothing until its kit workflow is started.
+    Do not start that workflow (`gate.mjs --start`, `start.mjs deal` or
+    `start.mjs plan`) in a Thingtime checkout, and do not commit a
+    `.taste-skill` folder.
+  - Do not sign in to an Impeccable account, turn its telemetry on, run
+    `npx impeccable install` or `update`, or install ffmpeg for Taste Skill.
 - Thingtime rules that win over these tools:
   - [Quiet surfaces](#quiet-surfaces-one-design-system-for-every-thingtime-ui)
     and the live examples at `/docs/design-system` decide how the product
