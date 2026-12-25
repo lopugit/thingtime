@@ -30,8 +30,9 @@ export const muteChoices = (key: NotificationMuteKey, label: string, actorName?:
 	if (!isPersonNotification(key.type)) return [];
 	const name = actorName || 'this person';
 	const about = inSentence(key.type);
+	const others = key.type === 'connection-message' ? `Other ${about} still show.` : `Other people's ${about} still show.`;
 	return [
-		...(key.actorId ? [{ id: 'person' as const, label: `From ${name} only`, hint: `Other people's ${about} still show.`, mute: { type: key.type, actorId: key.actorId, label } }] : []),
+		...(key.actorId ? [{ id: 'person' as const, label: `From ${name} only`, hint: others, mute: { type: key.type, actorId: key.actorId, label } }] : []),
 		...(key.subType ? [{ id: 'thread' as const, label: threadCopy(key.type)[0], hint: 'From everyone, but only here.', mute: { type: key.type, subType: key.subType, label } }] : []),
 		{ id: 'type' as const, label: `All ${about}`, hint: 'From everyone, everywhere. This also turns off its push switch in Settings.', mute: { type: key.type } }
 	];
@@ -57,9 +58,9 @@ export const describeMute = (mute: NotificationMute): { title: string; hint: str
 		return { title: mute.label || mute.subType || mute.type.replace(/^toast:/, '').replace(/-/g, ' '), hint: kind };
 	}
 	const parts = [
-		mute.actorId && `From ${mute.actorName || 'one person'} only`,
+		mute.actorId && `From ${mute.actorName || (mute.type === 'connection-message' ? 'one connection' : 'one person')} only`,
 		mute.subType && (isPersonNotification(mute.type) ? threadCopy(mute.type)[1] : 'One kind'),
 		!mute.actorId && !mute.subType && 'All of them'
 	].filter(Boolean);
-	return { title: typeLabel(mute.type), hint: `${parts.join(', ')}${mute.label && mute.subType ? `: ${mute.label}` : ''}` };
+	return { title: typeLabel(mute.type), hint: `${parts.join(', ')}${mute.label && (mute.subType || (mute.actorId && !mute.actorName)) ? `: ${mute.label}` : ''}` };
 };

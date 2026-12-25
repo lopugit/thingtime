@@ -65,6 +65,18 @@ export const normalizeNoticeText = (value: unknown): string =>
 		.slice(0, MAX_SUB_TYPE_CHARS)
 		.trim();
 
+/** A short mark for why something failed. The words can hold private text, so they are never stored in the key. */
+export const failureMark = (reason: unknown): string => {
+	const text = normalizeNoticeText(reason);
+	let high = 0xdeadbeef;
+	let low = 0x41c6ce57;
+	for (let index = 0; index < text.length; index++) {
+		high = Math.imul(high ^ text.charCodeAt(index), 2654435761);
+		low = Math.imul(low ^ text.charCodeAt(index), 1597334677);
+	}
+	return text && `${(high >>> 0).toString(36)}-${(low >>> 0).toString(36)}`;
+};
+
 export const noticeSurfaceOf = (type: string): NotificationMuteSurface => (isNotificationType(type) ? 'notification' : 'toast');
 
 export type NoticeIdentityInput = {
@@ -78,12 +90,14 @@ export type NoticeIdentityInput = {
 /**
  * A toast's identity. Callers with changing words pass `type`/`subType`;
  * everyone else gets `toast:<status>` plus the normalised title (the
- * description when there is no title).
+ * description when there is no title). An error adds a mark of its description: many
+ * failures share one title ("That didn't work"), and turning one off must
+ * never hide another.
  */
 export const noticeIdentity = (input: NoticeIdentityInput): NotificationMuteKey => {
 	const type = input.type || `toast:${input.status || 'note'}`;
 	// An explicit type without a sub type is one kind of message, whatever it says.
-	const subType = input.subType || (input.type ? '' : normalizeNoticeText(input.title) || normalizeNoticeText(input.description));
+	const subType = input.subType || (input.type ? '' : (input.status === 'error' && `${normalizeNoticeText(input.title).slice(0, 160)} ${failureMark(input.description)}`.trim()) || normalizeNoticeText(input.title) || normalizeNoticeText(input.description));
 	return { surface: noticeSurfaceOf(type), type, subType: subType ? subType.slice(0, MAX_SUB_TYPE_CHARS) : null, actorId: null };
 };
 
@@ -93,6 +107,8 @@ type StoredNotice = {
 	targetId?: string | null;
 	postId?: string | null;
 	title?: string | null;
+	detail?: string | null;
+	preview?: string | null;
 	outcome?: string | null;
 	noticeType?: string | null;
 	noticeSubType?: string | null;
@@ -135,7 +151,7 @@ export const notificationIdentity = (item: StoredNotice): NotificationMuteKey =>
 	if (item.type === 'system-message') {
 		// A saved toast. Rows older than api.notifications-record 1.1.0 carry no key.
 		if (item.noticeType) return { surface: noticeSurfaceOf(item.noticeType), type: item.noticeType, subType: item.noticeSubType || null, actorId: null };
-		return noticeIdentity({ status: item.outcome === 'ok' ? 'success' : item.outcome === 'error' ? 'error' : 'info', title: item.title || '' });
+		return noticeIdentity({ status: item.outcome === 'ok' ? 'success' : item.outcome === 'error' ? 'error' : 'info', title: item.title || '', description: item.detail || item.preview || '' });
 	}
 	const person = isPersonNotification(item.type);
 	return {

@@ -1125,22 +1125,24 @@ const AGENT_REPORTING_REQUIREMENTS = {
 
 // Negotiate afresh on each call: deployment changes and a repaired manifest must
 // never remain hidden behind an earlier rejection or a different account origin.
-const requireAgentReporting = async (account: ChatGptConnection, minimumReporting = '1.0.0'): Promise<Result<true>> => {
+const requireFeatures = async (account: ChatGptConnection, what: string, requirements: Record<string, string>): Promise<Result<true>> => {
   const result = await endpointRequest(account.endpoint, account.token, THINGTIME_CAPABILITY_MANIFEST_PATH);
   if (result.ok === false) return result;
   const manifest = asRecord(result.value);
   if (manifest?.schemaVersion !== 1 || manifest.origin !== account.endpoint) {
-    return { ok: false, status: 409, error: 'Agent reporting requires a valid capability manifest bound to the selected Thingtime origin' };
+    return { ok: false, status: 409, error: `${what} requires a valid capability manifest bound to the selected Thingtime origin` };
   }
   const features = asRecord(manifest.features);
-  for (const [feature, minimum] of Object.entries({ ...AGENT_REPORTING_REQUIREMENTS, 'api.agent-reporting': minimumReporting })) {
+  for (const [feature, minimum] of Object.entries(requirements)) {
     const version = asRecord(features?.[feature])?.version;
     if (typeof version !== 'string' || !capabilitySatisfies(version, minimum)) {
-      return { ok: false, status: 409, error: `Agent reporting requires ${feature} ${minimum} at the selected origin` };
+      return { ok: false, status: 409, error: `${what} requires ${feature} ${minimum} at the selected origin` };
     }
   }
   return { ok: true, value: true };
 };
+const requireAgentReporting = (account: ChatGptConnection, minimumReporting = '1.0.0') =>
+  requireFeatures(account, 'Agent reporting', { ...AGENT_REPORTING_REQUIREMENTS, 'api.agent-reporting': minimumReporting });
 
 type ConnectorPolicy = { confirmations: ConnectorConfirmations; source: 'account-settings' | 'safe-default' };
 
@@ -1607,6 +1609,18 @@ const reportingTools = [
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   })
 ];
+const notificationTool = toolWithPermissions({
+  name: 'send_thingtime_notification', title: 'Notify the connected account',
+  description: 'Needs notifications.send. Save an unread notification for the connected account itself and send it to that person’s devices, for example when your work waits for their answer. It can never reach another person. Thingtime names this connection as the sender. Their notification settings apply, so a saved notification is not proof that a phone showed it. Do not use it for routine progress. Never put secrets or another person’s private data in it.',
+  inputSchema: { type: 'object', additionalProperties: false, required: ['requestId', 'title'], properties: {
+    accountId: { type: 'string', description: 'Exact connected account ID; the notification goes to that account.' },
+    requestId: { type: 'string', format: 'uuid', description: 'A new UUID-v4 for each notification; reuse it only to retry the same one.' },
+    title: { type: 'string', minLength: 1, maxLength: 140, description: 'One line that says what it is about.' },
+    text: { type: 'string', description: 'Plain text. A phone shows about the first 140 characters.' },
+    href: { type: 'string', description: 'Optional page of the same Thingtime site that a click opens, such as /things or /post/ID. A query keeps only chat, thread, comment and view.' }
+  } },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+}, ['notifications.send']);
 
 export const thingtimeToolDefinitions = [
   loginThingtimeTool({
@@ -1655,6 +1669,7 @@ export const thingtimeToolDefinitions = [
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
   }),
   ...reportingTools,
+  notificationTool,
   protectedThingtimeTool({
     name: 'get_thingtime_thing',
     title: 'Get Thingtime Thing by ID',
@@ -1997,6 +2012,16 @@ export const callThingtimeTool = async (name: string, args: Record<string, unkno
         fields = { requestId, actionName: args.actionName, inputs };
       }
       upstream = await endpointRequest(account.endpoint, account.token, '/api/v1/agents/reporting', { method: 'POST', body: { operation, origin: account.endpoint, externalTaskId, ...fields }, wholeThing: true });
+      break;
+    }
+    case 'send_thingtime_notification': {
+      const permission = missingOAuthPermissions(account, ['notifications.send'], context, !!stringValue(args.accountId));
+      if (permission) return permission;
+      const ready = await requireFeatures(account, 'Sending a notification', { 'api.notifications-send': '1.0.0' });
+      if (ready.ok === false) return { error: ready.error, status: ready.status };
+      // The API validates these. Forward only the declared fields.
+      const body = Object.fromEntries(['requestId', 'title', 'text', 'href'].filter((key) => args[key] !== undefined).map((key) => [key, args[key]]));
+      upstream = await endpointRequest(account.endpoint, account.token, '/api/v1/notifications/send', { method: 'POST', body });
       break;
     }
     case 'get_thingtime_profile':

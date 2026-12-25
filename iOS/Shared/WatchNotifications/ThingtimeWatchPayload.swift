@@ -32,6 +32,8 @@ struct ThingtimeWatchNotification: Codable, Hashable, Identifiable, Sendable {
         case "reaction": "reacted to your post"
         case "share": "shared your post"
         case "mention": "mentioned you"
+        case "question": "has a question for you"
+        case "connection-message": "sent you a message"
         case "groups": "sent a group update"
         default: "sent you a Thingtime notification"
         }

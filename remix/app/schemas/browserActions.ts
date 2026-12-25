@@ -14,6 +14,10 @@ export const isActionHttpPath = (value: unknown): value is string =>
 	typeof value === 'string' && /^\/api\/v1\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/.test(value) && value.length <= 240;
 export const actionHttpEndpoint = (method: unknown, path: unknown): string | null =>
 	typeof method === 'string' && (ACTION_HTTP_METHODS as readonly string[]).includes(method) && isActionHttpPath(path) ? `${method} ${path}` : null;
+/** Requests known to change nothing. A GET alone does not say so: every route also
+ * answers GET `<route>-get`, which can carry a write, and some GET routes run jobs. */
+const READ_ENDPOINTS: readonly unknown[] = ['GET /api/v1/things', 'GET /api/v1/things/search'];
+export const isReadRequest = (method: unknown, path: unknown): boolean => READ_ENDPOINTS.includes(actionHttpEndpoint(method, path));
 /** The host puts this on each request that an Action sends. A step cannot set or
  * remove a header. */
 export const ACTION_REQUEST_HEADER = 'X-Thingtime-Action-Request';

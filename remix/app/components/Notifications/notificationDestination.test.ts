@@ -32,6 +32,11 @@ const ROWS: Record<NotificationType, Written[]> = {
 		{ targetId: 'comment', postId: 'p1', opens: '/post/p1?comment=comment' },
 		{ targetId: 'c1', href: '/messages?chat=c1', opens: '/messages?chat=c1' }
 	],
+	question: [{ targetId: 'q1', title: 'Ship the map', href: '/p/task-page?taskId=t1', opens: '/p/task-page?taskId=t1' }],
+	'connection-message': [
+		{ actor: { id: 'token:t1', displayName: 'Connection “CI”' }, title: 'Build finished', href: '/things', opens: '/things' },
+		{ actor: { id: 'token:t1', displayName: 'Connection “CI”' }, title: 'Build finished', opens: NOTIFICATION_HISTORY_PATH }
+	],
 	// Nothing sends this kind yet: it opens the person who caused it.
 	groups: [{ targetId: 'g1', opens: '/profile/rick' }],
 	'subspace-join-request': [{ targetId: 'space', preview: 's/cats · asked to join', opens: '/s/cats' }],

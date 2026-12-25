@@ -132,6 +132,12 @@ mock.module('../actions/execute', { namedExports: { runAction: async (viewer: an
     docs.find(doc => doc.shareId === request.inputs.recordId).crystal.status = request.inputs.status;
     return { ok: true, status: 'ok' };
   }
+  if (request.action === 'action-answerQuestion') {
+    const { id, ...values } = request.inputs;
+    await context.operationPolicy.access(id, 'update'); await context.operationPolicy.update(id, values);
+    Object.assign(docs.find(doc => doc.shareId === id).crystal, values);
+    return { ok: true, status: 'ok' };
+  }
   const role = request.action.replace('action-', '');
   await context.operationPolicy.step('things.create');
   let stamped;
@@ -141,6 +147,12 @@ mock.module('../actions/execute', { namedExports: { runAction: async (viewer: an
   if (crashAfterWrite) throw new Error('simulated interrupted execution');
   return { ok: true, status: 'ok' };
 } } });
+// What the owner's bell would hold: one entry per open question.
+let asked: Map<string, any>, settledQuestions: string[], notificationsFail = false, notificationsHang = false;
+mock.module('../notifications/questions', { namedExports: {
+  emitQuestionNotification: async (id: string, read: () => Promise<any>) => { if (notificationsHang) return new Promise(() => {}); if (notificationsFail) throw new Error('Synthetic notification failure'); const question = await read(); if (question && !asked.has(id)) asked.set(id, question); },
+  markQuestionNotificationRead: async (recipientId: string, id: string) => { assert.equal(recipientId, 'owner'); settledQuestions.push(id); }
+} });
 const { agentReporting } = await import('./reporting');
 const workspace = { subspaceId: 'agents', pages: { overview: 'overview', taskDetail: 'detail' }, schemas: Object.fromEntries(['project', 'task', 'agent', 'todo', 'progress', 'question'].map(role => [role, role])), actions: { createTask: 'action-task', addProgress: 'action-progress', createProject: 'action-project', createAgent: 'action-agent', updateWorkItem: 'action-updateWorkItem' } };
 const request = () => new Request('https://thingtime.test/api/v1/agents/reporting', { headers: { Authorization: 'Bearer token' } });
@@ -548,4 +560,57 @@ test('a post waiting for moderation is reported as pending and is not written tw
   const waiting = await publish(); assert.equal(waiting.ok, true); assert.equal(waiting.post.moderation, 'pending');
   taskPosts()[0].moderation = { status: 'blocked' };
   assert.match((await publish()).error, /blocked by moderation/); assert.equal(createPostCalls, 1);
+});
+
+test('an open question reaches the owner once, from the task Character, and an answer settles it', async () => {
+  const setup = async (displayName = 'Map review') => {
+    reset(); asked = new Map(); settledQuestions = []; notificationsFail = notificationsHang = false;
+    for (const name of ['askQuestion', 'answerQuestion']) docs.push({ shareId: `action-${name === 'askQuestion' ? 'question' : name}`, ownerId: 'owner', thingtime: ['action'], acl: ['tt:user'], crystal: {} });
+    const actions = { ...workspace.actions, askQuestion: 'action-question', answerQuestion: 'action-answerQuestion' };
+    assert.equal((await agentReporting(request(), body('prepare', { displayName, workspace: { ...workspace, actions } }))).ok, true);
+    characters[0].displayName = displayName;
+    assert.equal((await report(undefined, { title: 'Ship the new map' })).ok, true);
+    return docs.find(doc => doc.thingtime.includes('agent-reporting-binding')).crystal.records.taskId;
+  };
+  // The notification goes on after the reply.
+  const send = async (actionName: string, requestId: string, inputs: any) => {
+    const reply = await agentReporting(request(), body('report', { requestId, actionName, inputs }));
+    await new Promise(setImmediate);
+    return reply;
+  };
+  const ask = (requestId: string, inputs: any) => send('askQuestion', requestId, inputs);
+  const answer = (requestId: string, inputs: any) => send('answerQuestion', requestId, inputs);
+  const taskId = await setup();
+  assert.equal(asked.size, 0);
+  const first = await ask('32345678-1234-4123-a123-123456789abc', { title: 'Which colours?', body: 'Soft or bold.', status: 'open' });
+  assert.equal(first.ok, true);
+  const [questionId] = first.receipt.result.ids;
+  assert.deepEqual([...asked], [[questionId, { recipientId: 'owner', asker: { id: characters[0]._id, username: characters[0].username, displayName: 'Map review' },
+    about: 'Ship the new map', question: 'Which colours? — Soft or bold.', href: `/p/detail?taskId=${taskId}` }]]);
+  assert.deepEqual(settledQuestions, []);
+  assert.equal((await ask('32345678-1234-4123-a123-123456789abc', { title: 'Which colours?', body: 'Soft or bold.', status: 'open' })).ok, true);
+  assert.equal(asked.size, 1);
+  // Still open after an update: it stays in the bell.
+  assert.equal((await answer('42345678-1234-4123-a123-123456789abc', { id: questionId, status: 'open' })).ok, true);
+  assert.deepEqual(settledQuestions, []);
+  assert.equal((await answer('52345678-1234-4123-a123-123456789abc', { id: questionId, answer: 'Soft', status: 'answered' })).ok, true);
+  assert.deepEqual(settledQuestions, [questionId]);
+  assert.equal(asked.size, 1);
+  // Saved with its answer already: nothing to ask.
+  assert.equal((await ask('62345678-1234-4123-a123-123456789abc', { body: 'Done?', answer: 'Yes', status: 'answered' })).ok, true);
+  assert.equal(asked.size, 1);
+
+  await setup('Ship the new map');
+  assert.equal((await ask('32345678-1234-4123-a123-123456789abc', { body: 'Soft or bold?' })).ok, true);
+  assert.equal([...asked.values()][0].about, null);
+
+  await setup(); notificationsFail = true;
+  const kept = await ask('32345678-1234-4123-a123-123456789abc', { body: 'Soft or bold?' });
+  assert.equal(kept.ok, true);
+  assert.equal(docs.find(doc => doc.thingtime.includes('agent-reporting-binding')).crystal.activeOperation, undefined);
+
+  // A push that never ends delays neither the reply nor the next report.
+  await setup(); notificationsHang = true;
+  assert.equal((await ask('32345678-1234-4123-a123-123456789abc', { body: 'Soft or bold?' })).ok, true);
+  assert.equal((await ask('42345678-1234-4123-a123-123456789abc', { body: 'Large or small?' })).ok, true);
 });
