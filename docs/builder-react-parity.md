@@ -1,6 +1,6 @@
 # Builder ↔ React parity: audit and roadmap
 
-Audit date: 12 December 2026, updated 13 December 2026. Question: can people
+Audit date: 12 December 2026, updated 25 December 2026. Question: can people
 and agents build a 1-to-1 equivalent of a modern React app, page or component
 on Thingtime's Builder, template engine and runtime? This page records what
 already existed, what shipped with the keyed-lists change (PR #1611, "Builder
@@ -207,7 +207,7 @@ effects and `tt-in-view` (as `tt-effect` `visible`/`hidden`); the slots half of
 `tt-component`; P2 key maps and blur, media control and download (as text),
 `tt-style` media/container/keyframes/colour scheme, and suite-level shared
 state. Focus, blur and scroll triggers shipped 22 December 2026
-(`api.webpages-resolve` 1.32.0). What remains (tracked as a Priority 1 item in
+(`api.webpages-resolve` 1.32.0). Map marker grids can be ordered by a data path and their labels hidden where they would cover markers (`api.webpages-resolve` 1.41.0, 25 December 2026). What remains (tracked as a Priority 1 item in
 [`TODO/TODO.md`](../TODO/TODO.md)):
 
 ### P1
