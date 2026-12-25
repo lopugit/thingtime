@@ -1,6 +1,6 @@
 import { applyMapboxMarkerScale } from './mapboxScale';
 import { characterMediaUrl } from '../../Characters/characterMedia';
-import { boundMapboxPadding, mapboxColor, mapboxFitPadding, type LngLat, type MapboxPadding, type MapboxPoint, type MapboxRoute, type MapboxRouteSegment } from './mapboxData';
+import { boundMapboxPadding, mapboxColor, mapboxFitPadding, type LngLat, type MapboxFitPadding, type MapboxPoint, type MapboxRoute, type MapboxRouteSegment } from './mapboxData';
 
 export type MapboxOverlayData = {
 	points: MapboxPoint[];
@@ -13,7 +13,7 @@ export type MapboxOverlayData = {
 	zoom: number;
 	fitBounds: boolean;
 	fitPoints?: MapboxPoint[];
-	fitPadding?: MapboxPadding;
+	fitPadding?: MapboxFitPadding;
 	lineColor?: string;
 	characterId?: string;
 	onSelect?: (point: MapboxPoint) => void;

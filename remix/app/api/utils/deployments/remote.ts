@@ -8,7 +8,7 @@ import type { Fail } from '../things/things';
 // stored bearer token. This is the only module that dials a caller-supplied
 // host, so every guard lives here:
 //   • base URLs are origins only — https required except localhost-shaped dev
-//     hosts, no embedded credentials, no path/query/hash
+//     hosts on a local server, no embedded credentials, no path/query/hash
 //   • the host must RESOLVE to public address space, checked at dial time, not
 //     only when the link was saved (a name vets clean once and can repoint)
 //   • redirects are never followed (a redirect to an internal host would turn
@@ -54,7 +54,10 @@ export const remoteErrorText = (value: unknown, fallback: string): string => {
 export const isUsableRemoteIdentity = (value: unknown): value is string =>
   typeof value === 'string' && !!value && value.length <= MAX_REMOTE_IDENTITY_CHARS;
 
+// Only a server on a developer's machine has a useful localhost. On a hosted
+// deployment these names are treated like any other host that is not public.
 const isLocalHostname = (hostname: string): boolean => {
+  if (process.env.VERCEL || process.env.VERCEL_ENV || process.env.VERCEL_TARGET_ENV) return false;
   const host = hostname.toLowerCase();
   return (
     host === 'localhost' ||
@@ -79,7 +82,7 @@ export const isBlockedDeploymentHostname = (hostname: string): boolean => {
   // a real deployment is reached by name; an IP literal is either an internal
   // address or an attempt to sidestep name-based vetting
   if (isIP(host) !== 0) return true;
-  return host === 'metadata.google.internal' || host.endsWith('.internal') || host.endsWith('.local');
+  return host === 'localhost' || ['.localhost', '.internal', '.local'].some((suffix) => host.endsWith(suffix));
 };
 
 // ── resolved-address fence ──────────────────────────────────────────────────
