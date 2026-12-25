@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { PageActionSurface } from '../app/components/Builder/PageActionSurface';
 import { WebpageBlocksRenderer } from '../app/components/Builder/WebpageBlocksRenderer';
 import { WebpageRuntimeProvider } from '../app/components/Builder/webpageRuntime';
+import { RenderThing } from '../app/components/Kinds/kindRegistry';
 
 // Synthetic, account-independent page for the React-parity Builder primitives
 // (docs/builder-react-parity.md): child templates with props and slots,
@@ -131,11 +132,18 @@ const blocks = [
 const componentsByRef = Object.fromEntries(
 	Object.entries({ controls, effects, list, footer, watchers }).map(([id, render]) => [id, { id, crystal: { name: id, render } }])
 ) as any;
+// ── The kind registry: a preview, and the quick look of an own Component ─────
+const drawn = { thingtime: ['component'], crystal: { name: 'Card', componentKey: 'card', args: [], render: { tag: 'button', props: { type: 'button' }, ttAction: 'save-card', ttActionInputs: { title: 'made up' }, children: ['Save'] } } };
+const kinds = <>
+	<div id="kind-preview"><RenderThing thing={drawn} context={{ size: 'card' }} /></div>
+	<div id="kind-controls"><RenderThing thing={drawn} context={{ size: 'full', controls: true }} /></div>
+</>;
 const router = createMemoryRouter([{ id: 'root', path: '/p/:id', element: (
 	<ChakraProvider>
 		<WebpageRuntimeProvider pageId="parity-page" pageKey={null} suiteKey={null} source="user">
 			<PageActionSurface actionEnabled><WebpageBlocksRenderer blocks={blocks} componentsByRef={componentsByRef} interactive /></PageActionSurface>
 		</WebpageRuntimeProvider>
+		{kinds}
 	</ChakraProvider>
 ) }], { initialEntries: [`/p/parity-page${location.search}`] });
 createRoot(document.getElementById('root')!).render(<RouterProvider router={router} />);
