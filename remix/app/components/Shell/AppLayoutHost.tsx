@@ -16,7 +16,7 @@ import { MainContent, MainFooter, MainFrame } from '../Layout/Main';
 import { AppNav } from './AppNav';
 import { ShellProvider, useElectronDesktop } from './ShellProvider';
 import { NavVariantSync, useNavVariant } from '../Nav/useNavVariant';
-import { isBuilderNavVariant } from '../Nav/navVariant';
+import { isBuilderNavVariant, navVariantPageKey } from '../Nav/navVariant';
 import { InterfaceSyncHost } from '../Nav/InterfaceSyncHost';
 import { DrawerSystem } from '../Nav/Drawer/DrawerSystem';
 import { CopyAppHost } from '../Builder/CopyAppHost';
@@ -40,8 +40,13 @@ import { WatchPendingApprovals } from '../Watch/WatchPendingApprovals';
 import { LopuPageTracker } from '../Lopu/useLopuPages';
 import { LopuHost } from '../Lopu/LopuHost';
 import { APP_LAYOUT_PAGE_KEY, BUILT_IN_APP_LAYOUT, acceptAppLayout, appLayoutDocumentCacheKey, type AppRegionKey } from '~/schemas/thingtimeApp/appLayout';
+import { useCurrentUser } from '~/hooks/useCurrentUser';
+import { useDataPlane } from '~/hooks/useDataPlane';
+import { askWebpagesAhead } from '../Builder/webpageReads';
+import { DRAWER_PAGE_KEY } from './shellNavDocument';
 import { useShellDocument } from './useShellDocument';
 import type { WebpageBlock } from '../Builder/webpageBlocks';
+import { settingsPageKey } from '../Settings/settingsDocument';
 
 // The root draws the Thingtime app's layout (schemas/thingtimeApp/appLayout.ts) through the Builder
 // renderer. Each native block draws one region from the registry below; the
@@ -199,11 +204,23 @@ class SavedLayoutBoundary extends React.Component<{ resetKey: unknown; children:
 	}
 }
 
+// The drawer's own menu (Nav/Drawer/CustomDrawerItems.tsx), a settings document.
+const DRAWER_MENU_PAGE_KEY = settingsPageKey('custom-drawer-menu');
+
 /** The app's layout: the built-in one, or in Builder Thingtime the viewer's
  * own saved copy (page `thingtime-app`) when it keeps every region. */
 export const AppLayoutHost = ({ app }: { app: RootApp }) => {
 	const { variant } = useNavVariant();
 	const builder = !useElectronDesktop() && isBuilderNavVariant(variant);
+	const user = useCurrentUser();
+	const dataPlane = useDataPlane();
+	const viewerId = builder && !app.popup && user && !user.temporary ? user.id : null;
+	// The navbar, the drawer and its menu load after the layout, each as a module
+	// of its own. Asked for here, their pages come in the layout's one request.
+	// Before useShellDocument, whose first read takes its answer from this.
+	React.useEffect(() => {
+		if (viewerId && isBuilderNavVariant(variant)) askWebpagesAhead([APP_LAYOUT_PAGE_KEY, navVariantPageKey(variant), DRAWER_PAGE_KEY, DRAWER_MENU_PAGE_KEY], { viewerId, dataPlane });
+	}, [viewerId, dataPlane, variant]);
 	const saved = useShellDocument(APP_LAYOUT_PAGE_KEY, appLayoutDocumentCacheKey, BUILT_IN_APP_LAYOUT, builder);
 	const document = React.useMemo(() => (builder && acceptAppLayout(saved)) || BUILT_IN_APP_LAYOUT, [builder, saved]);
 	return (

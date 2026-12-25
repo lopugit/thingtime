@@ -55,7 +55,8 @@ Manual, with two synthetic accounts, one group and a synthetic board that has
 - [ ] Tick **May load when the page opens** on an Action that only reads. The
       tick is not offered once a create or change rule is ticked.
 - [ ] The member opens the page: a line says the owner will see that they
-      opened it. Before **Agree and load**, no owner row shows and no run is
+      opened it. **Load them** asks in a dialog of its own. Before
+      **Agree and load** there, no owner row shows and no run is
       recorded. After it, rows show with only the ticked fields.
 - [ ] **Stop** clears those rows at once, and a reload does not bring them back.
 - [ ] Controls the member may run say "Runs for @owner" before the first press.
@@ -10584,6 +10585,13 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
 - [ ] Select a block with a long inspector and scroll the Builder drawer to the
       bottom, at desktop and 360 px. Transfer is as tall as Save (32px), not
       squeezed to the height of its text.
+- [ ] At 360 px, scroll the Builder drawer to its end and keep scrolling. The
+      page behind the drawer does not move.
+- [ ] Add an argument to a Component block, switch it to Number, click the
+      field and type 42. The field reads 42, not 042.
+- [ ] Select a Component block the page can resolve. The inspector names it in
+      the heading and shows no id line. A block whose Component cannot be found
+      still shows its reference.
 - [ ] Open structure for the whole page, up to parent and this block. Each scope
       shows the correct live subtree. Selecting a row selects that exact page
       block and opens its inspector, even if the same block was selected before

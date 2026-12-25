@@ -7,9 +7,13 @@ export const SETTINGS_BLOCK_TYPES: readonly WebpageBlock['type'][] = ['element',
 export type SettingsDocument = { blocks: WebpageBlock[]; name: string; revision: string | null; id?: string };
 export type SettingsDocumentScope = { origin: string; ownerId: string; dataPlane: string; documentKey: string };
 export interface SettingsDocumentAdapter {
-  load(signal: AbortSignal): Promise<SettingsDocument | null>;
+  /** `first` is a host's first read, not one after a save or a change. */
+  load(signal: AbortSignal, first?: boolean): Promise<SettingsDocument | null>;
   save(document: SettingsDocument, signal: AbortSignal): Promise<SettingsDocument>;
 }
+
+/** The page key of an account's settings document. */
+export const settingsPageKey = (documentKey: string): string => `settings-${documentKey}`;
 
 export function settingsDocumentKey(scope: SettingsDocumentScope): string {
   const origin = new URL(scope.origin);

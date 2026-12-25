@@ -564,6 +564,12 @@ and the appearance settings.
     the code-defined Component first, then the viewer's own page
     `thingtime-drawer`, as for a navbar. Deleting that page restores the
     built-in drawer; an archived page still resolves and stays in use.
+  - **One request.** The hosts of the shell never fetch their page themselves.
+    `Builder/webpageReads.ts` puts the reads of one moment into one
+    `/api/v1/webpages/resolve?ids=`, equal ones once, for one viewer and one data
+    plane. `AppLayoutHost` asks ahead for the pages of the navbar, the drawer and
+    its menu, because their modules arrive later. A new page of the shell belongs
+    in that list and loads through `useShellDocument`.
   - **Layout in the popup.** `ShellDrawerHost` makes every wrapper between the
     host and the authored root a flex column. The execution `fieldset`
     (`Builder/ContentExecutionHold.tsx`) is `display: contents` everywhere, so
