@@ -13,6 +13,9 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-26: **The Builder's settings panel no longer gives two fields one key.**
+  React warned about it on every selection. Nothing went wrong on screen, because
+  the panel is built anew for each block. — Claude (AI)
 - 2026-12-26: **Seven Builder browser checks pass again.** Since Actions run only
   from content that says what was drawn, their made-up pages loaded no data. They
   now say it. One check covers one more preview, and three file sync tests get
