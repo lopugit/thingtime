@@ -52,6 +52,10 @@ export type KindRenderContext = {
 	// callers must not trust its URLs/markup. ThingView sets this; the trusted
 	// surfaces (concept docs, schema browse, the viewer's own tree) leave it off.
 	untrusted?: boolean;
+	// a press on a saved Component's control runs its Action. Only the surface
+	// that opens one of the viewer's own Components sets this; every other render
+	// only draws the control.
+	controls?: boolean;
 	// invoked when the renderer wants to open the raw nested data
 	onInspect?: () => void;
 	// live poll voting (PollRenderer) — see PollRenderPollContext
