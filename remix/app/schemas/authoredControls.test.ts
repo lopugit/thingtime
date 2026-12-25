@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings, usesMarkerOverlap } from './authoredControls';
+import { MARKER_OVERLAP_ORDER_REQUIREMENTS, usesMarkerOverlapOrder, AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings, usesMarkerOverlap } from './authoredControls';
 import { sanitizeActionCrystal, sanitizeWebpageBlocks } from './registry';
 import { validateRunInputs } from '../api/utils/actions/actionInputs';
 import { capabilitySatisfies } from '../api/utils/capabilities/capabilityContract';
@@ -114,4 +114,19 @@ test('overlap groups, their part and ranges negotiate a server and runtime that 
 	assert.equal(usesMarkerOverlap({ render: { tag: 'tt-mapbox', children: [{ tag: 'b', part: 'overlap' }] } }), true);
 	assert.equal(usesMarkerOverlap({ render: { tag: 'p', children: [{ ttExpr: ['coalesce', { ttExpr: ['ranges', '{rows}'] }, 1] }] } }), true);
 	assert.equal(usesMarkerOverlap({ blocks: [{ tag: 'tt-mapbox', props: { markerGroupPath: 'item.id' } }, { tag: 'p', text: 'ranges overlap' }] }), false);
+});
+
+test('grid order and hidden labels on a map are saved and need a runtime that knows them', () => {
+	const label = { id: 'name', type: 'element', tag: 'span', props: { 'data-tt-map-overlap-label': 'true' }, text: '{point.label}' };
+	const props = { markerOverlap: 'group', markerOverlapOrderPath: 'item.position', markerOverlapLabels: 'hide' };
+	const saved = sanitizeWebpageBlocks([{ id: 'map', type: 'element', tag: 'tt-mapbox', props, children: [label] }]);
+	assert.equal(saved.ok, true);
+	if (saved.ok) { assert.deepEqual(saved.blocks[0].props, props); assert.deepEqual(saved.blocks[0].children?.[0].props, label.props); }
+	for (const key of ['markerOverlapOrderPath', 'markerOverlapLabels']) assert.equal(usesMarkerOverlapOrder([{ tag: 'tt-mapbox', props: { [key]: 'x' } }]), true, key);
+	assert.equal(usesMarkerOverlapOrder([{ tag: 'tt-mapbox', props: { markerOverlap: 'group', markerOrderPath: 'item.z' } }]), false);
+	const minimum = MARKER_OVERLAP_ORDER_REQUIREMENTS['api.webpages-resolve'];
+	assert.equal(capabilitySatisfies('1.40.0', minimum), false);
+	assert.equal(capabilitySatisfies('1.41.0', minimum), true);
+	assert.equal(capabilitySatisfies('1.50.0', minimum), true);
+	assert.equal(capabilitySatisfies('2.0.0', minimum), false);
 });

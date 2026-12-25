@@ -630,6 +630,24 @@ syntax is in the Builder guide (`/docs/builder/map-marker-overlap`).
   attribution and any other child that takes presses. `mapboxOverlap.ts` measures
   them when the map or a control changes size and when a control comes or goes,
   not for each frame.
+- From `zoomstart` to `moveend` only the fixed markers follow the map, and the
+  grids are placed once at the end. A grid that holds the focus stays, so nobody
+  loses a draft.
+- `markerOverlapOrderPath` (1.41.0) orders the members of a set.
+  `orderOverlapMarkers` in `mapboxGrouping.ts` numbers all markers once for each
+  change of the data: two numbers by value, else text with a natural compare, no
+  value last, ties in point order. Sets and fixed markers stay the same. Without
+  it the members are in point order. The members of a `markerGroupPath` marker
+  keep the point order, because the first one is its identity.
+- `markerOverlapLabels: "hide"` (1.41.0) hides the element marked
+  `data-tt-map-overlap-label` where it would cover a marker, a fixed marker, a
+  grid or a label that stays (`hiddenOverlapLabels`). Selected markers keep their
+  label, then the grid order decides. Labels take no part in the sets: the page
+  must position them absolutely, because the size of a marker is its layout box.
+  A label is measured when it or its marker changes size; each layout only
+  compares boxes. The result is `data-label="shown"`, `"hidden"` or `"selected"`
+  on the marker, and CSS does the rest, so pointing at a marker runs no layout.
+  A hidden label is clipped, not removed, so it still names its marker.
 - The child with `part: "overlap"` is drawn by `OverlapSlots` in
   `ComponentMapbox.tsx`. It follows the sets apart from the map, so a new set
   redraws no list and writes no page state.
@@ -638,7 +656,8 @@ syntax is in the Builder guide (`/docs/builder/map-marker-overlap`).
 
 Known limits: a marker behind the globe at a very low zoom counts like a visible
 one. Elements a page lays over the map from outside the map's element are not
-measured; keep them clear with `fitPadding`. While a pan runs, a grid moves with the map and
+measured; keep them clear with `fitPadding`. A label in an open grid that scrolls
+is cut at the edge of that grid. A label may still cross the edge of the map. While a pan runs, a grid moves with the map and
 gets a new place when the pan ends. Tests: `Maps/mapboxOverlap.test.ts` (in `test:maps`) and
 `test:map-marker-overlap:browser`.
 
