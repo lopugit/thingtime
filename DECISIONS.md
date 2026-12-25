@@ -251,6 +251,8 @@ These patterns show up again and again — default to them when unsure:
   section), then Messages, one PR each. Native stays the default, Builder is
   switchable (logo menu or Settings → Appearance), and there is always a way
   back (Reset to default, or switch to native).
+  (Superseded 22 December 2026: Halo is the default, native is no longer
+  offered. See the Halo decision above.)
 - **Home feed: each post stays the native post card.** The feed page is
   editable blocks around native parts; every post is the unchanged `PostCard`
   portalled into its own keyed slot (`data-user-shell-key`), so the post card
