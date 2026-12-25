@@ -4718,7 +4718,8 @@ const thingCountProjection = {
   targetId: 1, linkKey: 1, moderation: 1, appId: 1, sandboxSpace: 1, createdAt: 1,
   sandboxExpiresAt: 1, sandbox: 1, executionHold: 1, creationCheckpoint: 1, archiveVersion: 1, archiveDeleting: 1, archiveRootId: 1,
   attachmentState: 1, attachmentExpiresAt: 1, attachmentImportDraft: 1, 'crystal.trashed': 1, subspacePrivate: 1, 'crystal.subspaceId': 1,
-  'crystal.workspaceId': 1, 'extended.serviceWorkspaceId': 1, 'crystal.externalSource.access': 1, 'crystal.lopu.role': 1
+  'crystal.workspaceId': 1, 'extended.serviceWorkspaceId': 1, 'crystal.externalSource.access': 1, 'crystal.lopu.role': 1,
+  libraryHidden: 1, 'crystal.debugOrigin': 1
 } as const;
 
 export const countThings = async (
