@@ -37,16 +37,18 @@ test('a stale recovered definition never flushes or publishes over newer content
 });
 
 test('a server conflict preserves both account and Timeline drafts', async () => {
-	let submitted: any, error = '', cleared = false, released = false;
+	let submitted: any, sentWith: any, error = '', cleared = false, released = false;
 	await evaluate('save', {
+		waits: { hash: 'shown-hash' },
 		pending: { current: false }, active: { current: true }, thing: { thingtime: ['component'], updatedAt: 'new-version' },
 		parsed: { name: 'Recovered' }, parseError: '', staleDraft: false, draftBase: 'old-version', id: 'component-id', actor: 'owner-id',
 		withBuilderThingKind, validateThingtimeCrystal: () => ({ ok: true }), setSaving: () => {}, setError: (value: string) => { error = value; },
 		accountDraft: { flush: async () => {}, clear: async () => { cleared = true; } },
 		draft: { flush: async () => 'event-id', release: async () => { released = true; } },
-		apiRef: { current: { v1: { things: { update: async (input: any) => { submitted = input; return { ok: false, error: 'Version conflict' }; } } } } }
+		apiRef: { current: { v1: { things: { update: async (input: any, options: any) => { submitted = input; sentWith = options; return { ok: false, error: 'Version conflict' }; } } } } }
 	})();
 	assert.equal(submitted.expectedUpdatedAt, 'old-version');
+	assert.deepEqual(sentWith, { ownerEdit: 'shown-hash' }, 'A save that approves names the content that was shown');
 	assert.deepEqual(submitted.thingtime, ['component', 'builder-thing'], 'The original content kind and Builder provenance accompany the guarded save');
 	assert.equal(error, 'Version conflict');
 	assert.equal(cleared, false);
