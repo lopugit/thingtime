@@ -6,7 +6,7 @@ import { QUOTA_OVERRIDE_BOUNDS, type SubscriptionTierDescriptor } from '../subsc
 import { getSubscriptionTierVersion, listLiveSubscriptionTiers } from '../subscriptions/tierCatalogStore';
 import { appStoragePolicyOf, findAppByClientId } from './apps';
 import { effectiveAppUserAllowance, remainingStorageBytes, storedByteCount } from './appStorageCore';
-import { APP_STORAGE_ACCOUNTING_VERSION, appStorageCounterEnvelopeIsTrusted, appStorageCounterMatch, setAppUserStorageAllowance } from './namespace';
+import { APP_STORAGE_ACCOUNTING_VERSION, appStorageCounterEnvelopeIsTrusted, appStorageCounterMatch, reconcileAppStorage, setAppUserStorageAllowance } from './namespace';
 import { scopeCovers, sessionScopes } from './scopes';
 import { APP_STORAGE_RESERVED_ID_PREFIX } from '~/schemas/registry';
 
@@ -466,11 +466,16 @@ export const setManagedAppUserAllowances = async (
   if (unknown.length) return fail(404, `${unknown.length} selected account(s) are not users of this app`);
 
   let updated = 0;
+  let ready = true;
   for (let offset = 0; offset < userIds.length; offset += 10) {
     const results = await Promise.all(
       userIds.slice(offset, offset + 10).map((userId) => setAppUserStorageAllowance(userId, managed.clientId, allowanceBytes))
     );
     updated += results.length;
+    ready &&= results.every((usage) => usage.storageAccountingReady);
   }
+  // A user who has saved nothing yet gets a new, unverified ledger here, and reading
+  // it is refused. The allowances are saved: if this fails, the first write repairs it.
+  if (!ready) await reconcileAppStorage(managed.clientId).catch(() => undefined);
   return { ok: true, updated };
 };

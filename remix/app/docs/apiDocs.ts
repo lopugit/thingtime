@@ -9262,6 +9262,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'apps-storage',
+    featureVersion: '1.0.1',
+    contractVersion: '1.0.1',
     group: 'embed',
     title: 'Manage app storage',
     endpoint: '/api/v1/apps/storage',
