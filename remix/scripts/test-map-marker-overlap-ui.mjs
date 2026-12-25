@@ -111,7 +111,7 @@ try {
 	// A marker drawn small keeps its full-size box. That box lies over the next
 	// marker, on the map and in a grid, and must not take its pointer. What it
 	// draws does, also without a button.
-	for (const query of ['', '&overlap=group', '&plain', '&plain&overlap=group']) for (const size of ['desktop', 'phone']) {
+	for (const query of ['', '&overlap=group&spot', '&plain', '&plain&overlap=group&spot']) for (const size of ['desktop', 'phone']) {
 		const page = await open(`scale=0.25${query}`, size), name = `marker boxes let the pointer through ${size}${query}`;
 		const pins = await page.evaluate(() => [...document.querySelectorAll('div[data-tt-map-point]')].map((anchor) => {
 			const pin = anchor.querySelector('.pin'), at = pin.getBoundingClientRect(), x = (at.left + at.right) / 2, y = (at.top + at.bottom) / 2;
