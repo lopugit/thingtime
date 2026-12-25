@@ -227,6 +227,28 @@ covers every point below except the last two.
       are each selectable.
 - [ ] On an iPhone, a drag on the handle does not scroll the page or select text.
 
+## A list that keeps its place: `data-tt-keep-scroll` (2026-12-26)
+
+Run `test:webpages` and `test:builder-keep-scroll:browser` from `remix/` (add
+`-- <directory>` for screenshots). The browser test covers every point below
+except the last two, at 360 and 1280 px.
+
+- [ ] Scroll a list of 200 rows to row 120, open another view and come back:
+      the same row is at the same place, within 2 px, and nothing animates.
+- [ ] The same when the rows arrive 300 ms after the list is drawn. The list
+      does not show its top first.
+- [ ] A list with another name starts at the top, and so does a reload.
+- [ ] Scroll with the wheel or a finger while the rows are still arriving: the
+      list stays where the person put it. A list that is pulled back when
+      its rows come is the fault to look for.
+- [ ] A `$ui` scroll to the top from a button in the list wins over the
+      remembered position.
+- [ ] Sign out and in as another account in the same tab: the list starts at
+      the top.
+- [ ] In Builder Edit and in a preview nothing scrolls by itself.
+- [ ] On an iPhone, come back to the list while it still moves from a flick:
+      it settles where it was left and does not jump.
+
 ## Builder Edit on live data (2026-12-25)
 
 Run `test:builder-edit-live:browser` from `remix/` (add `-- <directory>` for
@@ -481,6 +503,9 @@ page frame and footer at 1280px and 360px with a synthetic page and map SDK.
 - [ ] `fitPadding` keeps fitted points clear of a sheet and refits when its
       page-state value changes. `onMapClick` runs on the map background, never
       on a marker, even when its label reads the selection and redraws.
+- [ ] With `markerOverlap: "group"` and `fitPadding: { bottom: "65%" }`, a group in
+      the lower part shows its grid once `overlayPadding` leaves room there, in
+      pixels or a percentage, and the map does not move.
 - [ ] Tick the box, close and reopen the Inspector: Save still works, and
       Discard unticks it. Saving to a server below `api.webpages-resolve` 1.34.0
       is refused with a message.

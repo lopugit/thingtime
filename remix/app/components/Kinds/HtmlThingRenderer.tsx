@@ -39,6 +39,7 @@ import { sameDrawing } from '../ComponentsLibrary/templateRows';
 import { REORDER_SKIP_TAGS, TemplateReorder } from './TemplateReorder';
 import { TemplateSnap } from './TemplateSnap';
 import { VirtualRows } from './VirtualRows';
+import { keepScroll, keptScrollKey } from './keepScroll';
 import { scrollToTarget, targetId, useReveal } from './reveal';
 import { ComponentCarousel } from '../Builder/ComponentCarousel';
 import { AuthoredParentTag, useFeatureLimits } from '../Builder/featureLimitsContext';
@@ -533,30 +534,56 @@ const renderNode = (node: HtmlThingNode, key: React.Key, depth: number, state: R
 		if (state.neighbour) Object.assign(props, { loading: 'eager', fetchPriority: 'low' });
 		if (preload) return <PreloadingImage key={key} {...props} preload={preload} />;
 	}
-	if (props['data-tt-reorder'] && state.live && !state.displayOnly && !state.editing && !VOID_TAGS.has(tag) && !REORDER_SKIP_TAGS.has(tag))
-		return (
-			<TemplateReorder key={key} tag={tag} props={props} rootRef={rootRef}>
-				{slotted(props, renderChildren(node.children, depth + 1, { ...state, reorderRows: true }))}
-			</TemplateReorder>
-		);
-	if (props['data-tt-snap'] && state.live && !state.displayOnly && !state.editing && !VOID_TAGS.has(tag))
-		return (
-			<TemplateSnap key={key} tag={tag} props={props} rootRef={rootRef}>
-				{slotted(props, renderChildren(node.children, depth + 1, state))}
-			</TemplateSnap>
-		);
-	if (reveal !== undefined && !VOID_TAGS.has(tag))
-		return (
-			<RevealElement key={key} tag={tag} props={props} reveal={reveal} behavior={authored?.['data-tt-reveal-behavior']} block={authored?.['data-tt-reveal-block']} live={!!state.live && !state.displayOnly} rootRef={rootRef}>
-				{slotted(props, renderChildren(node.children, depth + 1, state))}
-			</RevealElement>
-		);
-	if (VOID_TAGS.has(tag)) {
-		return React.createElement(tag, { ...props, key, ...(rootRef ? { ref: rootRef } : {}) });
-	}
+	const draw = (): React.ReactElement<any> => {
+		if (props['data-tt-reorder'] && state.live && !state.displayOnly && !state.editing && !VOID_TAGS.has(tag) && !REORDER_SKIP_TAGS.has(tag))
+			return (
+				<TemplateReorder key={key} tag={tag} props={props} rootRef={rootRef}>
+					{slotted(props, renderChildren(node.children, depth + 1, { ...state, reorderRows: true }))}
+				</TemplateReorder>
+			);
+		if (props['data-tt-snap'] && state.live && !state.displayOnly && !state.editing && !VOID_TAGS.has(tag))
+			return (
+				<TemplateSnap key={key} tag={tag} props={props} rootRef={rootRef}>
+					{slotted(props, renderChildren(node.children, depth + 1, state))}
+				</TemplateSnap>
+			);
+		if (reveal !== undefined && !VOID_TAGS.has(tag))
+			return (
+				<RevealElement key={key} tag={tag} props={props} reveal={reveal} behavior={authored?.['data-tt-reveal-behavior']} block={authored?.['data-tt-reveal-block']} live={!!state.live && !state.displayOnly} rootRef={rootRef}>
+					{slotted(props, renderChildren(node.children, depth + 1, state))}
+				</RevealElement>
+			);
+		if (VOID_TAGS.has(tag)) {
+			return React.createElement(tag, { ...props, key, ...(rootRef ? { ref: rootRef } : {}) });
+		}
 
-	return React.createElement(tag, { ...props, key, ...(rootRef ? { ref: rootRef } : {}) }, slotted(props, renderChildren(node.children, depth + 1, state)));
+		return React.createElement(tag, { ...props, key, ...(rootRef ? { ref: rootRef } : {}) }, slotted(props, renderChildren(node.children, depth + 1, state)));
+	};
+	const kept = state.live && !state.displayOnly && !state.editing && !VOID_TAGS.has(tag) && props['data-tt-keep-scroll'];
+	// Drawn here, not inside KeptScroll: the draw budget counts each element once, in order.
+	const drawn = draw();
+	return kept ? <KeptScroll key={key} name={kept} outer={rootRef}>{drawn}</KeptScroll> : drawn;
 };
+
+/** data-tt-keep-scroll on a live element: a ref that remembers its scroll position
+ * and puts it back (Kinds/keepScroll.ts). The element's own ref still gets it. */
+const useKeptScroll = (name: unknown, outer?: React.Ref<any>): ((element: Element | null) => void) | undefined => {
+	const { pageId, viewer } = useStableWebpageRuntime();
+	const key = pageId && typeof name === 'string' && name ? keptScrollKey(viewer.id, pageId, name) : null;
+	const stop = React.useRef<(() => void) | undefined>(undefined);
+	const ref = React.useCallback((element: Element | null) => {
+		stop.current?.();
+		stop.current = element && key ? keepScroll(element, key) : undefined;
+		if (typeof outer === 'function') outer(element);
+		else if (outer) outer.current = element;
+	}, [key, outer]);
+	return key ? ref : undefined;
+};
+function KeptScroll({ name, outer, children }: { name: unknown; outer?: (element: Element | null) => void; children: React.ReactElement<any> }) {
+	const ref = useKeptScroll(name, outer);
+	// An element takes `ref`; TemplateReorder, TemplateSnap and RevealElement pass `rootRef` on to theirs.
+	return ref ? React.cloneElement(children, typeof children.type === 'string' ? { ref } : { rootRef: ref }) : children;
+}
 
 /** data-tt-reveal on a template node: scroll it into view when its bound value
  * changes to a selected id, number or true (the same rule as Builder blocks). */
@@ -730,6 +757,7 @@ export function HtmlBlockElement({ tag, attributes, editorProps, children, marke
  const mediaUrl = useSharedMediaUrl();
  const pdfBinding = usePdfElementBinding(attributes, children);
  attributes = pdfBinding.attributes; children = pdfBinding.children;
+ const keptScroll = useKeptScroll(mode === 'live' && !editing && attributes?.['data-tt-keep-scroll'], editorProps?.ref);
  if (children) children = <AuthoredParentTag.Provider value={tag}>{children}</AuthoredParentTag.Provider>;
  if (tag === 'tt-pdf') return <div {...editorProps}>{editorProps?.onClick ? children : <PdfDocument {...attributes} renderedChildren={children} />}</div>;
  if (tag === 'tt-pdf-page') return <div {...editorProps}><PdfPageCanvas /></div>;
@@ -749,7 +777,7 @@ export function HtmlBlockElement({ tag, attributes, editorProps, children, marke
  const props = applyRenderMode(fieldProps(safeTag, sanitizeProps(attributes, safeTag)), editing ? 'edit' : mode ?? 'static');
  if (props.style) props.style = mapStyleMediaUrls(props.style, mediaUrl);
  for (const key of ['src', 'poster', 'href']) if (typeof props[key] === 'string') props[key] = mediaUrl(props[key]);
- const merged = { ...props, ...editorProps, style: { ...(props.style as React.CSSProperties), ...editorProps?.style } };
+ const merged = { ...props, ...editorProps, style: { ...(props.style as React.CSSProperties), ...editorProps?.style }, ...(keptScroll && { ref: keptScroll }) };
  if (safeTag === 'option') return <HtmlSelectOption props={merged}>{children}</HtmlSelectOption>;
  if (safeTag === 'select' && props.multiple) return <HtmlMultipleSelect props={merged} editing={!!editorProps?.onClick}>{children}</HtmlMultipleSelect>;
  if (UI_BOUND in merged || UI_CHECKED in merged) return <HtmlBoundField tag={safeTag as BoundTag} fieldProps={merged}>{safeTag === 'select' ? children : undefined}</HtmlBoundField>;

@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { stopKeptScroll } from './keepScroll';
 import { topLayerHeld } from './topLayer';
 
 // Scroll-to-element helpers shared by template nodes, Builder blocks, in-page
@@ -59,6 +60,7 @@ export const scrollToTarget = (
 	if (typeof document === 'undefined') return false;
 	const behavior = scrollBehavior(options.behavior);
 	if (target === 'top' || target === 'bottom') {
+		stopKeptScroll(options.origin);
 		const panel = scrollingAncestor(options.origin ?? null);
 		const top = target === 'top' ? 0 : (panel ?? document.scrollingElement ?? document.documentElement).scrollHeight;
 		if (panel) panel.scrollTo({ top, behavior });
@@ -68,6 +70,7 @@ export const scrollToTarget = (
 	const id = targetId(target);
 	const element = id ? document.getElementById(id) : null;
 	if (!element) return false;
+	stopKeptScroll(element);
 	const offset = typeof options.offset === 'number' && Number.isFinite(options.offset) ? Math.max(-10_000, Math.min(10_000, options.offset)) : 0;
 	if (offset) {
 		const panel = scrollingAncestor(element);
@@ -101,8 +104,14 @@ export const revealRequested = (value: unknown): boolean =>
 export const useReveal = (ref: React.RefObject<Element | null>, value: unknown, enabled: boolean, options: { behavior?: unknown; block?: unknown } = {}): void => {
 	const behavior = options.behavior;
 	const block = options.block;
+	const before = React.useRef(value);
 	React.useLayoutEffect(() => {
+		const changed = before.current !== value;
+		before.current = value;
 		if (!enabled || !revealRequested(value) || topLayerHeld()) return;
+		// A selection that changes wins over a list on its way back to a remembered position
+		// (keepScroll.ts). One that was already there when its row was drawn does not.
+		if (changed) stopKeptScroll(ref.current);
 		ref.current?.scrollIntoView({ behavior: behavior === undefined ? 'auto' : scrollBehavior(behavior), block: scrollBlock(block, 'nearest'), inline: 'nearest' });
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- ref is stable; reveal again only when the bound value changes
 	}, [enabled, value]);
