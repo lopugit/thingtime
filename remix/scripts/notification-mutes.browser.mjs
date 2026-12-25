@@ -55,7 +55,7 @@ await comment(ada, bench, 'Ada on bench');
 const ALL = ['Ada on bench', 'Ada on garden', 'Bo on garden'];
 await until('three comments in the bell', async () => (await previews(wren)).length === 3);
 
-const browser = await loadPlaywright().chromium.launch();
+const browser = await loadPlaywright().chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined });
 const errors = [];
 const open = async (who, width = 1280) => {
 	const context = await browser.newContext({ viewport: { width, height: 800 }, hasTouch: width < 500, isMobile: width < 500, reducedMotion: 'reduce' });
