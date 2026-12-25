@@ -18773,6 +18773,11 @@ separate from deterministic discovery/lease tests.
   outside a window or split between two, time off is not counted as waiting or free
   time, and one window gives the same reply as `dayStart` and `dayEnd`. `windows`
   together with `dayEnd` returns 400.
+- [ ] Optimize with `days.continueFromLastStop:[0,1]` (`test:maps`): days 0 and 1
+  have no leg back, the next day has `from` with their last stop and its first leg
+  leaves from there, day 2 drives back and day 3 starts at the start point again.
+  When all stops fit in two days, day 1 drives back although it is listed. With
+  `false`, or without the field, the reply is the same as before.
 - [ ] Optimize with `days.fill:'front'` (`test:maps`): no stop of a later day fits
   into an earlier day with work, there are never more days than without it, and
   without the field, or with `driving`, the reply is the same as before.

@@ -37,6 +37,22 @@ const driving = (days: RouteDay[]) => days.reduce((sum, day) => sum + day.visits
 const doneIn = ({ start, end, windows = [{ start, end }] }: RouteHours, slack = 1e-6) => (from: number, needed: number) =>
 	Math.min(...windows.map(window => Math.max(from, window.start) + needed).filter((until, at) => until <= windows[at].end + slack));
 
+/** The days with stops: where each starts, whether it stays where it ends, and the free day before it that drives home. */
+const chainOf = ({ continueFromLastStop: listed }: RouteDayRules, home: number, days: [number, number[]][]) => {
+	const continues = (day: number) => listed === true || !!listed?.includes(day);
+	const used = days.filter(([, list]) => list.length);
+	let [at, before] = [home, -1];
+	return used.map(([day, list], index) => {
+		let gap = before + 1;
+		while (gap < day && continues(gap)) gap++;
+		const homeward = at !== home && gap < day ? { day: gap, from: at } : undefined;
+		const from = homeward ? home : at;
+		const stays = index < used.length - 1 && continues(day);
+		[at, before] = [stays ? list.at(-1)! : home, day];
+		return { day, from, stays, homeward };
+	});
+};
+
 /** Checks every hard constraint from the request and the plan alone, without the planner's own code. */
 const checkRoutePlan = (input: RouteProblem, rules: RouteDayRules, plan: RouteDayPlan, label = '') => {
 	const order = plan.days.flatMap(ids);
@@ -45,18 +61,33 @@ const checkRoutePlan = (input: RouteProblem, rules: RouteDayRules, plan: RouteDa
 	plan.days.forEach(({ day }, index) => assert.ok(rules.each ? day === index && day < rules.each.length : day > (plan.days[index - 1]?.day ?? -1), `${label}: days in order`));
 	if (plan.days.length > 1) assert.ok(plan.days.at(-1)!.visits.length, `${label}: no trailing empty day`);
 	const dated = (stop: RouteStop) => stop.onDays !== undefined || stop.firstDay !== undefined || stop.lastDay !== undefined;
+	const home = plan.days[0]?.from ?? plan.days[0]?.visits[0]?.stop;
+	const chain = chainOf(rules, home, plan.days.map(day => [day.day, ids(day)]));
+	if (plan.days.length && Array.isArray(rules.continueFromLastStop)) assert.deepEqual(plan.days.map(({ day }) => day), plan.days.map((_, index) => index), `${label}: every day is shown`);
 	for (const day of plan.days) {
 		const { start, end, breakSeconds } = rules.each?.[day.day] ?? rules;
-		if (!day.visits.length) { assert.equal(day.finish, start); continue; }
-		let clock = start;
-		let at = input.stops[day.from ?? day.visits[0].stop].location;
-		let rested = 0;
 		const done = doneIn(rules.each?.[day.day] ?? rules);
+		if (!day.visits.length) {
+			const homeward = rules.returnToStart ? chain.find(({ homeward }) => homeward?.day === day.day)?.homeward : undefined;
+			const travel = homeward ? input.seconds[input.stops[homeward.from].location][input.stops[home].location] : 0;
+			assert.equal(day.finish, travel ? done(start, travel) : start, `${label}: a day without stops`);
+			assert.ok(day.finish <= end + 1e-6, `${label}: the drive home is inside the hours`);
+			assert.deepEqual([day.returnLeg?.travel ?? 0, homeward ? day.from : home], [travel, homeward?.from ?? home]);
+			continue;
+		}
+		const { from, stays } = chain.find(entry => entry.day === day.day)!;
+		assert.equal(day.from, from === home && day.visits[0].stop === home ? undefined : from, `${label}: where day ${day.day} starts`);
+		assert.equal(!!day.returnLeg, rules.returnToStart && !stays, `${label}: drive back on day ${day.day}`);
+		if (day.returnLeg) assert.equal(day.returnLeg.travel, input.seconds[input.stops[day.visits.at(-1)!.stop].location][input.stops[home].location]);
+		let clock = start;
+		let at = input.stops[from].location;
+		let rested = 0;
 		// After the first stop finished in the second half of the day, or after the last one.
 		const rest = (last: boolean) => { if (breakSeconds && !rested && (last || clock >= (start + end) / 2)) { rested = breakSeconds; clock = done(clock, rested); assert.ok(Math.abs(day.breakStart! + rested - clock) < 1e-6, `${label}: break`); } };
 		for (const visit of day.visits) {
 			const stop = input.stops[visit.stop];
 			assert.ok(Math.abs(visit.arrive - done(clock, input.seconds[at][stop.location])) < 1e-6, `${label}: times follow the travel table`);
+			assert.deepEqual([visit.travel, visit.meters], [input.seconds[at][stop.location], input.meters[at][stop.location]]);
 			assert.ok(Math.abs(visit.depart - done(Math.max(visit.arrive, stop.windowStart ?? 0), visit.depart - visit.start)) < 1e-6, `${label}: starts as soon as it fits`);
 			assert.ok(visit.wait <= visit.start - visit.arrive + 1e-6 && (rules.windows || rules.each || Math.abs(visit.wait - visit.start + visit.arrive) < 1e-6), `${label}: waits`);
 			assert.ok(visit.start <= (stop.windowEnd ?? Infinity) + 1e-6 && visit.start >= (stop.windowStart ?? 0), `${label}: window`);
@@ -67,7 +98,7 @@ const checkRoutePlan = (input: RouteProblem, rules: RouteDayRules, plan: RouteDa
 			rest(visit === day.visits.at(-1));
 		}
 		assert.equal(rested, breakSeconds, `${label}: break`);
-		if (rules.returnToStart) clock = done(clock, day.returnLeg!.travel);
+		if (day.returnLeg) clock = done(clock, day.returnLeg.travel);
 		assert.ok(Math.abs(day.finish - clock) < 1e-6 && clock <= end + 1e-6, `${label}: inside the hours`);
 	}
 	const placed = new Set(order);
@@ -212,14 +243,13 @@ const roomLeft = (input: RouteProblem, rules: RouteDayRules, plan: RouteDayPlan)
 	const lists = new Map(plan.days.map(day => [day.day, ids(day)]));
 	const home = plan.days[0].from ?? plan.days[0].visits[0]?.stop;
 	if (home === undefined) return [];
-	const base = input.stops[home].location;
 	const last = input.stops.length - 1;
 	const level = (index: number) => input.fixedEnd && index === last ? 1e9 : input.priorityMode === 'strict' ? input.stops[index].priority ?? 99 : 0;
-	const works = (day: number, list: number[]) => {
+	const works = (day: number, list: number[], from: number, until?: number) => {
 		const { start, end, breakSeconds } = rules.each?.[day] ?? rules;
 		// What only just does not fit is no room.
 		const done = doneIn(rules.each?.[day] ?? rules, -1e-3);
-		let [clock, at, rested] = [start, base, !breakSeconds];
+		let [clock, at, rested] = [start, input.stops[from].location, !breakSeconds || !list.length];
 		for (const index of list) {
 			const { location, windowStart = 0, windowEnd = Infinity, serviceSeconds = 0, bufferSeconds = 0 } = input.stops[index];
 			const work = serviceSeconds + bufferSeconds;
@@ -228,17 +258,19 @@ const roomLeft = (input: RouteProblem, rules: RouteDayRules, plan: RouteDayPlan)
 			at = location;
 			if (!rested && clock >= (start + end) / 2) { rested = true; clock = done(clock, breakSeconds); }
 		}
-		return done(rested ? clock : done(clock, breakSeconds), rules.returnToStart ? input.seconds[at][base] : 0) < Infinity;
+		return done(rested ? clock : done(clock, breakSeconds), rules.returnToStart && until !== undefined ? input.seconds[at][input.stops[until].location] : 0) < Infinity;
 	};
+	/** Do all days still fit with these two changed? Without days that stay, the others are what they were. */
+	const fits = (changes: Map<number, number[]>) => chainOf(rules, home, [...lists].map(([day, list]) => [day, changes.get(day) ?? list]))
+		.every(({ day, from, stays, homeward }) => (!homeward || works(homeward.day, [], homeward.from, home)) && ((!rules.continueFromLastStop && !changes.has(day)) || works(day, changes.get(day) ?? lists.get(day)!, from, stays ? undefined : home)));
 	const found: [number, number, number][] = [];
 	for (const [from, list] of lists) for (const stop of list) for (const [to, target] of lists) {
 		const { firstDay = 0, lastDay = Infinity, onDays } = input.stops[stop];
 		if (to >= from || !target.length || stop === home || to < firstDay || to > lastDay || (onDays && !onDays.includes(to))) continue;
 		const rest = list.filter(other => other !== stop);
-		if (!works(from, rest)) continue;
 		for (let spot = target[0] === home ? 1 : 0; spot <= target.length; spot++) {
 			const changed = [...target.slice(0, spot), stop, ...target.slice(spot)];
-			if (!works(to, changed)) continue;
+			if (!fits(new Map([[to, changed], [from, rest]]))) continue;
 			const order = [...lists].flatMap(([day, old]) => day === to ? changed : day === from ? rest : old);
 			const place = new Map(order.map((index, at) => [index, at]));
 			if (input.rules.every(([first, second]) => !place.has(second) || !place.has(first) || place.get(first)! < place.get(second)!) && (!input.fixedEnd || !place.has(last) || order.at(-1) === last) && order.filter(index => index !== home).every((index, at, all) => !at || level(all[at - 1]) <= level(index))) { found.push([stop, from, to]); break; }
@@ -638,6 +670,136 @@ test('schedules hold every hard constraint on random routes in every mode', () =
 		assert.deepEqual(planRouteDays(input, days, { ...steady, budgetMs: 50 }), plan, `seed ${seed}: the same request gives the same plan`);
 	}
 	assert.ok(reasons.has('date') && reasons.has('max-days'));
+});
+
+/** The fewest days, and then the least driving, with which all of these few stops can be done: every order, cut into days in every way. */
+const bestOf = (input: RouteProblem, rules: RouteDayRules) => {
+	let best = [Infinity, Infinity];
+	const works = (day: number, list: number[], from: number, until?: number) => {
+		const { start, end } = rules.each?.[day] ?? rules;
+		let [clock, at, travel] = [start, input.stops[from].location, 0];
+		for (const index of list) {
+			const { location, serviceSeconds = 0, windowStart = 0, windowEnd = Infinity } = input.stops[index];
+			travel += input.seconds[at][location];
+			clock = Math.max(clock + input.seconds[at][location], windowStart);
+			if (clock > windowEnd) return Infinity;
+			clock += serviceSeconds;
+			at = location;
+		}
+		const back = rules.returnToStart && until !== undefined ? input.seconds[at][input.stops[until].location] : 0;
+		return clock + back > end ? Infinity : travel + back;
+	};
+	const cut = (order: number[], days: [number, number[]][]) => {
+		if (!order.length) {
+			const chain = chainOf(rules, 0, days);
+			const travel = chain.reduce((sum, { day, from, stays, homeward }) => sum + (homeward ? works(homeward.day, [], homeward.from, 0) : 0) + works(day, days.find(([number]) => number === day)![1], from, stays ? undefined : 0), 0);
+			const found = [days.length, travel];
+			if (travel < Infinity && (found[0] < best[0] || (found[0] === best[0] && travel < best[1]))) best = found;
+			return;
+		}
+		if (days.length < Math.min(best[0], rules.maxDays, rules.each?.length ?? Infinity)) for (let size = 1; size <= order.length; size++) cut(order.slice(size), [...days, [days.length, order.slice(0, size)]]);
+	};
+	const orders = (left: number[], order: number[]) => left.length ? left.forEach((index, at) => orders(left.filter((_, other) => other !== at), [...order, index])) : cut(order, []);
+	orders(input.stops.map((_, index) => index).slice(1), []);
+	return best;
+};
+
+test('days that stay: stops in a line are done on the way out, and the last day drives back', () => {
+	// Six one-hour stops, an hour and a half apart, straight away from the start.
+	const line = problem([0, 1, 2, 3, 4, 5, 6].map(at => [at * 1.5 * HOUR, 0]), {}, [0, 1, 1, 1, 1, 1, 1].map(length => ({ serviceSeconds: length * HOUR })));
+	const open = hours({ returnToStart: false });
+	const [each, stay] = [open, { ...open, continueFromLastStop: true as const }].map(rules => planRouteDays(line, rules, steady));
+	checkRoutePlan(line, { ...open, continueFromLastStop: true }, stay);
+	assert.deepEqual(stay.days.map(ids), [[0, 1, 2, 3, 4], [5, 6]]);
+	assert.deepEqual([stay.days[1].from, stay.days[1].visits[0].travel, stay.days[1].visits[0].meters], [4, 1.5 * HOUR, 15 * HOUR]);
+	assert.ok(driving(stay.days) === 9 * HOUR && driving(each.days) > 1.5 * driving(stay.days));
+	// Three days, there and back: the last two stops are too far for a day of their own.
+	const back = hours({ continueFromLastStop: true, end: 16 * HOUR });
+	const [alone, trip] = [{ ...back, continueFromLastStop: undefined }, back].map(rules => { const plan = planRouteDays(line, rules, steady); checkRoutePlan(line, rules, plan); return plan; });
+	assert.deepEqual(alone.unassigned.map(({ stop, reason }) => [stop, reason]), [[3, 'too-long'], [4, 'too-long'], [5, 'too-long'], [6, 'too-long']]);
+	assert.deepEqual([trip.unassigned, trip.days.length, driving(trip.days)], [[], 3, 18 * HOUR]);
+	assert.deepEqual(trip.days.map(day => !!day.returnLeg), [false, false, true]);
+});
+
+test('days that stay: only the listed ones do, and the last day with stops never does', () => {
+	const input = clusters(3, 60);
+	const rules = hours({ continueFromLastStop: [0, 1, 40] });
+	const plan = planRouteDays(input, rules, steady);
+	checkRoutePlan(input, rules, plan);
+	assert.ok(plan.days.length >= 4 && !plan.unassigned.length);
+	assert.deepEqual(plan.days.map(day => [!day.returnLeg, (day.from ?? 0) > 0]).slice(0, 4), [[true, false], [true, true], [false, true], [false, false]]);
+	assert.equal(plan.days[2].from, plan.days[1].visits.at(-1)!.stop);
+	// All stops fit in two days that are both listed: the second is the last one, so it drives back.
+	const short = { ...input, stops: input.stops.slice(0, 30) };
+	const two = planRouteDays(short, rules, steady);
+	checkRoutePlan(short, rules, two);
+	assert.deepEqual(two.days.map(day => !!day.returnLeg), [false, true]);
+	// Days past the ones used, and the only day there can be, change nothing.
+	const listed = Array.from({ length: 12 }, () => hours());
+	for (const continueFromLastStop of [undefined, [], [11], [40]]) assert.deepEqual(planRouteDays(input, hours({ each: listed, continueFromLastStop }), steady), planRouteDays(input, hours({ each: listed }), steady));
+	const one = { ...input, stops: input.stops.slice(0, 8) };
+	for (const continueFromLastStop of [true as const, [0]]) assert.deepEqual(planRouteDays(one, hours({ each: [hours()], continueFromLastStop }), steady), planRouteDays(one, hours({ each: [hours()] }), steady));
+});
+
+test('days that stay: a day without stops passes its start on when it is listed, and drives home when it is not', () => {
+	const input = problem([[0, 0], [3 * HOUR, 0], [3.5 * HOUR, 0]], {}, [{}, { serviceSeconds: HOUR, onDays: [0] }, { serviceSeconds: HOUR, onDays: [2] }]);
+	const each = Array.from({ length: 4 }, () => hours());
+	const plan = (continueFromLastStop: true | number[]) => { const rules = hours({ each, continueFromLastStop }); const found = planRouteDays(input, rules, steady); checkRoutePlan(input, rules, found); return found; };
+	for (const listed of [true as const, [0, 1]]) {
+		const { days } = plan(listed);
+		assert.deepEqual(days.map(day => [ids(day), day.from, day.returnLeg?.travel]), [[[0, 1], undefined, undefined], [[], 1, undefined], [[2], 1, 3.5 * HOUR]]);
+		assert.equal(days[1].finish, 7 * HOUR);
+	}
+	const { days } = plan([0]);
+	assert.deepEqual(days.map(day => [ids(day), day.from, day.returnLeg?.travel]), [[[0, 1], undefined, undefined], [[], 1, 3 * HOUR], [[2], 0, 3.5 * HOUR]]);
+	assert.equal(days[1].finish, 10 * HOUR);
+});
+
+test('days that stay: few stops get as few days and about as little driving as trying every plan', () => {
+	let [longer, least, chained, plans, more] = [0, 0, 0, 0, 0];
+	for (let seed = 1; seed <= 60 * FUZZ; seed++) {
+		const random = seeded(seed + 900);
+		const input = problem(Array.from({ length: 6 }, (_, index) => index ? [random() * 4 * HOUR, random() * 4 * HOUR] : [0, 0]), {}, Array.from({ length: 6 }, (_, index) => index ? { serviceSeconds: (0.5 + random() * 2) * HOUR } : {}));
+		const rules = hours({ returnToStart: seed % 3 > 0, continueFromLastStop: seed % 2 ? true : [0, 1, 3] });
+		const plan = planRouteDays(input, rules, steady);
+		checkRoutePlan(input, rules, plan, `seed ${seed}`);
+		const [days, travel] = bestOf(input, rules);
+		if (days === Infinity) { assert.ok(plan.unassigned.length, `seed ${seed}`); continue; }
+		assert.ok(!plan.unassigned.length && plan.days.length <= days + 1, `seed ${seed}: ${plan.unassigned.length} left out, ${plan.days.length} days, ${days} will do`);
+		plans++;
+		// Making room is a search too: about one plan in 300 has a day too many.
+		if (plan.days.length > days) { more++; continue; }
+		chained += plan.days.filter(day => day.from).length;
+		longer += driving(plan.days);
+		least += travel;
+	}
+	assert.ok(chained > 40 && more <= plans / 200 && longer < least * 1.005, `${more} of ${plans} plans have a day too many, ${chained} days go on, ${((longer / least - 1) * 100).toFixed(2)}% longer`);
+});
+
+test('days that stay hold every hard constraint on random routes in every mode, with windows and with full days first', () => {
+	let chained = 0;
+	for (let seed = 1; seed <= 96 * FUZZ; seed++) {
+		const random = seeded(seed + 9000);
+		const priorityMode = (['tiered', 'prefer', 'strict'] as const)[seed % 3];
+		// Strict: a free start may have a day of its own after less important stops.
+		const options = { priorityMode, roundtrip: seed % 4 > 0, fixedStart: seed % 3 === 2 || seed % 5 !== 0, fixedEnd: seed % 7 === 0, tolerance: { days: seed % 2 } };
+		const dayCount = 3 + seed % 4;
+		const { input, rules } = randomSchedule(seed, 8 + seed % 20, dayCount, seed % 2 ? 0.3 : 0, options);
+		if (options.fixedEnd) for (const field of ['onDays', 'firstDay', 'lastDay'] as const) delete input.stops.at(-1)![field];
+		if (findRouteConflict(input)) continue;
+		const far = 1 + random() * 3;
+		for (const table of [input.seconds, input.meters]) table.forEach(row => row.forEach((value, at) => { row[at] = value * far; }));
+		const windowed = (): RouteHours => ({ start: 7 * HOUR, end: 19 * HOUR, breakSeconds: 0, windows: [{ start: 7 * HOUR, end: (11 + random()) * HOUR }, { start: 14 * HOUR, end: 19 * HOUR }] });
+		const each = rules.each!.map(day => random() < 0.3 ? windowed() : day);
+		const listed = seed % 4 === 1 ? true : Array.from({ length: dayCount }, (_, day) => day).filter(() => random() < 0.6);
+		const days: RouteDayRules = { ...rules, ...each[0], returnToStart: options.roundtrip, each: seed % 2 || seed % 5 === 0 ? each : undefined, maxDays: seed % 6 ? Infinity : 2, continueFromLastStop: listed, ...(seed % 5 < 2 ? { fill: 'front' as const } : {}) };
+		const plan = planRouteDays(input, days, { ...steady, budgetMs: 40 });
+		checkRoutePlan(input, days, plan, `seed ${seed}`);
+		chained += plan.days.filter((day, index) => index && day.from !== undefined && day.from !== (plan.days[0].from ?? plan.days[0].visits[0]?.stop)).length;
+		if (days.fill) assert.deepEqual(roomLeft(input, days, plan), [], `seed ${seed}: room left`);
+		assert.deepEqual(planRouteDays(input, days, { ...steady, budgetMs: 40 }), plan, `seed ${seed}: the same request gives the same plan`);
+	}
+	assert.ok(chained > 60, `${chained} days go on from the last stop`);
 });
 
 test('days with several windows hold every hard constraint on random routes in every mode', () => {
