@@ -27,7 +27,10 @@ import type { WebpageBlock } from '../app/components/Builder/webpageBlocks';
 // ?named=<n> is n named stops over the whole map, some so close that they form
 // sets; ?setname gives the fixed marker a name of its own, ?setname=tall one that
 // scrolls; ?joined joins some stops into one marker with markerGroupPath; ?box
-// makes every name a box of three lines, 180 by 56 pixels.
+// makes every name a box of three lines, 180 by 56 pixels; ?compact gives that
+// box a compact form of 96 by 24 pixels through the page's own tt-style rules
+// (?compact=slow with a transition between the two), and the marker's button
+// then takes its name from what it holds.
 const search = new URLSearchParams(window.location.search);
 const DEGREE = 1024; // pixels per degree at zoom 10
 type Listener = () => void;
@@ -155,7 +158,7 @@ fixture.points = Number(search.get('named')) ? many(Number(search.get('named')))
 ];
 if (search.has('joined')) fixture.markers = new Set(fixture.points.map(({ id, site }) => site || id)).size;
 
-const pin = { id: 'pin', type: 'element', tag: 'button', props: { type: 'button', 'data-tt-action': '$ui', 'data-tt-action-inputs': { op: 'query', params: { place: '{point.id}' } }, 'aria-label': '{point.label}', className: 'pin', style: { background: '{point.color}' } }, children: [{ id: 'pin-text', type: 'element', tag: 'span', text: '{point.markerLabel}' }, ...(search.has('named') ? [search.has('box') ? { id: 'pin-name', type: 'element', tag: 'span', props: { 'data-tt-map-overlap-label': 'true', className: 'name box' }, children: [{ id: 'box-name', type: 'element', tag: 'b', text: '{point.label}' }, { id: 'box-when', type: 'element', tag: 'span', text: 'Stop {point.markerLabel}, 25 minutes' }, { id: 'box-note', type: 'element', tag: 'span', text: 'Ring the bell twice' }] } : { id: 'pin-name', type: 'element', tag: 'span', props: { 'data-tt-map-overlap-label': 'true', className: 'name' }, text: '{point.label}' }] : [])] };
+const pin = { id: 'pin', type: 'element', tag: 'button', props: { type: 'button', 'data-tt-action': '$ui', 'data-tt-action-inputs': { op: 'query', params: { place: '{point.id}' } }, ...(search.has('compact') ? {} : { 'aria-label': '{point.label}' }), className: 'pin', style: { background: '{point.color}' } }, children: [{ id: 'pin-text', type: 'element', tag: 'span', text: '{point.markerLabel}' }, ...(search.has('named') ? [search.has('box') ? { id: 'pin-name', type: 'element', tag: 'span', props: { 'data-tt-map-overlap-label': 'true', className: 'name box' }, children: [{ id: 'box-name', type: 'element', tag: 'b', text: '{point.label}' }, { id: 'box-when', type: 'element', tag: 'span', text: 'Stop {point.markerLabel}, 25 minutes' }, { id: 'box-note', type: 'element', tag: 'span', text: 'Ring the bell twice' }] } : { id: 'pin-name', type: 'element', tag: 'span', props: { 'data-tt-map-overlap-label': 'true', className: 'name' }, text: '{point.label}' }] : [])] };
 const plain = { id: 'plain', type: 'element', tag: 'div', text: '{point.markerLabel}', props: { title: '{point.label}', className: 'pin plain', style: { background: '{point.color}' } } };
 const draft = { id: 'draft', type: 'element', tag: 'input', props: { name: 'draft', 'aria-label': 'Draft for {point.label}', className: 'draft' } };
 // 220 px for four markers and 44 for two; other counts lie between.
@@ -168,7 +171,14 @@ const setName = { id: 'slot', type: 'element', tag: 'span', part: 'overlap', pro
 	{ id: 'set-name', type: 'element', tag: 'span', props: { 'data-tt-map-overlap-label': 'true', className: tall ? 'name tall' : search.has('box') ? 'name box' : 'name' }, text: tall ? 'Places {markerGroup.first.point.markerLabel} to {markerGroup.last.point.markerLabel} are all here, one under the other, in a list that is long enough to scroll inside itself' : '{markerGroup.count} places' }
 ] };
 const long = { id: 'long', type: 'element', tag: 'span', part: 'overlap', text: 'Places {markerGroup.first.point.markerLabel} to {markerGroup.last.point.markerLabel} are all here' };
-const styled = (map: unknown) => (search.has('styled') ? [{ id: 'style', type: 'element', tag: 'tt-style', props: { rules: [{ selector: '.tt-map-overlap-face', declarations: { background: '#2f6f5e', padding: '10px 14px' } }, { selector: '.tt-map-overlap-grid .pin', declarations: { height: '24px' } }] }, children: map }] : map);
+// What a page writes for the compact form: a smaller box, and every line but the first hidden from the eye only.
+const compactRules = [
+	{ selector: '[data-label-form="compact"] .name.box', declarations: { width: '96px', height: '24px' } },
+	{ selector: '[data-label-form="compact"] .name.box > :not(:first-child)', declarations: { height: '1px', margin: '-1px 0 0', overflow: 'hidden', 'clip-path': 'inset(50%)' } },
+	...(search.get('compact') === 'slow' ? [{ selector: '.name.box', declarations: { transition: 'width 0.2s, height 0.2s' } }] : [])
+];
+const pageRules = [...(search.has('styled') ? [{ selector: '.tt-map-overlap-face', declarations: { background: '#2f6f5e', padding: '10px 14px' } }, { selector: '.tt-map-overlap-grid .pin', declarations: { height: '24px' } }] : []), ...(search.has('compact') ? compactRules : [])];
+const styled = (map: unknown) => (pageRules.length ? [{ id: 'style', type: 'element', tag: 'tt-style', props: { rules: pageRules }, children: map }] : map);
 const blocks = (points: unknown[], overlay?: unknown) => styled([
 	{ id: 'map', type: 'element', tag: 'tt-mapbox', props: { title: 'Places', vaultId: 'synthetic-vault', height: Math.min(640, window.innerHeight), center: [145, -37], zoom: Number(search.get('zoom') || 10), fitBounds: false, points, ...(search.has('focus') ? { focusPoint: place(1, -140, -150).coordinates, focusZoom: 11 } : {}), ...(search.has('percent') ? { fitPadding: { top: '10%', bottom: '46%' } } : {}), ...(search.has('sheet') ? { fitBounds: true, fitPadding: { top: 0, bottom: '65%' }, ...(overlay === undefined ? {} : { overlayPadding: overlay }) } : {}), ...(search.has('pad') ? { fitPadding: { top: 90, right: 20, bottom: 120, left: 20 } } : {}),
 		...(search.has('scale') ? { markerScale: Number(search.get('scale')) } : {}), ...(search.has('overlap') ? { markerOverlap: search.get('overlap') } : {}), ...(search.has('labels') ? { markerOverlapLabels: search.get('labels') } : {}), ...(search.has('order') ? { markerOverlapOrderPath: search.get('order') } : {}), ...(search.has('joined') ? { markerGroupPath: 'item.site' } : {}), onMapClick: [{ op: 'query', params: { place: 'none' } }] },

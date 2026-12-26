@@ -13,6 +13,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-26: **A placed map name can have a smaller form for where the full one
+  does not fit.** With `markerOverlapLabels: "place"`, a name that finds no free
+  place is tried in its compact form before it lies on another name. The page
+  draws that form with its own rules under `[data-label-form="compact"]`, which
+  the map sets on the marker (on `.tt-map-overlap` for a fixed marker). The map
+  measures both forms itself, a name keeps its form while it keeps its place,
+  and a page without such rules behaves as before; no new option
+  (`api.webpages-resolve` 1.51.0, template schema 1.27.0). — Claude (AI)
 - 2026-12-25: **Every name on a map can show at once.** On `tt-mapbox` with
   `markerOverlap: "group"`, `markerOverlapLabels: "place"` hides no name
   (`data-tt-map-overlap-label`): a name that would cover a marker, a grid, a map

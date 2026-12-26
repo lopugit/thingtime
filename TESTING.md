@@ -18750,6 +18750,14 @@ separate from deterministic discovery/lease tests.
   too. Make it tall with `overflow: auto` and turn the wheel over it: it scrolls
   and the map does not zoom; a press on it does not zoom either. Set `hide`
   again: names hide as before. Automated: `npm run test:map-marker-overlap:browser`.
+- Give those names a compact form: tt-style rules under
+  `[data-label-form="compact"]` that make the name smaller and hide every line
+  but the first from the eye only. With many large names, those without a free
+  place show compact and find one more often; the others stay full. Leave the
+  map alone: nothing flickers and no name switches form. Pan a little: no name
+  switches form. Zoom: forms are chosen again. Change what a name says: it is
+  placed once. Read a compact marker with a screen reader: it still says every
+  line. Remove the rules: the map behaves as before.
 - On the deployed origin, open a saved map after a successful public-token
   `browser-config` response. Confirm the Mapbox JS and CSS load from same-origin
   Vite assets, the style/tiles load from approved Mapbox service hosts, the

@@ -125,23 +125,28 @@ try {
 		return {
 			names: [...document.querySelectorAll('[data-tt-map-overlap-label]')].map((node) => {
 				const owner = node.closest('div[data-tt-map-point], [data-tt-map-overlap]'), set = owner.matches('[data-tt-map-overlap]'), style = getComputedStyle(node);
-				return { name: node.textContent, set, state: owner.dataset.label, inGrid: !!node.closest('.tt-map-overlap-grid'), drawn: style.clipPath === 'none' && style.visibility === 'visible', moved: !!node.style.translate, tie: parseFloat(owner.querySelector(':scope > .tt-map-overlap-label-tie')?.style.width ?? '') || 0, box: box(node), own: box(owner.querySelector(set ? '.tt-map-overlap-marker' : '[data-tt-map-marker-visual]')) };
+				return { name: node.textContent, set, state: owner.dataset.label, form: owner.dataset.labelForm ?? 'full', inGrid: !!node.closest('.tt-map-overlap-grid'), drawn: style.clipPath === 'none' && style.visibility === 'visible', moved: !!node.style.translate, tie: parseFloat(owner.querySelector(':scope > .tt-map-overlap-label-tie')?.style.width ?? '') || 0, box: box(node), own: box(owner.querySelector(set ? '.tt-map-overlap-marker' : '[data-tt-map-marker-visual]')) };
 			}),
 			ties: document.querySelectorAll('.tt-map-overlap-label-tie').length,
 			controls: [...document.querySelectorAll('.mapboxgl-ctrl')].map(box)
 		};
 	});
 	/** What holds for placed names in any view; returns the counts. */
-	const assertPlaced = async (page, message, { room = false } = {}) => {
+	const assertPlaced = async (page, message, { room = false, forms = false } = {}) => {
 		const drawn = await layout(page), { names, ties, controls } = await labelled(page), { view } = drawn;
 		const free = names.filter(({ inGrid }) => !inGrid), same = (a, b) => Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1 && Math.abs(a.right - b.right) < 1 && Math.abs(a.bottom - b.bottom) < 1;
 		const solid = [...drawn.loose, ...drawn.sets.flatMap(({ fixed, grid, shown }) => (shown ? [fixed, grid] : [fixed])), ...controls];
 		// A marker outside the map keeps its name as drawn; the placer answers for the others.
 		const away = ({ own }) => !meets(own, view), inside = ({ box }) => box.left >= view.left - 1 && box.right <= view.right + 1 && box.top >= view.top - 1 && box.bottom <= view.bottom + 1;
 		const reach = Math.min(view.right - view.left, view.bottom - view.top) / 4;
-		let crowded = 0, onMarker = 0, still = 0, longest = 0;
+		let crowded = 0, onMarker = 0, still = 0, longest = 0, tight = 0;
 		assert.ok(free.length > 0, message);
 		for (const label of free) {
+			// The form is the page's: a box of 180 by 56 in full and of 96 by 24 compact. Without a free place a name is compact.
+			if (forms && !label.set) assert.deepEqual([Math.round(label.box.right - label.box.left), Math.round(label.box.bottom - label.box.top)], label.form === 'compact' ? [96, 24] : [180, 56], `${message}: ${label.name} has the size of its form (${label.form})`);
+			else if (!forms) assert.equal(label.form, 'full', `${message}: ${label.name} has one form`);
+			if (forms && !label.set && label.state === 'crowded') assert.equal(label.form, 'compact', `${message}: ${label.name} has no free place and is compact`);
+			tight += label.form === 'compact' && label.state === 'placed' && !away(label) ? 1 : 0;
 			assert.ok(['placed', 'crowded'].includes(label.state) && label.drawn, `${message}: ${label.name} shows (${label.state})`);
 			assert.equal(label.tie > 0, label.moved, `${message}: ${label.name} has a tie when it moved, and only then`);
 			if (away(label)) { assert.deepEqual([label.state, label.moved], ['placed', false], `${message}: ${label.name}, outside the map, stays as drawn`); continue; }
@@ -162,7 +167,7 @@ try {
 		assert.equal(ties, free.filter(({ moved }) => moved).length, `${message}: one tie for each moved name`);
 		for (const set of names.filter(({ set }) => set)) assert.ok(set.drawn, `${message}: the name of a fixed marker shows`);
 		if (room) assert.deepEqual([crowded, onMarker], [0, 0], `${message}: there is room for every name`);
-		return { names: shown, sets: drawn.sets.length, still, moved: shown - still - crowded, crowded, onMarker, longest: Math.round(longest) };
+		return { names: shown, sets: drawn.sets.length, still, moved: shown - still - crowded, crowded, onMarker, longest: Math.round(longest), full: shown - crowded - tight, compact: tight };
 	};
 	const picture = async (page, name) => { if (shots) await page.locator('[aria-label="Places"]').screenshot({ path: join(shots, `${name}.jpg`), type: 'jpeg', quality: 72 }); };
 	const stops = (labels, count = 60) => `named=${count}&overlap=group&labels=${labels}&order=point.markerLabel&controls&setname`;
@@ -218,6 +223,52 @@ try {
 		if (labels === 'place') console.log(`placed boxes of 180 by 56 at ${width}: ${counts(await assertPlaced(boxes, `placed boxes at ${width}`))}`);
 		await boxes.context().close();
 	}
+	// Names with a compact form, which the page's own rules draw: a name without a free place in full shows in it.
+	const formsOf = (page) => page.evaluate(() => [...document.querySelectorAll('div[data-tt-map-point], [data-tt-map-overlap]')].map((owner) => `${owner.dataset.ttMapPoint ?? 'set'} ${owner.dataset.labelForm ?? 'full'} ${owner.dataset.label}`));
+	const passes = (page) => page.evaluate(() => window.overlapFixture.frames.length);
+	/** How many passes something starts; the wait uses no animation frame of the page. */
+	const passesOf = async (page, act) => { const from = await passes(page); await page.evaluate(act); await page.waitForTimeout(700); return await passes(page) - from; };
+	const zoomed = () => { const { map } = window.overlapFixture; map.jumpTo({ zoom: map.zoom + 0.5 }); }, panned = () => { const { map } = window.overlapFixture; map.jumpTo({ center: [map.center[0] + 3 / map.scale, map.center[1]] }); };
+	const renamed = () => { const { points, setPoints } = window.overlapFixture; setPoints(points.map((point) => ({ ...point, label: `${point.label} now` }))); };
+	for (const size of ['phone', 'tablet', 'desktop', 'wide']) {
+		const { width } = sizes[size], name = `compact names at ${width}`;
+		const page = await open(`${stops('place')}&box&compact`, size), plain = await open(`${stops('place')}&box`, size);
+		await picture(page, `compact-${width}`);
+		const first = await assertPlaced(page, name, { forms: true }), before = await assertPlaced(plain, `${name}, without rules for it`);
+		console.log(`${name}: ${first.names} names in the map: ${first.full} placed in full, ${first.compact} placed compact, ${first.crowded} without a free place (${first.onMarker} of those touch a marker); with one form: ${before.names - before.crowded} placed, ${before.crowded} without a free place`);
+		assert.ok(first.compact > 0 && first.crowded < before.crowded, `${name}: the compact form finds places: ${JSON.stringify(first)}`);
+		// A map at rest places nothing again: the switch between the forms starts no pass.
+		assert.equal(await passesOf(page, () => {}), 0, `${name}: at rest no pass`);
+		// A pan keeps every form, and starts as many passes as without a compact form.
+		const forms = await formsOf(page);
+		assert.equal(await passesOf(page, panned), await passesOf(plain, panned), `${name}: a pan starts no further pass`);
+		assert.deepEqual(await formsOf(page), forms, `${name}: no form switches on a pan of 3 pixels`);
+		await assertPlaced(page, `${name} after a pan`, { forms: true });
+		// A screen reader gets every line in both forms.
+		for (const form of ['compact', 'full']) {
+			const marker = page.locator(`div[data-tt-map-point]:not([data-label="hidden"])${form === 'compact' ? '[data-label-form="compact"]' : ':not([data-label-form])'} button`).first();
+			if (await marker.count()) assert.match(await marker.ariaSnapshot(), /button "\d+ .+ Stop \d+, 25 minutes Ring the bell twice"/, `${name}: the ${form} form keeps the whole name`);
+		}
+		// What the names say changes: both forms are measured again, in one pass as without a compact form.
+		assert.equal(await passesOf(page, renamed), await passesOf(plain, renamed), `${name}: new text starts no further pass`);
+		const renewed = await assertPlaced(page, `${name} with new text`, { forms: true });
+		assert.ok(renewed.compact > 0, `${name} with new text: ${JSON.stringify(renewed)}`);
+		assert.equal(await passesOf(page, () => {}), 0, `${name}: at rest after new text`);
+		// After a zoom the forms are chosen again, with as many passes as without a compact form.
+		assert.equal(await passesOf(page, zoomed), await passesOf(plain, zoomed), `${name}: a zoom starts no further pass`);
+		await assertPlaced(page, `${name} after a zoom`, { forms: true });
+		await page.context().close(); await plain.context().close();
+	}
+	// A page that animates between the forms: the sizes in between place nothing again.
+	const slow = await open(`${stops('place')}&box&compact=slow`, 'desktop');
+	await slow.waitForTimeout(600);
+	assert.equal(await passesOf(slow, () => {}), 0, 'a transition between the forms: at rest no pass');
+	assert.ok((await assertPlaced(slow, 'a transition between the forms', { forms: true })).compact > 0);
+	await slow.evaluate(zoomed);
+	await slow.waitForTimeout(900);
+	assert.equal(await passesOf(slow, () => {}), 0, 'a transition between the forms: at rest after a zoom');
+	await assertPlaced(slow, 'a transition between the forms, after a zoom', { forms: true });
+	await slow.context().close();
 	// Fewer stops on a phone: room for most names.
 	for (const labels of ['hide', 'place']) {
 		const fewer = await open(stops(labels, 24), 'phone');
