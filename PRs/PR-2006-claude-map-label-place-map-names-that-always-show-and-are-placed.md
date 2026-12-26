@@ -57,7 +57,8 @@ Read plainly:
 1. **One-line names are clean from 768 pixels up**, and on a phone with a light map (24 stops). With 60 stops on a 360 pixel map, 27 of 46 names have no free place.
 2. **Boxes of 180 by 56 with about 50 stops have no room at any width.** At 360 and 768 pixels every box is crowded and most touch a marker; that is harder to read than `"hide"`. Boxes that large need a compact form, or fewer stops in view. A compact form for crowded names is the next pull request; this one does not hold it.
 3. **Crowded names and the order of the pins.** A name lives inside its own marker's element. Where a crowded name has to touch another marker, it lies under the markers drawn after its own and over the markers drawn before it. This pull request does not promise "under every pin". Putting names in a layer of their own is a larger change and goes with the compact form.
-4. The page's own `translate` is read once for each label element (marked in the code as a shortcut). A page that changes it later, for example in a media query, keeps the first value until the label element is made again. A page must not set `translate` in the label's inline style.
+4. **Do not change a name's size under `data-label="crowded"`.** The state is there for colour or weight. A rule that makes a crowded name smaller makes the map measure it again; the smaller name can then find a free place, lose the state, grow, and switch back, without end. The guide says so. The compact form (next pull request) measures both sizes itself and removes this limit.
+5. The page's own `translate` is read once for each label element (marked in the code as a shortcut). A page that changes it later, for example in a media query, keeps the first value until the label element is made again. A page must not set `translate` in the label's inline style.
 
 ## How it was verified
 
