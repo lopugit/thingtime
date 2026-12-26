@@ -156,6 +156,8 @@ try {
 			assert.ok(label.tie <= reach + Math.hypot(label.box.right - label.box.left + label.own.right - label.own.left, label.box.bottom - label.box.top + label.own.bottom - label.own.top), `${message}: ${label.name} moved ${label.tie} pixels`);
 			longest = Math.max(longest, label.tie);
 			const covered = solid.filter((other) => !same(other, label.own) && meets(other, label.box));
+			// Without a free place it still lies inside the map.
+			assert.ok(inside(label), `${message}: ${label.name} leaves the map`);
 			if (label.state === 'crowded') { crowded++; onMarker += covered.length ? 1 : 0; continue; }
 			still += label.moved ? 0 : 1;
 			assert.deepEqual(covered, [], `${message}: ${label.name} covers a marker, a grid or a button`);

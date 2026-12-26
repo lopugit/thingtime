@@ -19,7 +19,8 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   draws that form with its own rules under `[data-label-form="compact"]`, which
   the map sets on the marker (on `.tt-map-overlap` for a fixed marker). The map
   measures both forms itself, a name keeps its form while it keeps its place,
-  and a page without such rules behaves as before; no new option
+  and a page without such rules behaves as before; no new option. A name drawn
+  partly outside the map is now moved in, also when it has no free place
   (`api.webpages-resolve` 1.51.0, template schema 1.27.0). — Claude (AI)
 - 2026-12-26: **A map can draw the roads of an order that is already saved.**
   `POST /api/v1/maps` has a new operation, `lines`: send paths of points that are

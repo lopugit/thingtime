@@ -235,7 +235,8 @@ export type PlacedOverlapLabel = {
  * placed before it and lies in the area: the place it had, where the page drew
  * it, then below, right, left and above its marker, the four corners, and the
  * same eight further out, as far as LABEL_REACH lets it move. A try that puts
- * any part of it outside the map is not a place. Labels marked `first` choose
+ * any part of it outside the map is not a place, and one drawn partly outside
+ * is moved in, also where no try is free. Labels marked `first` choose
  * first, then the order given. Null: it has no place of its own.
  *
  * A label with a compact form tries its full form first, then the compact one
@@ -283,9 +284,10 @@ export function placeOverlapLabels(labels: readonly {
 			around.push({ x, y: below }, { x: right, y }, { x: left, y }, { x, y: above }, { x: right, y: below }, { x: left, y: below }, { x: right, y: above }, { x: left, y: above });
 			if (!ring) far = Math.max(far, Math.hypot(right, below), Math.hypot(left, below), Math.hypot(right, above), Math.hypot(left, above));
 		}
-		// Where the page drew it is always a place, also when that is partly outside the map.
-		const tries = [...around.slice(0, last ? 1 : 0), { x: 0, y: 0 }, ...around.slice(last ? 1 : 0)].filter(({ x: across, y: down }) => (!across && !down) || (Math.hypot(across, down) <= far
-			&& box.left + across >= map.left && box.right + across <= map.right && box.top + down >= map.top && box.bottom + down <= map.bottom));
+		// Where the page drew it is always a place. Drawn partly outside the map, it is moved in as little as that takes.
+		const home = { x: Math.max(map.left - box.left, Math.min(0, map.right - box.right)), y: Math.max(map.top - box.top, Math.min(0, map.bottom - box.bottom)) };
+		const tries = [...around.slice(0, last ? 1 : 0), home, ...around.slice(last ? 1 : 0)].filter((move) => move === home || (Math.hypot(move.x, move.y) <= far
+			&& box.left + move.x >= map.left && box.right + move.x <= map.right && box.top + move.y >= map.top && box.bottom + move.y <= map.bottom));
 		// Only what a try can reach is compared with each try.
 		const reach = { ...box };
 		for (const move of tries) { reach.left = Math.min(reach.left, box.left + move.x); reach.right = Math.max(reach.right, box.right + move.x); reach.top = Math.min(reach.top, box.top + move.y); reach.bottom = Math.max(reach.bottom, box.bottom + move.y); }

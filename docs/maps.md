@@ -887,6 +887,11 @@ syntax is in the Builder guide (`/docs/builder/map-marker-overlap`).
   where it reaches into the area. One pass compares numbers only; 200 labels
   take a few milliseconds. Where there are more labels than room they lie on
   each other: the mode shows every label, it cannot make them all fit.
+- Since 1.51.0 the place the page drew is moved into the map when it is partly
+  outside (the least move, `home` in `placeOverlapLabels`), also for a label
+  without a free place and for a label with one form. Before, a crowded label
+  near the edge could stay cut off. A marker outside the area still keeps its
+  label as drawn.
 - A placed label can have a compact form (1.51.0). The page draws it with its
   own rules under `[data-label-form="compact"]`; the map sets that attribute on
   the marker's element, or on the root of a fixed marker, beside `data-label`.
