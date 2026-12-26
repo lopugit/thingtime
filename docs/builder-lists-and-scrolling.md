@@ -22,7 +22,7 @@ everything here. Saving a template that uses it negotiates `api.things`
 `usesListWindows` in `app/schemas/authoredControls.ts`). Older runtimes ignore
 the new keys and draw every item, so nothing that worked before changes.
 `data-tt-keep-scroll` needs `api.webpages-resolve` 1.49.0 (template schema
-1.25.0); an older runtime starts the list at the top.
+1.27.0); an older runtime starts the list at the top.
 
 ## Keyed, memoised rows
 
