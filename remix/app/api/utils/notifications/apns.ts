@@ -4,7 +4,8 @@ import { createHash, createPrivateKey, sign } from 'node:crypto';
 
 import { clampPreview } from './notifications';
 import { isPersonNotification } from '~/schemas/notificationMutes';
-import { notificationDestination } from '~/utils/notificationDestination';
+import { dontShowAgainPath, notificationDestination } from '~/utils/notificationDestination';
+import { MAX_ID_CHARS } from './listQuery';
 import type { EmitNotificationInput } from './notifications';
 import { listPushDevicesForUser, removePushDeviceById, type PushDevice } from './pushDevices';
 
@@ -73,6 +74,11 @@ const providerToken = (config: ApnsConfig): string => {
 export const notificationURL = (notification: Pick<EmitNotificationInput, 'actor'> & Partial<Pick<EmitNotificationInput, 'type' | 'href' | 'postId' | 'targetId' | 'preview'>>): string =>
   notificationDestination({ ...notification, actorUsername: notification.actor.username });
 
+// The banner's "Don't show again" action. The app registers this category and
+// opens `dontShowAgainUrl`; the page there asks before it turns anything off.
+// A build that does not know the category shows the banner without the action.
+export const APNS_NOTIFICATION_CATEGORY = 'thingtime.notification';
+
 // Clamp at this channel's own boundary, exactly as emails.ts does for the mail
 // template. `emitNotification` hands every channel the RAW input, and a preview
 // is raw post/comment text (things.ts) bounded only by MAX_TEXT_CHARS = 5000 —
@@ -87,6 +93,8 @@ export const buildApnsPayload = (notification: PushEnvelope) => {
   const title = clampPreview(notification.title);
   // Only a system note speaks through its title alone; everything else names its sender.
   const fromSender = isPersonNotification(notification.type);
+  // The history page finds the row by this id; an id it cannot look up gets no action.
+  const canTurnOff = notification.notificationId.length <= MAX_ID_CHARS;
   return {
     aps: {
       alert: {
@@ -96,11 +104,13 @@ export const buildApnsPayload = (notification: PushEnvelope) => {
       },
       ...(notification.delivery === 'quiet' ? {} : { sound: 'default' }),
       'interruption-level': notification.delivery === 'urgent' ? 'time-sensitive' : notification.delivery === 'quiet' ? 'passive' : 'active',
-      'thread-id': notification.postId || notification.targetId || notification.type
+      'thread-id': notification.postId || notification.targetId || notification.type,
+      ...(canTurnOff ? { category: APNS_NOTIFICATION_CATEGORY } : {})
     },
     notificationId: notification.notificationId,
     type: notification.type,
     url: notificationURL(notification),
+    ...(canTurnOff ? { dontShowAgainUrl: dontShowAgainPath(notification.notificationId) } : {}),
     ...(notification.postId ? { postId: notification.postId } : {}),
     ...(notification.targetId ? { targetId: notification.targetId } : {})
   };

@@ -9227,6 +9227,24 @@ default` unsets it, and runtime usage reports the effective cap. A custom
       same browser, and a signed-out visitor, are not affected.
 - [ ] A toast whose title holds a name or a count passes `type: 'toast:<name>'`,
       so one press covers every name.
+- [ ] The link of a push banner, `/notifications?dontShowAgain=<notification id>`
+      (`npm --prefix remix run test:dont-show-again-link:browser` on a running
+      local stack): it always asks first. A message from the app gets "Stop
+      showing this?" with Turn off and Cancel; one from a person gets the tick
+      boxes with nothing ticked. Opening the link and closing the dialog turns
+      nothing off. The id leaves the address at once and the other filters stay,
+      so a reload does not ask again.
+- [ ] The same link with an unknown id, or signed in as another account, says
+      "Nothing to turn off" and turns nothing off for anyone. One that is already
+      off says "Already turned off". Signed out, nothing is asked.
+- [ ] iPhone and iPad: pull down or hold a Thingtime push banner. It shows
+      "Don't show again"; the action opens the app on the dialog above, and a tap
+      on the banner still opens the notification. Check with
+      `xcrun simctl push <device> com.thingtime.appletime <file>.apns` and a
+      payload whose `aps.category` is `thingtime.notification` and that carries
+      `dontShowAgainUrl`. A payload without the category shows no action.
+      Apple Watch banners have no action; Android, the Mac app and the browser
+      show no push banners.
 
 ## Notification history (`/notifications`, `remix/app/components/Notifications/`, `api/utils/notifications/listQuery.ts`)
 

@@ -13605,13 +13605,15 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.11.0: a chat row for a thread reply names its thread in href; leaves out what "Don't show again" turned off (never from
     // history=1) and adds noticeType / noticeSubType — additive.
     // 1.12.0 adds question and connection-message (engagement) — additive.
-    featureVersion: '1.12.0',
-    contractVersion: '1.12.0',
+    // 1.13.0 adds id=<notification id>: that one notification of the caller's own — additive.
+    featureVersion: '1.13.0',
+    contractVersion: '1.13.0',
     group: 'notifications',
     title: 'List notifications',
     endpoint: '/api/v1/notifications',
     summary: 'Your searchable notification history. Add history=1 to include all records regardless of delivery settings; the default bell view still applies preferences.',
     detail:
+      'Version 1.13.0 adds id=<notification id>: the answer holds that one notification when it is the caller\'s own, and none for an unknown id or another account\'s. The page behind a push banner\'s "Don\'t show again" (/notifications?dontShowAgain=<id>) reads it with history=1. ' +
       'Version 1.12.0 adds question (someone, or an agent task, asks you something: title says what it is about, preview and detail hold the question, targetId is the question Thing, href opens it) and connection-message (one of your own personal access tokens sent you a note: actorId token:<id>, actorName Connection “<token name>”). ' +
       'Version 1.11.0: the href of a thread reply is /messages?chat=<id>&thread=<root message id>. For a comment, reply or mention in a comment, targetId is the comment and postId is what it was written on: /post/<postId>?comment=<targetId> shows it. Version 1.9.0 adds private chat-message and chat-request notifications with actor-only copy, durable idempotent history and email opt-in. Notifications are server-minted things (new followers, friend requests/accepts, comments, ' +
       'replies, reactions, shares, @mentions, capped posts-from-followed/friends fan-out, and subspace ' +
@@ -13653,6 +13655,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'GET ?limit=&cursor=&from=&to= — newest first. Use cursor for stable 10-at-a-time history; from is inclusive and to is exclusive.',
       'Show unreadCount on the bell; refetch on window focus.',
       'History page: add history=1, category / types / unread / q / since / until and withTotal=1; keep the filter set in the URL.',
+      'One notification: add history=1&id=<notification id>. An empty list means the id is unknown or not yours.',
       'Click-through: href (system notes) → that path, else postId → /post/<id>, else a subspace-* row → /s/<slug> (slug from the preview), else actor → /profile/<username>.',
       'Handle 401 unauthenticated and 429 rate-limited.'
     ],
@@ -13814,8 +13817,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'notifications-devices',
-    contractVersion: '1.3.0',
-    featureVersion: '1.3.0',
+    // 1.4.0: each push names the category thingtime.notification and carries dontShowAgainUrl — additive.
+    contractVersion: '1.4.0',
+    featureVersion: '1.4.0',
     group: 'notifications',
     title: 'Register notification devices',
     endpoint: '/api/v1/notifications/devices',
@@ -13824,7 +13828,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'GET requires a full session and returns ownerId, server configured status, and eligible iOS/watchOS device counts without tokens. POST optionally accepts ownerId to reject stale account registration with HTTP 409. POST accepts nonempty batches of variable-length hexadecimal APNs tokens. The server selects the bundle topic, ' +
       'stores each token in a protected binary secure field, preserves every registered device without evicting other device bindings, ' +
       'and returns only non-secret registration metadata. DELETE removes one registration by id. Thingtime sends ' +
-      'the same notification payload to paired iPhone and watchOS targets so Apple can suppress duplicate alerts.',
+      'the same notification payload to paired iPhone and watchOS targets so Apple can suppress duplicate alerts. ' +
+      'Version 1.4.0: each push sets aps.category to thingtime.notification and carries dontShowAgainUrl, the in-app path /notifications?dontShowAgain=<notification id>, beside notificationId, type and url. ' +
+      'An app that registers the category shows a "Don\'t show again" action that opens that path; the page asks before it turns anything off, and acts only for the signed-in owner of that notification. An app that does not register it shows the banner as before.',
     auth: {
       mode: 'session-or-bearer',
       description: 'Requires an auth cookie, full-session Bearer token, or a paired Watch credential with watch.push capability.'
