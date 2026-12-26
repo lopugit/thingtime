@@ -252,6 +252,23 @@ the root README. Do not put the `.p8` provider key in this Xcode project.
 
 Set `DEVELOPMENT_TEAM` in Xcode, CI, or `config/Base.xcconfig` for local signing. Do not commit personal signing credentials or secrets.
 
+### "Don't show again" on a push banner
+
+Every Thingtime push names the category `thingtime.notification` and carries
+`dontShowAgainUrl`. The app registers that category with one action, "Don't show
+again", which opens the app at that path; the page asks before it turns anything
+off. To see it in a simulator, build with an explicit `THINGTIME_WEB_URL`, sign in,
+allow notifications (Settings → Notifications in the app), then run:
+
+```sh
+xcrun simctl push booted com.thingtime.appletime iOS/scripts/fixtures/notification-dont-show-again.apns
+```
+
+Pull the banner down, or hold it, to show the action. Put a real notification id
+of the signed-in test account in both id fields to see the dialog; the made-up id
+in the file gives "Nothing to turn off". The Apple Watch app does not register the
+category, so its banners have no action.
+
 ## Automatic TestFlight releases
 
 Native pushes to `main` use the GitHub workflow, allocate a fresh build number,

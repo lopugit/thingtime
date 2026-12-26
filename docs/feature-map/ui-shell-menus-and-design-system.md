@@ -1628,6 +1628,17 @@ row after its owner deleted the link, gets nothing. To add a part to another app
 page's template later, add a row there instead of editing saved Things. Tests:
 `test:schemas`, `test:webpages` and `test:notifications-saved-page:browser`.
 
+A push banner cannot run that press, so it carries a link:
+`/notifications?dontShowAgain=<notification id>` (`dontShowAgainPath` in
+`utils/notificationDestination.ts`). `NotificationsPage.tsx` reads the id among the
+viewer's own notifications (`api.notifications-list` 1.13.0, `id=`), takes it out of
+the address, and passes `dontShowAgainFromLink` (`notificationRowFields.ts`) to the
+same host with `confirm: true`. The host then always asks, also for a message from
+the app, because anyone can send a link. `apns.ts` puts the link and the category
+`thingtime.notification` in every push; the iPhone app registers the category with
+one action (`ThingtimeNativeNotifications.swift`). Test:
+`test:dont-show-again-link:browser`.
+
 ## Copy this app
 
 `copy-app` is a Thing verb for pages and app folders (`isCopyableApp`). Every

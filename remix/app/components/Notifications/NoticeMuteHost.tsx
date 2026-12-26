@@ -69,7 +69,7 @@ export function NoticeMuteHost() {
 		if (!userId) return;
 		const press = (event: Event) => {
 			const request = (event as CustomEvent<DontShowAgainRequest>).detail;
-			if (muteChoices(request.key, request.label, request.actorName).length) setAsking({ userId, request });
+			if (request.confirm || muteChoices(request.key, request.label, request.actorName).length) setAsking({ userId, request });
 			else void turnOff([{ type: request.key.type, subType: request.key.subType, label: request.label }], request.label);
 		};
 		window.addEventListener(DONT_SHOW_AGAIN, press);
@@ -92,9 +92,11 @@ const ChoiceDialog = (props: { request: DontShowAgainRequest; onClose: () => voi
 			if (!next.delete(id)) next.add(id);
 			return next;
 		});
+	// A message from the app has nothing to choose: the dialog only asks.
+	const simple = !choices.length;
 	const confirm = () => {
-		const input = mutesToSave(choices, ticked);
-		const about = choices.filter((choice) => input.includes(choice.mute)).map((choice) => choice.label);
+		const input = simple ? [{ type: request.key.type, subType: request.key.subType, label: request.label }] : mutesToSave(choices, ticked);
+		const about = simple ? [request.label] : choices.filter((choice) => input.includes(choice.mute)).map((choice) => choice.label);
 		onClose();
 		props.onTurnOff(input, about.join(', '), request.actorName);
 	};
@@ -103,14 +105,14 @@ const ChoiceDialog = (props: { request: DontShowAgainRequest; onClose: () => voi
 			<ModalOverlay zIndex={DRAWER_MODAL_OVERLAY_Z} />
 			<ModalContent data-testid="notice-mute-dialog" containerProps={{ zIndex: DRAWER_MODAL_Z }} background="var(--tt-card, #fff)" color="var(--tt-ink, #101012)" borderRadius="var(--tt-radius-md, 12px)" marginX={3}>
 				<ModalHeader paddingX={4} paddingBottom={1} paddingRight={12} fontSize="md">
-					What should stop showing?
+					{simple ? 'Stop showing this?' : 'What should stop showing?'}
 				</ModalHeader>
 				<ModalCloseButton />
 				<ModalBody paddingX={4} paddingY={0}>
 					<Text fontSize="sm" color="var(--tt-text, #5a5a66)" overflowWrap="anywhere">
 						{request.label}
 					</Text>
-					<fieldset style={{ border: 0, margin: '8px 0 0', padding: 0, minWidth: 0 }}>
+					<fieldset hidden={simple} style={{ border: 0, margin: '8px 0 0', padding: 0, minWidth: 0 }}>
 						<legend style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }}>
 							Choose what to turn off
 						</legend>
@@ -131,7 +133,7 @@ const ChoiceDialog = (props: { request: DontShowAgainRequest; onClose: () => voi
 							</Checkbox>
 						))}
 					</fieldset>
-					<Text aria-live="polite" fontSize="xs" color="var(--tt-text, #5a5a66)" minHeight="18px" marginTop={1}>
+					<Text aria-live="polite" hidden={simple} fontSize="xs" color="var(--tt-text, #5a5a66)" minHeight="18px" marginTop={1}>
 						{note}
 					</Text>
 					<Text fontSize="xs" color="var(--tt-text, #5a5a66)" marginTop={2}>
@@ -142,7 +144,7 @@ const ChoiceDialog = (props: { request: DontShowAgainRequest; onClose: () => voi
 					<QuietButton weight="buttonPlain" onClick={onClose}>
 						Cancel
 					</QuietButton>
-					<QuietButton weight="buttonPrimary" disabled={!ticked.size} onClick={confirm}>
+					<QuietButton weight="buttonPrimary" disabled={!simple && !ticked.size} onClick={confirm}>
 						Turn off
 					</QuietButton>
 				</ModalFooter>

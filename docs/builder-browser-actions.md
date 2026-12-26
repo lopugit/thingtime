@@ -89,6 +89,45 @@ flow; it never automatically retries writes. Earlier successful steps may have
 committed before a later step fails. Review state before manually rerunning a
 partially completed mutation.
 
+### Carry on after one failure: `onError`
+
+A batch should not lose its other items because one request is refused. Put
+`onError: "continue"` on an `http.request`, `actions.invoke` or `each` step
+(`api.actions-run` 1.57.0; saving it needs `api.things` 1.94.0 or
+`api.things-update` 1.49.0):
+
+```json
+{
+  "op": "each",
+  "list": "$input.items",
+  "action": "save-one-item",
+  "inputs": {"item": "$item"},
+  "onError": "continue"
+}
+```
+
+- A refused request, or a child Action that fails, becomes the result of the
+  step: `{ "failed": true, "status": 409, "error": "…", "reason": "…" }`. In
+  `each`, the failed item holds that value in the list and the other items
+  still run.
+- `status` is the HTTP status of the refusal. It is `null` when there was no
+  answer (so the request may or may not have arrived) and when the failure was
+  not a request, such as a child's own `fail` step. `reason` is there when the
+  response had one.
+- Read it in a later step, for example `"when": "$step.2.failed"`, and save
+  what happened for that item. Nothing is sent again.
+- A 401 or 403 is recorded the same way. The request was still refused, and
+  recording it gives no access.
+- The run still ends when it is out of time or budget, when the account or
+  database changed, when the run was cancelled, and when the step's own values
+  are wrong (an expression that fails, a list that is not a list).
+- Without the field a run ends at the failure, as it always did. An Action
+  saved before this version is unchanged.
+- Server Actions take the same field on `actions.invoke` and `each`. What the
+  child wrote before it failed stays written. In a shared run, or a run with
+  another person's authority, `error` is the child's own `fail` text or a
+  general message.
+
 ### Ids in a copied app
 
 A private copy gets new Things with new ids (`api.things-fork` **1.9.2** or later).

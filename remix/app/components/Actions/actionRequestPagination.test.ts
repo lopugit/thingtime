@@ -210,4 +210,6 @@ test('URI encoding negotiates its feature inside composed expressions', () => {
 test('a program that uses ranges needs a runtime that knows it', () => {
 	assert.equal(browserActionMinimumVersion({ steps: [{ op: 'return', value: { ttExpr: ['ranges', [1, 2]] } }] }), '1.53.0');
 	assert.equal(browserActionMinimumVersion({ steps: [{ op: 'return', value: 'ranges' }] }), '1.7.0');
+	assert.equal(browserActionMinimumVersion({ steps: [{ op: 'actions.invoke', action: 'child', onError: 'continue' }, { op: 'return', value: { ttExpr: ['ranges', [1, 2]] } }] }), '1.57.0');
+	assert.equal(browserActionMinimumVersion({ steps: [{ op: 'return', value: { onError: 'continue' } }] }), '1.7.0');
 });

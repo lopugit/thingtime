@@ -1,11 +1,20 @@
-import { hiddenOverlapLabels, openOverlapGrid, overlapSets, placeOverlapGrids, type OverlapBox, type OverlapMarker, type OverlapSet, type OverlapSide, type OverlapSize, type PlacedOverlapSet } from './mapboxOverlapLayout';
+import { hiddenOverlapLabels, openOverlapGrid, overlapSets, placeOverlapGrids, placeOverlapLabels, type OverlapBox, type OverlapMarker, type OverlapSet, type OverlapSide, type OverlapSize, type PlacedOverlapSet } from './mapboxOverlapLayout';
 import { mapboxMarkerVisual } from './mapboxOverlay';
 
 type Pin = { getElement: () => HTMLElement; getLngLat: () => unknown; setLngLat: (at: unknown) => Pin; addTo: (map: unknown) => Pin; remove: () => void };
 /** One set on the map: its members' point keys in grid order, and the element
  * inside the fixed marker that an authored template draws into. */
 export type ShownOverlap = { key: string; members: string[]; host: HTMLElement };
-type Marker = {
+/** A marker has a label, and so has the fixed marker of a set. */
+type Labelled = {
+	/** The element the page marked as the label, and where the page drew it:
+	 * unscaled, from the centre of what it belongs to. */
+	labelNode: Element | null; label?: OverlapSize & { x: number; y: number };
+	/** How far "place" moved it from there, unscaled, the page's own translate
+	 * that the move is added to, and the line to its marker. */
+	shift?: { x: number; y: number }; base?: string; tie?: HTMLElement;
+};
+type Marker = Labelled & {
 	key: string; pin: Pin; anchor: HTMLElement; visual: HTMLElement; home: HTMLElement;
 	/** Unscaled size on the map, and in a grid, where a page may style it apart. */
 	free?: OverlapSize; cell?: OverlapSize;
@@ -13,13 +22,12 @@ type Marker = {
 	moved: boolean; held: boolean; selected: boolean;
 	/** Its place among all markers in a grid. */
 	order: number;
-	/** The element the page marked as its label, and where that lies on the map:
-	 * unscaled, from the marker's centre. */
-	labelNode: Element | null; label?: OverlapSize & { x: number; y: number };
 };
-type Drawn = { pin: Pin; root: HTMLElement; button: HTMLButtonElement; count: HTMLElement; name: HTMLElement; host: HTMLElement; grid: HTMLElement; members: Marker[]; sizeKey: string; side: OverlapSide; /** Its side before the map began to zoom. */ last: OverlapSide };
+type Drawn = Labelled & { pin: Pin; root: HTMLElement; button: HTMLButtonElement; count: HTMLElement; name: HTMLElement; host: HTMLElement; grid: HTMLElement; members: Marker[]; sizeKey: string; side: OverlapSide; /** Its side before the map began to zoom. */ last: OverlapSide };
 
 const GAP = 4, TIE = 12, TARGET = 44;
+/** The clear space around a label that "place" moves. */
+const LABEL_GAP = 2;
 
 /** The looks sit in :where(), so any page rule on these classes wins. */
 export const overlapStyles = `
@@ -56,15 +64,26 @@ export const overlapStyles = `
 	:where(.tt-map-overlap-grid:focus-visible) { outline: 2px solid var(--tt-accent, hotpink); outline-offset: 2px; }
 `;
 
-/** Marks, in a marker, the label that markerOverlapLabels "hide" may hide. */
+/** Marks, in a marker or in the fixed marker of a set, the label that
+ * markerOverlapLabels "hide" may hide and "place" moves. */
 const LABEL = 'data-tt-map-overlap-label';
-/** Clipped, so it is neither drawn nor pressed and still names its marker. */
+/** A hidden label is clipped, so it is neither drawn nor pressed and still names
+ * its marker. A label that scrolls keeps its scrolling to itself. */
 export const overlapLabelStyles = `
-	[data-tt-map-point]:is([data-label="hidden"], [data-label="selected"]) :is([${LABEL}], [${LABEL}] *) { pointer-events: none !important; }
-	[data-tt-map-point][data-label="hidden"]:not(:hover, :focus-within) [${LABEL}] { clip-path: inset(50%) !important; }
-	[data-tt-map-point][data-label="selected"], .tt-map-overlap[data-selected-label] { z-index: 9998 !important; }
+	[data-tt-map-point]:is([data-label="hidden"], [data-label="selected"]) :is([${LABEL}], [${LABEL}] *), .tt-map-overlap[data-label="hidden"] > .tt-map-overlap-marker :is([${LABEL}], [${LABEL}] *) { pointer-events: none !important; }
+	[data-tt-map-point][data-label="hidden"]:not(:hover, :focus-within) [${LABEL}], .tt-map-overlap[data-label="hidden"]:not(:hover, :focus-within) > .tt-map-overlap-marker [${LABEL}] { clip-path: inset(50%) !important; }
+	[data-tt-map-point]:is([data-label="selected"], [data-selected-label]), .tt-map-overlap[data-selected-label] { z-index: 9998 !important; }
 	[data-tt-map-point][data-label]:is(:hover, :focus-within) { z-index: 9999 !important; }
+	:is([data-tt-map-point], .tt-map-overlap) [${LABEL}] { touch-action: pan-x pan-y; }
+	:is([data-tt-map-point], .tt-map-overlap) :is([${LABEL}], [${LABEL}] *) { overscroll-behavior: contain; }
+	.tt-map-overlap-label-tie { position: absolute; left: 50%; top: 50%; transform-origin: 0 50%; translate: 0 -50%; pointer-events: none; }
+	:where(.tt-map-overlap-label-tie) { height: 1px; background: var(--tt-ink, #16161a); }
 `;
+/** One to three parts of a computed translate. */
+const TRANSLATE = /calc\((?:[^()]|\([^()]*\))*\)|\S+/g;
+/** What the map takes when it starts on something that scrolls. */
+const SCROLL_EVENTS = ['wheel', 'touchstart', 'touchmove', 'mousedown', 'dblclick'];
+const round = (value: number) => Math.round(value * 10) / 10;
 
 /** Moves an element that may hold a playing video, a draft or the focus. */
 function move(parent: HTMLElement, node: HTMLElement, before: ChildNode | null) {
@@ -90,8 +109,9 @@ export function createMapboxOverlap({ map, gl, scale, padding, area, slotted, la
 	area: () => { top: number; right: number; bottom: number; left: number };
 	/** Whether a template draws the fixed marker; without one it shows only the count. */
 	slotted: () => boolean;
-	/** Whether labels give way to what they would cover. */
-	labels: () => boolean;
+	/** How labels keep clear of what they would cover: "hide" hides one, "place"
+	 * moves it. Null leaves them as the page drew them. */
+	labels: () => 'hide' | 'place' | null;
 	/** Draws what each set shows before it returns: the button is measured next. */
 	onChange: (sets: ShownOverlap[]) => void;
 }) {
@@ -100,6 +120,8 @@ export function createMapboxOverlap({ map, gl, scale, padding, area, slotted, la
 	const fixedSizes = new Map<string, OverlapSize>();
 	const visuals = new WeakMap<Element, Marker>(), buttons = new WeakMap<Element, Drawn>();
 	let frame: number | null = null, camera = '', shown = '', measuredFor = 0;
+	/** The zoom at which "place" last gave the labels their places. */
+	let placedAt: number | undefined;
 	/** The set a person opened, and what lies over the map (null: measure again). */
 	let open: Drawn | null = null, controls: OverlapBox[] | null = null;
 	let zooming = false;
@@ -161,46 +183,131 @@ export function createMapboxOverlap({ map, gl, scale, padding, area, slotted, la
 	});
 
 	// Labels lie outside the footprint: they never change which markers form a set.
-	const labelled = new WeakMap<Element, Marker>();
-	/** Measures a label on the map, where its marker keeps it; says whether it changed. */
-	const measureLabel = (marker: Marker) => {
-		if (marker.held || !marker.labelNode) return false;
-		const own = marker.visual.getBoundingClientRect(), box = marker.labelNode.getBoundingClientRect(), ratio = own.width / marker.visual.offsetWidth;
-		const at = (value: number) => Math.round(value / ratio * 10) / 10, before = marker.label;
-		marker.label = ratio > 0 && Number.isFinite(ratio) && box.width > 0 ? { x: at((box.left + box.right - own.left - own.right) / 2), y: at((box.top + box.bottom - own.top - own.bottom) / 2), width: at(box.width), height: at(box.height) } : undefined;
-		return JSON.stringify(before) !== JSON.stringify(marker.label);
+	const labelled = new WeakMap<Element, Marker | Drawn>(), hosts = new WeakMap<Element, Drawn>();
+	/** What carries data-label and the tie, what the label is measured from, and where it is looked for. */
+	const partsOf = (owner: Marker | Drawn) => ('root' in owner ? { anchor: owner.root, visual: owner.button as HTMLElement, within: owner.host } : { anchor: owner.anchor, visual: owner.visual, within: owner.visual });
+	/** Measures a label where the page drew it, on the map, where its marker keeps it; says whether it changed. */
+	const measureLabel = (owner: Marker | Drawn) => {
+		if (('held' in owner && owner.held) || !owner.labelNode) return false;
+		const { visual } = partsOf(owner), { x = 0, y = 0 } = owner.shift ?? {};
+		const own = visual.getBoundingClientRect(), box = owner.labelNode.getBoundingClientRect(), ratio = own.width / visual.offsetWidth;
+		const at = (value: number) => Math.round(value / ratio * 10) / 10, before = owner.label;
+		owner.label = ratio > 0 && Number.isFinite(ratio) && box.width > 0 ? { x: round(at((box.left + box.right - own.left - own.right) / 2) - x), y: round(at((box.top + box.bottom - own.top - own.bottom) / 2) - y), width: at(box.width), height: at(box.height) } : undefined;
+		return JSON.stringify(before) !== JSON.stringify(owner.label);
 	};
-	const findLabel = (marker: Marker) => {
-		const node = labels() ? marker.visual.querySelector(`[${LABEL}]`) : null;
-		if (node === marker.labelNode) return;
-		if (marker.labelNode) observer.unobserve(marker.labelNode);
-		marker.labelNode = node; marker.label = undefined;
-		if (node) { labelled.set(node, marker); observer.observe(node); }
-		else marker.anchor.removeAttribute('data-label');
-		schedule();
+	/** Moves a label from where the page drew it and ties it to its marker.
+	 * Without a move it is back where the page drew it. */
+	const shiftLabel = (owner: Marker | Drawn, to?: { x: number; y: number }, scale = 1) => {
+		const node = owner.labelNode as HTMLElement | null;
+		if (!node || !owner.label || !to || !(to.x || to.y)) {
+			if (owner.shift && node) node.style.translate = '';
+			owner.tie?.remove();
+			owner.shift = owner.tie = undefined;
+			return;
+		}
+		if (owner.shift?.x !== to.x || owner.shift.y !== to.y) {
+			const [x = '0px', y = '0px', z] = (owner.base && owner.base !== 'none' && owner.base.match(TRANSLATE)) || [];
+			node.style.translate = `calc(${x} + ${to.x}px) calc(${y} + ${to.y}px)${z ? ` ${z}` : ''}`;
+			owner.shift = to;
+		}
+		if (!owner.tie) {
+			owner.tie = document.createElement('span');
+			owner.tie.className = 'tt-map-overlap-label-tie';
+			owner.tie.setAttribute('aria-hidden', 'true');
+			// First, so the marker and its label are drawn over it.
+			partsOf(owner).anchor.prepend(owner.tie);
+		}
+		const x = (owner.label.x + to.x) * scale, y = (owner.label.y + to.y) * scale;
+		owner.tie.style.width = `${Math.round(Math.hypot(x, y))}px`;
+		owner.tie.style.rotate = `${Math.atan2(y, x).toFixed(3)}rad`;
+	};
+	/** Something that scrolls in a label keeps the wheel and the drag, as an
+	 * open grid does: the map neither zooms nor pans under it. */
+	const keepScroll = (event: Event) => {
+		for (let node = event.target as Element | null; node; node = node === event.currentTarget ? null : node.parentElement) {
+			if (node.scrollHeight <= node.clientHeight && node.scrollWidth <= node.clientWidth) continue;
+			const { overflowX, overflowY } = view.getComputedStyle(node);
+			if (/auto|scroll/.test(overflowX + overflowY)) return event.stopPropagation();
+		}
+	};
+	const dropLabel = (owner: Marker | Drawn) => {
+		const node = owner.labelNode;
+		if (!node) return;
+		shiftLabel(owner);
+		observer.unobserve(node);
+		for (const type of SCROLL_EVENTS) node.removeEventListener(type, keepScroll);
+		owner.labelNode = null; owner.label = owner.base = undefined;
+	};
+	const findLabel = (owner: Marker | Drawn) => {
+		const mode = labels(), { anchor, within } = partsOf(owner);
+		const node = mode ? within.querySelector(`[${LABEL}]`) : null;
+		if (node !== owner.labelNode) {
+			dropLabel(owner);
+			owner.labelNode = node;
+			if (node) {
+				labelled.set(node, owner);
+				observer.observe(node);
+				for (const type of SCROLL_EVENTS) node.addEventListener(type, keepScroll, { passive: true });
+			} else {
+				anchor.removeAttribute('data-label');
+				if (!('root' in owner)) anchor.removeAttribute('data-selected-label');
+			}
+			schedule();
+		}
+		if (mode !== 'place') { shiftLabel(owner); owner.base = undefined; }
+		// shortcut: the page's own translate is read once for each label element, while the map has not moved it; a page that changes it later, as in a media query, needs it read again.
+		else if (node && owner.base === undefined) owner.base = view.getComputedStyle(node).translate || 'none';
+	};
+	const watchLabel = (owner: Marker | Drawn) => {
+		if (labels()) labelNodes.observe(partsOf(owner).within, { childList: true, subtree: true, attributes: true, attributeFilter: [LABEL] });
+		findLabel(owner);
 	};
 	const labelNodes = new view.MutationObserver((changes) => {
-		for (const visual of new Set(changes.map(({ target }) => (target as Element).closest?.('[data-tt-map-marker-visual]')))) {
-			const marker = visual && visuals.get(visual);
-			if (marker) findLabel(marker);
+		for (const within of new Set(changes.map(({ target }) => (target as Element).closest?.('[data-tt-map-marker-visual], .tt-map-overlap-content')))) {
+			const owner = within && (visuals.get(within) ?? hosts.get(within));
+			if (owner) findLabel(owner);
 		}
 	});
-	const placeLabels = (sets: PlacedOverlapSet[], present: Marker[], boxes: OverlapMarker[], factor: number) => {
+	const placeLabels = (sets: PlacedOverlapSet[], present: Marker[], boxes: OverlapMarker[], factor: number, area: OverlapBox, viewport: OverlapSize, occupied: OverlapBox[], mode: 'hide' | 'place') => {
 		const cells = new Map<number, { x: number; y: number } | null>();
 		for (const { members, place, columns, cell } of sets) members.forEach((member, index) => cells.set(member, place && { x: place.left + GAP / 2 + (index % columns + 0.5) * cell.width, y: place.top + GAP / 2 + (Math.floor(index / columns) + 0.5) * cell.height }));
 		const around = ({ x, y }: { x: number; y: number }, { width, height }: OverlapSize): OverlapBox => ({ left: x - width / 2, top: y - height / 2, right: x + width / 2, bottom: y + height / 2 });
-		const taken: OverlapBox[] = sets.flatMap(({ box, place }) => (place ? [box, place] : [box])), own = new Map<number, number>();
+		// The fixed markers come first: each lies at the place of its set.
+		const taken: OverlapBox[] = [...sets.map(({ box }) => box), ...sets.flatMap(({ place }) => place ?? [])], own = new Map<number, number>();
 		boxes.forEach((box, index) => { if (!cells.has(index)) own.set(index, taken.push(around(box, box)) - 1); });
-		const shown = present.map((marker, index) => ({ marker, index })).filter(({ marker }) => marker.labelNode).sort((a, b) => a.marker.order - b.marker.order);
-		const hidden = hiddenOverlapLabels(shown.map(({ marker: { label, selected }, index }) => {
+		const shown = [
 			// A label in a grid would cover that grid, so there it shows only on demand.
-			const at = cells.has(index) ? (selected ? cells.get(index) : null) : boxes[index];
-			return { always: selected, own: own.get(index), box: at && label ? around({ x: at.x + label.x * factor, y: at.y + label.y * factor }, { width: label.width * factor, height: label.height * factor }) : null };
-		}), taken);
-		shown.forEach(({ marker }, index) => {
-			const state = marker.selected ? 'selected' : hidden[index] ? 'hidden' : 'shown';
-			if (marker.anchor.getAttribute('data-label') !== state) marker.anchor.setAttribute('data-label', state);
-		});
+			...present.map((marker, index) => ({ owner: marker as Marker | Drawn, selected: marker.selected, order: marker.order, scale: factor, own: own.get(index), held: cells.has(index), at: cells.has(index) ? (marker.selected ? cells.get(index)! : null) : boxes[index] as { x: number; y: number } | null })),
+			// The label of a fixed marker stands where the first of its markers would.
+			...sets.map((set, index) => ({ owner: drawn.get(present[set.members[0]].key) as Marker | Drawn, selected: false, order: present[set.members[0]].order, scale: 1, own: index as number | undefined, held: false, at: set as { x: number; y: number } | null }))
+		].filter(({ owner }) => owner?.labelNode).sort((a, b) => a.order - b.order);
+		const boxOf = ({ at, scale, owner: { label } }: typeof shown[number]) => (at && label ? around({ x: at.x + label.x * scale, y: at.y + label.y * scale }, { width: label.width * scale, height: label.height * scale }) : null);
+		if (mode === 'hide') {
+			const hidden = hiddenOverlapLabels(shown.map((entry) => ({ always: entry.selected, own: entry.own, box: boxOf(entry) })), taken);
+			shown.forEach(({ owner, selected }, index) => {
+				const state = selected ? 'selected' : hidden[index] ? 'hidden' : 'shown', { anchor } = partsOf(owner);
+				if (anchor.getAttribute('data-label') !== state) anchor.setAttribute('data-label', state);
+			});
+		} else {
+			// A pan keeps each label where it is while that is free. After a zoom they start again where the page drew them.
+			const calm = placedAt === map.getZoom();
+			placedAt = map.getZoom();
+			// A selected label in a grid stays there; the others keep clear of it and of the map's controls.
+			const fixed = shown.flatMap((entry) => (entry.held && boxOf(entry)) || []);
+			const places = placeOverlapLabels(shown.map((entry) => {
+				const { owner: { shift }, scale } = entry;
+				return { box: entry.held ? null : boxOf(entry), own: entry.own ?? -1, first: entry.selected, ...(calm && shift ? { last: { x: shift.x * scale, y: shift.y * scale } } : {}) };
+			}), [...taken, ...occupied, ...fixed], { area, gap: LABEL_GAP, map: { left: 0, top: 0, right: viewport.width, bottom: viewport.height } });
+			shown.forEach(({ owner, selected, scale }, index) => {
+				const at = places[index], { anchor } = partsOf(owner);
+				// In a grid it shows on demand, as with "hide".
+				const state = !at ? (selected ? 'selected' : 'hidden') : at.crowded ? 'crowded' : 'placed';
+				if (anchor.getAttribute('data-label') !== state) anchor.setAttribute('data-label', state);
+				// A selected label is raised and, unlike with "hide", still takes the pointer: it covers nothing.
+				if (!('root' in owner)) anchor.toggleAttribute('data-selected-label', !!at && selected);
+				shiftLabel(owner, at ? { x: round(at.x / scale), y: round(at.y / scale) } : undefined, scale);
+			});
+		}
 		for (const { root, members } of drawn.values()) root.toggleAttribute('data-selected-label', members.some(({ selected, labelNode }) => selected && labelNode));
 	};
 
@@ -243,10 +350,13 @@ export function createMapboxOverlap({ map, gl, scale, padding, area, slotted, la
 		const pin: Pin = new gl.Marker({ element: root }).setLngLat(at).addTo(map);
 		// The SDK names every marker as an image; this one holds real controls.
 		for (const attribute of ['role', 'aria-label', 'tabindex']) root.removeAttribute(attribute);
-		const set: Drawn = { pin, root, button, count, name, host, grid, members: [], sizeKey: '', side: 'none', last: 'none' };
+		const set: Drawn = { pin, root, button, count, name, host, grid, members: [], sizeKey: '', side: 'none', last: 'none', labelNode: null };
+		hosts.set(host, set);
+		watchLabel(set);
 		button.addEventListener('click', (event) => {
-			// A page's own step in the template replaces the zoom.
-			if ((event.target as Element).closest('[data-tt-action]')) return;
+			// A page's own step in the template replaces the zoom. A press on the label,
+			// as the end of a scroll in it, is not a press on the fixed marker.
+			if ((event.target as Element).closest('[data-tt-action]') || set.labelNode?.contains(event.target as Node)) return;
 			if (open === set) return close();
 			const bounds = new gl.LngLatBounds();
 			for (const { pin: member } of set.members) bounds.extend(member.getLngLat());
@@ -383,7 +493,13 @@ export function createMapboxOverlap({ map, gl, scale, padding, area, slotted, la
 			// Their content is drawn now. Measured before the frame is painted.
 			for (const { button, sizeKey } of drawn.values()) if (!fixedSizes.has(sizeKey)) fixedSizes.set(sizeKey, { width: button.offsetWidth, height: button.offsetHeight });
 		}
-		if (labels()) placeLabels(placed, present, boxes, factor);
+		const mode = labels();
+		if (mode) {
+			// What a set shows is drawn by now: its label is found and measured before the frame is painted.
+			for (const set of drawn.values()) { findLabel(set); if (set.labelNode && !set.label) measureLabel(set); }
+			// While the map zooms, moved labels follow their markers; they get their places when it ends.
+			if (mode === 'hide' || !zooming) placeLabels(placed, present, boxes, factor, free, viewport, occupied, mode);
+		}
 		// Focus never stays on something that is gone or not shown.
 		const { activeElement } = document;
 		const hidden = [...drawn.values()].find((set) => set !== open && set.side === 'none' && (set.grid.contains(activeElement) || (focused && !container.contains(activeElement) && set.members.includes(focused))));
@@ -414,7 +530,7 @@ export function createMapboxOverlap({ map, gl, scale, padding, area, slotted, la
 		for (const [key, set] of drawn) if (!next.has(key)) retire(set);
 		drawn = next;
 	};
-	const retire = (set: Drawn) => { if (open === set) open = null; observer.unobserve(set.button); set.pin.remove(); };
+	const retire = (set: Drawn) => { if (open === set) open = null; observer.unobserve(set.button); dropLabel(set); set.pin.remove(); };
 	const report = () => {
 		const sets = [...drawn].map(([key, { members, host }]) => ({ key, members: members.map((marker) => marker.key), host }));
 		const signature = JSON.stringify(sets.map(({ members }) => members));
@@ -442,13 +558,13 @@ export function createMapboxOverlap({ map, gl, scale, padding, area, slotted, la
 					observer.observe(visual);
 				}
 				Object.assign(marker, { key, pin, selected, order: order ?? index });
-				if (labels()) labelNodes.observe(marker.visual, { childList: true, subtree: true, attributes: true, attributeFilter: [LABEL] });
-				findLabel(marker);
+				watchLabel(marker);
 				now.set(anchor, marker);
 				return marker;
 			});
-			for (const [anchor, marker] of known) if (!now.has(anchor)) { observer.unobserve(marker.visual); if (marker.labelNode) observer.unobserve(marker.labelNode); }
+			for (const [anchor, marker] of known) if (!now.has(anchor)) { observer.unobserve(marker.visual); dropLabel(marker); }
 			known = now;
+			for (const set of drawn.values()) watchLabel(set);
 			// Keeps a raised set under the map's own controls.
 			map.getCanvasContainer().style.isolation = 'isolate';
 			remeasure();
@@ -464,7 +580,8 @@ export function createMapboxOverlap({ map, gl, scale, padding, area, slotted, la
 			let before: ChildNode | null = null;
 			for (const marker of [...markers].reverse()) { if (marker.held) goHome(marker, before); before = marker.anchor; }
 			observer.disconnect(); labelNodes.disconnect();
-			for (const { anchor } of markers) anchor.removeAttribute('data-label');
+			for (const owner of [...markers, ...drawn.values()]) dropLabel(owner);
+			for (const { anchor } of markers) for (const name of ['data-label', 'data-selected-label']) anchor.removeAttribute(name);
 			map.getCanvasContainer().style.isolation = '';
 			for (const set of drawn.values()) set.pin.remove();
 			drawn.clear();

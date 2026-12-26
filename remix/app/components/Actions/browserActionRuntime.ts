@@ -1,7 +1,7 @@
 import { requestActionPages } from './actionRequestPagination';
 import { browserActionMinimumVersion } from '~/schemas/actionRequestPagination';
 import { evaluateExpression, type ExpressionContext, type ExpressionLambdaScope } from '~/schemas/actionExpressions';
-import { actionRunLimits, parseActionRef, sanitizeActionCrystal } from '~/schemas/registry';
+import { actionRunLimits, actionStepFailure, parseActionRef, sanitizeActionCrystal } from '~/schemas/registry';
 import { UNLIMITED, exceedsLimit, featureLimitsFromWire, isUnlimited, tighterLimit, type LimitValue } from '~/api/utils/subscriptions/featureLimits';
 import {
 	actionHttpEndpoint,
@@ -38,13 +38,21 @@ const spend = (frames: Frame[], field: 'remaining' | 'children', message: string
 	for (const frame of frames) {
 		const left = frame[field];
 		if (isUnlimited(left)) continue;
-		if (left <= 0) refuse(message);
+		if (left <= 0) endRun(message);
 		frame[field] = left - 1;
 	}
 };
 type Budget = { stack: string[]; frames: Frame[]; signal: AbortSignal };
 const refuse = (message: string): never => {
 	throw new Error(message);
+};
+// Out of time or budget: this ends the run, also past a step with onError: "continue".
+const endRun = (message: string): never => {
+	throw Object.assign(new Error(message), { endsRun: true });
+};
+// A refused request or a child that failed: the only failures onError: "continue" records.
+const stepFailed = (error: unknown): never => {
+	throw Object.assign(error instanceof Error ? error : new Error('The step failed'), { stepFailed: true });
 };
 const object = (value: unknown): Record<string, unknown> =>
 	value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : refuse('Expected an object');
@@ -68,7 +76,7 @@ const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)
 // Discovery and injected hosts may not consume the transport signal.
 const bounded = <T>(work: Promise<T>, signal: AbortSignal): Promise<T> =>
 	new Promise((resolve, reject) => {
-		const abort = () => reject(new Error('The action flow timed out'));
+		const abort = () => reject(Object.assign(new Error('The action flow timed out'), { endsRun: true }));
 		if (signal.aborted) {
 			work.catch(() => {});
 			abort();
@@ -93,9 +101,9 @@ export async function executeBrowserAction(prepared: PreparedBrowserAction, host
 	const own = (program.expressionLimits ?? {}) as BrowserExpressionLimits;
 	const timeout = isUnlimited(limits.timeoutMs) ? null : AbortSignal.timeout(limits.timeoutMs);
 	const shared = budget ?? { stack: [], frames: [], signal: timeout ?? new AbortController().signal };
-	if (!isUnlimited(limits.maxInputBytes) && exceedsLimit(limits.maxInputBytes, bytes(prepared.inputs))) refuse('The action inputs exceed their byte budget');
+	if (!isUnlimited(limits.maxInputBytes) && exceedsLimit(limits.maxInputBytes, bytes(prepared.inputs))) endRun('The action inputs exceed their byte budget');
 	if (shared.stack.includes(prepared.actionId) || shared.frames.some((frame, index) => !isUnlimited(frame.maxDepth) && shared.stack.length - index >= frame.maxDepth))
-		return refuse('Recursive or overly deep action flow');
+		return endRun('Recursive or overly deep action flow');
 	shared.stack.push(prepared.actionId);
 	shared.frames.push({
 		deadline: isUnlimited(limits.timeoutMs) ? UNLIMITED : now() + limits.timeoutMs,
@@ -109,7 +117,7 @@ export async function executeBrowserAction(prepared: PreparedBrowserAction, host
 	const steps: unknown[] = [];
 	const ensure = () => {
 		host.assertIdentity(prepared.viewer.id);
-		if (signal.aborted || shared.frames.some((frame) => !isUnlimited(frame.deadline) && now() >= frame.deadline)) refuse('The action flow timed out');
+		if (signal.aborted || shared.frames.some((frame) => !isUnlimited(frame.deadline) && now() >= frame.deadline)) endRun('The action flow timed out');
 	};
 	const resolve = (value: unknown, lambda?: ExpressionLambdaScope): unknown => {
 		if (typeof value === 'string') {
@@ -174,6 +182,16 @@ export async function executeBrowserAction(prepared: PreparedBrowserAction, host
 					continue;
 				}
 				let result: unknown;
+				let failed = false;
+				// `onError: "continue"`: the failure becomes the step's result. The
+				// server's refusal stands, and nothing is sent again.
+				const recorded = (error: unknown) => {
+					const cause = (error ?? {}) as Record<string, unknown>;
+					if (step.onError !== 'continue' || !cause.stepFailed || cause.endsRun) throw error;
+					ensure(); // a changed account or a cancelled run still ends here
+					failed = true;
+					return actionStepFailure(String(cause.message ?? ''), cause.status, cause.reason);
+				};
 				if (step.op === 'http.request') {
 					const endpoint = actionHttpEndpoint(step.method, step.path);
 					if (!endpoint || !(program.capabilities as any[])?.some((cap) => cap.capability === 'http.request' && cap.endpoints?.includes(endpoint)))
@@ -203,7 +221,7 @@ export async function executeBrowserAction(prepared: PreparedBrowserAction, host
 									signal
 								),
 								signal
-							);
+							).catch(stepFailed);
 							ensure();
 							pageTrace.status = 'ok';
 							return response;
@@ -215,17 +233,18 @@ export async function executeBrowserAction(prepared: PreparedBrowserAction, host
 						}
 					};
 					const query = object(resolve(step.query ?? {}));
-					result = step.pagination ? await requestActionPages({ ...step.pagination, maxPages: tighterLimit(step.pagination.maxPages, tier.actionRequestPages) ?? undefined, maxItems: tighterLimit(step.pagination.maxItems, tier.actionRequestItems) ?? undefined }, query, request, limits.maxResultBytes) : await request(query);
+					result = await (step.pagination ? requestActionPages({ ...step.pagination, maxPages: tighterLimit(step.pagination.maxPages, tier.actionRequestPages) ?? undefined, maxItems: tighterLimit(step.pagination.maxItems, tier.actionRequestItems) ?? undefined }, query, request, limits.maxResultBytes) : request(query)).catch(recorded);
 				} else if (step.op === 'actions.invoke' || step.op === 'each') {
 					if (!(program.capabilities as any[])?.some((cap) => cap.capability === 'actions.invoke' && cap.actions?.includes(step.action)))
 						refuse('Child action is outside this action’s allowlist');
 					const invoke = async (lambda?: ExpressionLambdaScope) => {
 						ensure();
 						spend(shared.frames, 'children', 'The child action budget was exceeded');
-						const child = await bounded(host.prepare(step.action, object(resolve(step.inputs ?? {}, lambda)), prepared.viewer.id, signal, prepared.actionId), signal);
+						const inputs = object(resolve(step.inputs ?? {}, lambda));
+						const child = await bounded(host.prepare(step.action, inputs, prepared.viewer.id, signal, prepared.actionId), signal).catch(stepFailed);
 						ensure();
-						if (child.viewer.id !== prepared.viewer.id) refuse('Account changed while preparing the child action');
-						return executeBrowserAction(child, host, { ...shared, signal });
+						if (child.viewer.id !== prepared.viewer.id) endRun('Account changed while preparing the child action');
+						return executeBrowserAction(child, host, { ...shared, signal }).catch(stepFailed);
 					};
 					if (step.op === 'each') {
 						const list = resolve(step.list);
@@ -235,18 +254,18 @@ export async function executeBrowserAction(prepared: PreparedBrowserAction, host
 						if (exceedsLimit(tighterLimit(step.max, tier.actionEachItems), (list as unknown[]).length)) refuse('Each list exceeds its item budget');
 						const results: unknown[] = [];
 						for (const [position, item] of (list as unknown[]).entries()) {
-							results.push((await invoke({ item, index: position })) ?? null);
-							if (!isUnlimited(limits.maxResultBytes) && exceedsLimit(limits.maxResultBytes, bytes(results))) refuse('The action result exceeds its byte budget');
+							results.push((await invoke({ item, index: position }).catch(recorded)) ?? null);
+							if (!isUnlimited(limits.maxResultBytes) && exceedsLimit(limits.maxResultBytes, bytes(results))) endRun('The action result exceeds its byte budget');
 						}
 						result = results;
-					} else result = await invoke();
+					} else result = await invoke().catch(recorded);
 				} else if (step.op === 'compute' || step.op === 'return') result = resolve(step.value) ?? null;
 				else if (step.op === 'fail') return refuse(String(resolve(step.message) || 'Action refused'));
 				else return refuse('Unsupported browser action step');
 				ensure();
-				if (!isUnlimited(limits.maxResultBytes) && exceedsLimit(limits.maxResultBytes, bytes(result))) refuse('The action result exceeds its byte budget');
+				if (!isUnlimited(limits.maxResultBytes) && exceedsLimit(limits.maxResultBytes, bytes(result))) endRun('The action result exceeds its byte budget');
 				steps.push(result);
-				trace.status = 'ok';
+				if (!failed) trace.status = 'ok';
 				if (step.op === 'return') return result;
 			} finally {
 				trace.ms = now() - started;

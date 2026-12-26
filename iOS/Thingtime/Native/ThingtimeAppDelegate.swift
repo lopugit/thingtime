@@ -72,7 +72,7 @@ final class ThingtimeAppDelegate: NSObject, UIApplicationDelegate, UNUserNotific
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
-        ThingtimeNativeNotifications.shared.openRemoteNotification(response.notification.request.content.userInfo)
+        ThingtimeNativeNotifications.shared.openRemoteNotification(response.notification.request.content.userInfo, action: response.actionIdentifier)
         completionHandler()
     }
 }

@@ -101,6 +101,25 @@ free sign-ups (10 per 15 minutes):
       and a password vault shared with Outer stays closed to Inner's members.
 - [ ] Desktop and 390 px, light and dark, and keyboard only: every tick has a
       visible focus ring, and long names wrap.
+## Action steps that carry on after a failure: `onError` (2026-12-26)
+
+Automated: `test:actions` (`browserActionRuntime.test.ts`: a batch of three with
+one 409, the run without the field, 401/403, the cases that still end the run,
+and what saving keeps) and `test:acl:relational` (`stepOnError.test.mts`: the
+server `each` and `actions.invoke`, a spent budget, and the text a shared run
+records).
+
+Manual, with a synthetic account and a browser Action that requests once per
+item through a child Action:
+
+- [ ] With `onError: "continue"` on the `each` step, make one item's request
+      answer 409. The other items finish, the failed item reads
+      `{ failed: true, status: 409, … }`, and the network panel shows each
+      request once.
+- [ ] Remove the field, save and run again: the run ends at the refused item.
+- [ ] Sign out in another tab during the batch: the run ends, and no later
+      item is requested.
+
 ## Copy this app: a whole app without its data (2026-12-24)
 
 Automated: `test:actions` (the rule for definitions and rows, the refusal list,
@@ -9221,6 +9240,24 @@ default` unsets it, and runtime usage reports the effective cap. A custom
       still saves: Save writes the addition only to Components the viewer
       authored, so the server's refusal for the other one cannot stop the Save
       (`componentWritesWithAdditions` in `useWebpage.test.ts`).
+- [ ] The link of a push banner, `/notifications?dontShowAgain=<notification id>`
+      (`npm --prefix remix run test:dont-show-again-link:browser` on a running
+      local stack): it always asks first. A message from the app gets "Stop
+      showing this?" with Turn off and Cancel; one from a person gets the tick
+      boxes with nothing ticked. Opening the link and closing the dialog turns
+      nothing off. The id leaves the address at once and the other filters stay,
+      so a reload does not ask again.
+- [ ] The same link with an unknown id, or signed in as another account, says
+      "Nothing to turn off" and turns nothing off for anyone. One that is already
+      off says "Already turned off". Signed out, nothing is asked.
+- [ ] iPhone and iPad: pull down or hold a Thingtime push banner. It shows
+      "Don't show again"; the action opens the app on the dialog above, and a tap
+      on the banner still opens the notification. Check with
+      `xcrun simctl push <device> com.thingtime.appletime <file>.apns` and a
+      payload whose `aps.category` is `thingtime.notification` and that carries
+      `dontShowAgainUrl`. A payload without the category shows no action.
+      Apple Watch banners have no action; Android, the Mac app and the browser
+      show no push banners.
 
 ## Notification history (`/notifications`, `remix/app/components/Notifications/`, `api/utils/notifications/listQuery.ts`)
 
@@ -18752,6 +18789,17 @@ separate from deterministic discovery/lease tests.
   covers a marker, a grid or another name. Point at a marker without a name, Tab
   to it, then select it: its name shows on top and no marker moves. Zoom with the
   wheel: the grids wait and come back once.
+- Set `markerOverlapLabels` to `place` on that map, at 360, 768, 1280 and 1440
+  pixels wide: every name shows. Where the map has room no name covers a marker,
+  a grid, a zoom button or another name, and a thin line ties each moved name to
+  its marker. Where it has no room names overlap each other before they cover a
+  marker, and none is missing. No name is pushed out of the map, and no line is
+  longer than about a quarter of the map's shorter side. Pan a little: no name jumps. Zoom in and out: no
+  name is left behind, and with room each is back where the page drew it. Put a
+  name in the `part: "overlap"` child: it shows at the fixed marker and is placed
+  too. Make it tall with `overflow: auto` and turn the wheel over it: it scrolls
+  and the map does not zoom; a press on it does not zoom either. Set `hide`
+  again: names hide as before. Automated: `npm run test:map-marker-overlap:browser`.
 - On the deployed origin, open a saved map after a successful public-token
   `browser-config` response. Confirm the Mapbox JS and CSS load from same-origin
   Vite assets, the style/tiles load from approved Mapbox service hosts, the
