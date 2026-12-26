@@ -239,7 +239,7 @@ try {
 	await settle(scroll);
 	assert.equal(await mapZoom(), 10, 'a press on the name is not a press on the fixed marker');
 	// The same press and the same wheel beside the name do reach the map.
-	await scroll.locator('.tt-map-overlap .set > span:first-child').first().click();
+	await scroll.locator('.tt-map-overlap-face').first().click({ position: { x: 5, y: 5 } });
 	await settle(scroll);
 	const closer = await mapZoom();
 	assert.ok(closer > 10, 'a press on the fixed marker itself zooms in');
