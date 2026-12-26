@@ -66,6 +66,13 @@ export function usesMarkerOverlapOrder(value: unknown): boolean {
 		('markerOverlapOrderPath' in props || 'markerOverlapLabels' in props));
 }
 
+/** The runtime that places labels (markerOverlapLabels "place"); an older one
+ * draws every label where the page put it. */
+export const MARKER_LABEL_PLACE_REQUIREMENTS = { 'api.webpages-resolve': '1.50.0' } as const;
+export function usesMarkerLabelPlace(value: unknown): boolean {
+	return hasAuthoredNode(value, ({ tag, chakra, props }) => (tag === 'tt-mapbox' || chakra === 'Mapbox') && !!props && typeof props === 'object' && (props as Record<string, unknown>).markerOverlapLabels === 'place');
+}
+
 /** The runtime that knows tt-mapbox overlayPadding; an older one keeps marker
  * grids inside fitPadding. */
 export const OVERLAY_PADDING_REQUIREMENTS = { 'api.webpages-resolve': '1.48.0' } as const;
