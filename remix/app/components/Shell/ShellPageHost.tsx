@@ -12,6 +12,7 @@ import { useLopu } from '../Lopu/useLopu';
 import { runShellCommand, type ShellCommandHandlers } from './shellCommands';
 import { COMPONENTS_PAGE_SLOT_NAMES, FEED_PAGE_SLOT_NAMES, FIELDS_SLOT_NAMES, NESTED_SLOT_NAMES, LEGACY_ROW_SLOT_NAMES, LOPU_PAGE_SLOT_NAMES, MESSAGES_PAGE_SLOT_NAMES, NOTIFICATIONS_PAGE_SLOT_NAMES, PASSWORDS_PAGE_SLOT_NAMES, PROFILE_PAGE_SLOT_NAMES, SCHEMAS_PAGE_SLOT_NAMES, SEARCH_PAGE_SLOT_NAMES, ShellCommandContext, ShellPageScopeContext, ShellSlotContext, ShellTrustContext, THING_PAGE_SLOT_NAMES, THINGS_PAGE_SLOT_NAMES, type ShellCommandRunner, type ShellPageScope, type ShellSlots } from './shellContext';
 import { COMPONENTS_PAGE_KEY, componentsPageDocumentCacheKey, defaultComponentsPageDocument, defaultFieldsDocument, defaultNestedDocument, fieldsDocumentCacheKey, nestedDocumentCacheKey, FIELDS_PAGE_KEY, NESTED_PAGE_KEY, DOCS_PAGE_KEY, FEED_PAGE_KEY, LOPU_PAGE_KEY, MESSAGES_PAGE_KEY, NOTIFICATIONS_PAGE_KEY, PASSWORDS_PAGE_KEY, PROFILE_PAGE_KEY, SCHEMAS_PAGE_KEY, SEARCH_PAGE_KEY, THINGS_PAGE_KEY, THING_PAGE_KEY, defaultDocsPageDocument, defaultFeedPageDocument, defaultLopuPageDocument, defaultMessagesPageDocument, defaultNotificationsPageDocument, defaultPasswordsPageDocument, defaultProfilePageDocument, defaultSchemasPageDocument, defaultSearchPageDocument, defaultSettingsPageDocument, defaultThingPageDocument, defaultThingsPageDocument, docsPageDocumentCacheKey, feedPageDocumentCacheKey, lopuPageDocumentCacheKey, messagesPageDocumentCacheKey, notificationsPageDocumentCacheKey, passwordsPageDocumentCacheKey, schemasPageDocumentCacheKey, searchPageDocumentCacheKey, profilePageDocumentCacheKey, settingsPageDocumentCacheKey, settingsPageKeyFor, thingPageDocumentCacheKey, thingsPageDocumentCacheKey, type ShellNavDocument } from './shellNavDocument';
+import { savedPageAdditions, withSavedPageAdditions } from '~/schemas/thingtimeApp/savedPageAdditions';
 import { rememberShellPage } from './shellPageMemory';
 import { ShellDrawn } from './ShellDrawn';
 import { useShellDocument } from './useShellDocument';
@@ -121,7 +122,13 @@ export default function ShellPageHost({ page, scope, parts, keyedParts, handlers
 	const { className, pageKey, cacheKeyFor, fallback, slotNames } = PAGES[page];
 	const fallbackDocument = React.useMemo(() => fallback(), [fallback]);
 	const ownDocument = useShellDocument(pageKey, cacheKeyFor, fallbackDocument, !foreign && !own);
-	const pageDocument = foreign?.document || own || ownDocument;
+	const savedDocument = foreign?.document || own || ownDocument;
+	// A copy saved before a newer build added something to this page's template
+	// draws with it in place; the saved Component is written only when its owner saves.
+	const pageDocument = React.useMemo(() => {
+		const componentsByRef = withSavedPageAdditions(savedDocument.componentsByRef, savedPageAdditions(pageKey, savedDocument.componentsByRef).renders);
+		return componentsByRef === savedDocument.componentsByRef ? savedDocument : { ...savedDocument, componentsByRef };
+	}, [savedDocument, pageKey]);
 	const lopu = useLopu();
 	const outerRun = React.useContext(ShellCommandContext);
 	const outerSlots = React.useContext(ShellSlotContext);

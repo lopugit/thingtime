@@ -54,6 +54,21 @@ const RAINBOW_TEXT = 'var(--tt-gradient-rainbow-x, linear-gradient(90deg, #f34a4
 // Chakra's sm breakpoint (30em).
 const SM = 480;
 
+// "Don't show again" under each notification (25 December 2026). The built-in
+// row and a copy saved before it (withNotificationsTurnOff) share these.
+const TURN_OFF_RULES: Rule[] = [
+	// The row holds its own button and "Don't show again", under the text.
+	{ selector: '.ttnt-entry', declarations: { width: '100%', 'border-radius': 'var(--tt-radius-md, 12px)' } },
+	{ selector: '.ttnt-entry-unread', declarations: { background: WASH } },
+	{ selector: '.ttnt-entry:hover', declarations: { background: WASH_HOVER } },
+	{ selector: '.ttnt-turn-off', declarations: { ...QUIET.buttonAside, display: 'flex', margin: '-12px 0 0 42px' } },
+	...quietStateRules('buttonAside', '.ttnt-turn-off'),
+	// The aside's grey is for a card; an unread or hovered row is a wash.
+	{ selector: '.ttnt-entry-unread .ttnt-turn-off', declarations: { color: TEXT } },
+	{ selector: '.ttnt-entry:hover .ttnt-turn-off', declarations: { color: TEXT } },
+	{ selector: '.ttnt-turned-off', declarations: { margin: '-4px 0 0', padding: '0 8px 8px 50px', color: TEXT, 'font-size': '12px' } },
+];
+
 const RULES: Rule[] = [
 	// Layout/PageShell.tsx at width 760.
 	{ selector: '.ttnt-shell', declarations: { display: 'flex', 'justify-content': 'center', width: '100%', 'min-height': '100vh', background: 'var(--tt-surface, #fafafb)', 'padding-top': 'calc(var(--thingtime-safe-area-top, 0px) + var(--tt-nav-clearance, 54px))' } },
@@ -130,16 +145,7 @@ const RULES: Rule[] = [
 	// One notification (Notifications/NotificationRow.tsx): unread rows sit on
 	// the wash; a read row with nothing to open keeps the default cursor.
 	{ selector: '.ttnt-item', declarations: { display: 'flex', 'align-items': 'flex-start', 'column-gap': '10px', width: '100%', margin: '0', padding: '8px', 'border-width': '0', 'border-radius': 'var(--tt-radius-md, 12px)', background: 'transparent', color: 'inherit', font: 'inherit', 'text-align': 'left', 'white-space': 'normal', cursor: 'pointer' } },
-	// The row holds its own button and "Don't show again", under the text.
-	{ selector: '.ttnt-entry', declarations: { width: '100%', 'border-radius': 'var(--tt-radius-md, 12px)' } },
-	{ selector: '.ttnt-entry-unread', declarations: { background: WASH } },
-	{ selector: '.ttnt-entry:hover', declarations: { background: WASH_HOVER } },
-	{ selector: '.ttnt-turn-off', declarations: { ...QUIET.buttonAside, display: 'flex', margin: '-12px 0 0 42px' } },
-	...quietStateRules('buttonAside', '.ttnt-turn-off'),
-	// The aside's grey is for a card; an unread or hovered row is a wash.
-	{ selector: '.ttnt-entry-unread .ttnt-turn-off', declarations: { color: TEXT } },
-	{ selector: '.ttnt-entry:hover .ttnt-turn-off', declarations: { color: TEXT } },
-	{ selector: '.ttnt-turned-off', declarations: { margin: '-4px 0 0', padding: '0 8px 8px 50px', color: TEXT, 'font-size': '12px' } },
+	...TURN_OFF_RULES,
 	{ selector: '.ttnt-item-quiet', declarations: { cursor: 'default' } },
 	// The avatar with the type emoji on its corner (the two share one grid cell).
 	{ selector: '.ttnt-face', declarations: { display: 'grid', 'flex-shrink': '0' } },
@@ -247,9 +253,12 @@ const list = (): Node =>
 	]);
 
 // One notification, each field its own block (see notificationRowFields).
-const row = (): Node =>
+const row = (): Node => entry(openRow());
+
+// The row's own button with "Don't show again" under it.
+const entry = (open: Node): Node =>
 	el('div', { className: 'ttnt-entry ttnt-entry-{item.state}' }, [
-		openRow(),
+		open,
 		when('item.canTurnOff', act(el('button', { type: 'button', className: 'ttnt-turn-off', 'aria-label': "Don't show again: {item.label}" }, ["Don't show again"]), 'notifications.turn-off', { id: '{item.id}' })),
 		when('item.turnedOff', el('p', { className: 'ttnt-turned-off' }, ['Turned off']))
 	]);
@@ -308,4 +317,49 @@ export const thingtimeNotificationsPageComponent: ShellComponentDef = {
 			])
 		])
 	])
+};
+
+/** What the Builder calls the part that withNotificationsTurnOff adds. */
+export const NOTIFICATIONS_TURN_OFF_LABEL = '“Don’t show again” under each notification';
+
+// Any of these in a copy means it has the link, or its owner took the link out
+// of a copy that had it: the wrapper and the style rules stay behind.
+const TURN_OFF_MARKS = ['notifications.turn-off', 'ttnt-turn-off', 'ttnt-turned-off', 'ttnt-entry', 'item.canTurnOff', 'item.turnedOff'];
+const ROWS = 'shell.notificationsPage.rows';
+
+/**
+ * A notifications page saved before 25 December 2026 draws each row as the
+ * open button alone. This gives its Component's `render` with "Don't show
+ * again" added under that button, as the ordinary elements the built-in row
+ * has, plus their style rules. Null when there is nothing to add: the copy
+ * has the link, its owner removed it, or its rows are not the template's (an
+ * older copy draws each row in the native `notifications-row` slot, which has
+ * the link already).
+ *
+ * The saved Thing is not written here. The app draws the result, the Builder
+ * opens it, and it is saved only when the owner saves.
+ */
+export const withNotificationsTurnOff = (render: unknown): Record<string, unknown> | null => {
+	if (!render || typeof render !== 'object' || Array.isArray(render)) return null;
+	const saved = JSON.stringify(render);
+	if (!saved.includes(ROWS) || TURN_OFF_MARKS.some((mark) => saved.includes(mark))) return null;
+	const next = JSON.parse(saved) as Record<string, unknown>;
+	let added = false;
+	const visit = (node: unknown): void => {
+		if (Array.isArray(node)) return node.forEach(visit);
+		if (!node || typeof node !== 'object') return;
+		const each = (node as { ttEach?: { arg?: unknown; node?: unknown } }).ttEach;
+		const one = each?.node;
+		if (each && each.arg === ROWS && one && typeof one === 'object' && !Array.isArray(one) && JSON.stringify(one).includes('"notifications.open"')) {
+			each.node = entry(one as Record<string, unknown>);
+			added = true;
+			return;
+		}
+		Object.values(node).forEach(visit);
+	};
+	visit(next);
+	if (!added) return null;
+	const props = next.tag === 'tt-style' ? (next.props as { rules?: unknown } | undefined) : undefined;
+	if (Array.isArray(props?.rules)) props.rules.push(...(JSON.parse(JSON.stringify(TURN_OFF_RULES)) as Rule[]));
+	return next;
 };
