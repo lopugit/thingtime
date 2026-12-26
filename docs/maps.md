@@ -898,6 +898,37 @@ syntax is in the Builder guide (`/docs/builder/map-marker-overlap`).
   where it reaches into the area. One pass compares numbers only; 200 labels
   take a few milliseconds. Where there are more labels than room they lie on
   each other: the mode shows every label, it cannot make them all fit.
+- Since 1.51.0 the place the page drew is moved into the map when it is partly
+  outside (the least move, `home` in `placeOverlapLabels`), also for a label
+  without a free place and for a label with one form. Before, a crowded label
+  near the edge could stay cut off. A marker outside the area still keeps its
+  label as drawn.
+- A placed label can have a compact form (1.51.0). The page draws it with its
+  own rules under `[data-label-form="compact"]`; the map sets that attribute on
+  the marker's element, or on the root of a fixed marker, beside `data-label`.
+  `placeOverlapLabels` tries the full box first, then the compact box the same
+  way, then takes the least bad place of the compact box (`crowded`). A compact
+  label keeps its form while its kept place is free, so a pan never switches
+  it; the forms are chosen again for another zoom, map size or set of markers,
+  and for a label whose content changed.
+- Both forms are measured by the map (`measureForms` in `mapboxOverlap.ts`),
+  inside the layout pass and before the frame is painted: all changed labels
+  with the attribute, then all without it, so two layouts whatever their
+  number, with transitions off on labels meanwhile. A label is measured again
+  when a size report differs from the stored box of the form it is drawn in,
+  or when something inside its marker changes. A report that only repeats the
+  current form starts no pass, and sizes during a CSS transition are ignored.
+  A page without rules for the attribute has two equal boxes and one form.
+- A page may draw a compact label in full under the pointer, with the focus
+  or when its marker is selected. A size report from a label whose marker
+  matches `:hover` or `:focus-within` is dropped: it starts no pass and
+  changes no stored box. The map has `data-tt-map-measuring` on its element
+  while it measures, so the page can keep the compact look then even with the
+  pointer on a label. A change of `selected` on a point measures its label
+  again; a label that is full in both measurements has one form.
+- The size check of a report compares width and height only. Where a label
+  lies is measured to about a pixel while it is moved (the scale comes from
+  rounded sizes), so its position is not compared there.
 - A label inside the `part: "overlap"` child belongs to the fixed marker
   (1.50.0), with "hide" and with "place". It is measured from the button's
   centre and stays inside the button, because React draws it there; a press on
