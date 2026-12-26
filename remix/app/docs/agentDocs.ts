@@ -76,6 +76,8 @@ export const llmsText = (origin: string): string =>
 		'- Element refs: $ui focus, blur, scroll, media (play/pause/seek/mute), dialog (open/close) and download (text the page already has).',
 		'- Remembered state: persist: "local" | "session" on a page-state $ui step (persistScope: "suite" shares it across an app suite); the address wins key by key, and remembered keys it does not mention still apply. With item: "{itemKey}" it remembers that card.',
 		'- Styles: tt-style rules with maxWidth/minWidth, container queries, colorScheme, reducedMotion and scoped keyframes.',
+		'- Snap points: ttSnap { edge, at, handle, disabled, stops } on the element that moves; each stop\'s run is $ui steps (api.webpages-resolve 1.45.0).',
+		'- Scroll restoration: "data-tt-keep-scroll": "<name>" on the element that scrolls puts its position back when the element is drawn again (api.webpages-resolve 1.49.0).',
 		`- More: ${origin}/docs/builder/arguments.md, ${origin}/docs/builder/composition.md, ${origin}/docs/builder/expressions.md, ${origin}/docs/builder/effects.md, ${origin}/docs/builder/element-controls.md, ${origin}/docs/builder/persisted-state.md, ${origin}/docs/builder/post-designs.md, ${origin}/docs/builder/react-equivalents.md`,
 		''
 	].join('\n');
