@@ -7,7 +7,8 @@
 //   MARKER_OVERLAP_TABLE=1 also prints frame times for 110 and 500 markers.
 //   MARKER_OVERLAP_ONLY=place runs the placed names alone; with a screenshot
 //   directory it also saves their pictures there as before-<width>.jpg ("hide")
-//   and after-<width>.jpg ("place").
+//   and after-<width>.jpg ("place"), and for boxes with a compact form as
+//   after-<width>-boxes.jpg (one form) and compact-<width>.jpg (two forms).
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
