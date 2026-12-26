@@ -1614,6 +1614,31 @@ words. A Builder notifications row reads `canTurnOff` and `turnedOff`, and runs 
 shell command `notifications.turn-off`. Tests: `test:notifications` and
 `test:notification-mutes:browser`.
 
+A viewer's saved copy of the notifications page keeps the row its template had
+when it was saved, so a copy from before 25 December 2026 has no link in its
+Component. `schemas/thingtimeApp/savedPageAdditions.ts` holds what a newer build
+added to an app page's template, one row per page key;
+`withNotificationsTurnOff` (`notificationsPageComponent.ts`) adds the link as the
+same ordinary elements the built-in row has. `Shell/ShellPageHost.tsx` draws the
+copy with the addition and writes nothing. `Builder/useWebpage.ts` opens it the
+same way, lists it in `repaired` (the "Added since your copy was made" note) and
+writes it to the Component only when the owner saves
+(`componentWritesWithAdditions`). A copy that has the link, or what is left of the
+row after its owner deleted the link, gets nothing. To add a part to another app
+page's template later, add a row there instead of editing saved Things. Tests:
+`test:schemas`, `test:webpages` and `test:notifications-saved-page:browser`.
+
+A push banner cannot run that press, so it carries a link:
+`/notifications?dontShowAgain=<notification id>` (`dontShowAgainPath` in
+`utils/notificationDestination.ts`). `NotificationsPage.tsx` reads the id among the
+viewer's own notifications (`api.notifications-list` 1.13.0, `id=`), takes it out of
+the address, and passes `dontShowAgainFromLink` (`notificationRowFields.ts`) to the
+same host with `confirm: true`. The host then always asks, also for a message from
+the app, because anyone can send a link. `apns.ts` puts the link and the category
+`thingtime.notification` in every push; the iPhone app registers the category with
+one action (`ThingtimeNativeNotifications.swift`). Test:
+`test:dont-show-again-link:browser`.
+
 ## Copy this app
 
 `copy-app` is a Thing verb for pages and app folders (`isCopyableApp`). Every

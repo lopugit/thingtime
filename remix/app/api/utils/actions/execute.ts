@@ -23,6 +23,7 @@ import {
 	MAX_ACTION_RUNS_RETAINED,
 	MAX_ACTION_TRACE_ENTRIES,
 	actionRunLimits,
+	actionStepFailure,
 	deriveActionEffects,
 	parseActionRef,
 	sanitizeActionCrystal,
@@ -230,6 +231,13 @@ const guardMessage = (error: WorkGuardError): string =>
 const runError = (message: string): never => {
 	throw new ActionRunError(message);
 };
+// Out of time or budget, or outside what the program declares: this ends the
+// run, also past a step with onError: "continue".
+class ActionRunEnded extends ActionRunError {}
+const runEnded = (message: string): never => {
+	throw new ActionRunEnded(message);
+};
+const STEP_COULD_NOT_FINISH = 'This step could not finish';
 
 const jsonBytes = (value: unknown): number => {
 	try {
@@ -524,7 +532,7 @@ const scalarFilterValue = (value: unknown, label: string): string | number | boo
 // ── the engine ──────────────────────────────────────────────────────────────
 
 const assertTime = (budget: ActionBudget): void => {
-	if (Date.now() > budget.deadline) runError('Time budget exhausted');
+	if (Date.now() > budget.deadline) runEnded('Time budget exhausted');
 };
 
 /** How old a found row must be to have been there when the page read its sources. */
@@ -533,7 +541,7 @@ const ENSURED_BEFORE_MS = 60_000;
 const consumeOp = (budget: ActionBudget): void => {
 	assertTime(budget);
 	if (!isUnlimited(budget.opsRemaining)) {
-		if (budget.opsRemaining <= 0) runError('Operation budget exhausted');
+		if (budget.opsRemaining <= 0) runEnded('Operation budget exhausted');
 		budget.opsRemaining -= 1;
 	}
 	budget.opsUsed += 1;
@@ -570,7 +578,7 @@ const executeProgram = async (
 	if (program.crystal.runtime === 'browser') runError('Browser actions must run in the browser, not inside a server program');
 	const effective = program.capabilities;
 	if (budget.stack.includes(program.id)) {
-		runError(`Recursive invocation refused: ${program.id} is already running (stack: ${budget.stack.join(' → ')})`);
+		runEnded(`Recursive invocation refused: ${program.id} is already running (stack: ${budget.stack.join(' → ')})`);
 	}
 	budget.stack.push(program.id);
 	const depth = budget.stack.length - 1;
@@ -609,16 +617,16 @@ const executeProgram = async (
 
 		// The one composition primitive shared by actions.invoke and each.
 		const invokeChild = async (label: string, actionRef: string, rawInputs: unknown, childProgram?: ActionProgram): Promise<{ program: ActionProgram; result: unknown }> => {
-			if (exceedsLimit(budget.maxDepth, budget.stack.length)) runError(`Depth budget exhausted (max ${budget.maxDepth})`);
+			if (exceedsLimit(budget.maxDepth, budget.stack.length)) runEnded(`Depth budget exhausted (max ${budget.maxDepth})`);
 			if (!isUnlimited(budget.childActionsRemaining)) {
-				if (budget.childActionsRemaining <= 0) runError('Child-action budget exhausted');
+				if (budget.childActionsRemaining <= 0) runEnded('Child-action budget exhausted');
 				budget.childActionsRemaining -= 1;
 			}
 			budget.childActionsUsed += 1;
 			const invokeScope = capabilityOf(effective, 'actions.invoke');
-			if (!invokeScope) runError(`Step ${label} invokes without an actions.invoke capability in the inherited envelope`);
+			if (!invokeScope) runEnded(`Step ${label} invokes without an actions.invoke capability in the inherited envelope`);
 			if (invokeScope!.actions?.length && !invokeScope!.actions.includes(actionRef)) {
-				runError(`Step ${label} invokes "${actionRef}" outside the declared actions.invoke allowlist`);
+				runEnded(`Step ${label} invokes "${actionRef}" outside the declared actions.invoke allowlist`);
 			}
 			// A child named by the PARENT's program text is a deliberate
 			// composition, so it resolves the same way the parent did.
@@ -648,6 +656,13 @@ const executeProgram = async (
 			let target: string | undefined;
 			let note: string | undefined;
 			let reads: true | undefined;
+			// `onError: "continue"`: a child that failed becomes the step's result.
+			// What the child already wrote stays written, and nothing runs again.
+			const recorded = (error: unknown) => {
+				if (step.onError !== 'continue' || !(error instanceof ActionRunError) || error instanceof ActionRunEnded) throw error;
+				// Somebody running this with the owner's access reads only the program's own words.
+				return actionStepFailure(error instanceof AuthoredActionFailure || !(budget.actor || budget.shared) ? error.message : STEP_COULD_NOT_FINISH);
+			};
 
 			// `when` — branching by omission: a falsy guard skips the step and
 			// its result reads null. Guards resolve before the op is charged.
@@ -733,7 +748,7 @@ const executeProgram = async (
 				} else {
 					const items = resolveValue(step.each, scope);
 					if (!Array.isArray(items)) return runError(`Step ${label} each must resolve to a list`);
-					if (exceedsLimit(budget.opsRemaining, items.length)) return runError(`Step ${label} exceeds the remaining operation budget; use smaller batches`);
+					if (exceedsLimit(budget.opsRemaining, items.length)) return runEnded(`Step ${label} exceeds the remaining operation budget; use smaller batches`);
 					const entries = items.map((item, position) => prepare(`${label}[${position}]`, { item, index: position }));
 					if (new Set(entries.map(entry => entry.key)).size !== entries.length) return runError(`Step ${label} has duplicate ensure keys`);
 					const results = [];
@@ -741,7 +756,7 @@ const executeProgram = async (
 						await budget.assertAuthorized?.();
 						consumeOp(budget);
 						results.push(await ensure(entry));
-						if (!isUnlimited(budget.maxResultBytes) && exceedsLimit(budget.maxResultBytes, jsonBytes(results))) return runError(`Step ${entry.label} batch result exceeds the Action result budget`);
+						if (!isUnlimited(budget.maxResultBytes) && exceedsLimit(budget.maxResultBytes, jsonBytes(results))) return runEnded(`Step ${entry.label} batch result exceeds the Action result budget`);
 					}
 					scope.steps[index] = results;
 					note = `${results.length} items`;
@@ -978,9 +993,14 @@ const executeProgram = async (
 				scope.steps[index] = { id: currentThing.id, deleted: true };
 			} else if (step.op === 'actions.invoke') {
 				const rawInputs = step.inputs === undefined ? {} : resolveValue(step.inputs, scope);
-				const invoked = await invokeChild(label, String(step.action), rawInputs);
-				target = invoked.program.id;
-				scope.steps[index] = invoked.result;
+				try {
+					const invoked = await invokeChild(label, String(step.action), rawInputs);
+					target = invoked.program.id;
+					scope.steps[index] = invoked.result;
+				} catch (error) {
+					scope.steps[index] = recorded(error);
+					note = 'failed';
+				}
 			} else if (step.op === 'each') {
 				const list = resolveValue(step.list, scope);
 				if (!Array.isArray(list)) runError(`Step ${label} list resolved to ${stepValueLabel(list)} — each needs a list`);
@@ -991,20 +1011,26 @@ const executeProgram = async (
 				if (isFail(resolved)) runError(`Step ${label} invoke failed: ${resolved.error}`);
 				const child = resolved as ActionProgram;
 				const results: unknown[] = [];
+				let failures = 0;
 				for (let position = 0; position < items.length; position += 1) {
 					const lambda: ExpressionLambdaScope = { item: items[position], index: position };
 					const rawInputs = step.inputs === undefined ? {} : resolveValue(step.inputs, scope, lambda);
-					const invoked = await invokeChild(`${label}[${position}]`, String(step.action), rawInputs, child);
-					results.push(invoked.result ?? null);
+					try {
+						const invoked = await invokeChild(`${label}[${position}]`, String(step.action), rawInputs, child);
+						results.push(invoked.result ?? null);
+					} catch (error) {
+						results.push(recorded(error));
+						failures += 1;
+					}
 				}
 				target = child.id;
-				note = `${items.length} item${items.length === 1 ? '' : 's'}${(list as unknown[]).length > items.length ? ` (of ${(list as unknown[]).length})` : ''}`;
+				note = `${items.length} item${items.length === 1 ? '' : 's'}${(list as unknown[]).length > items.length ? ` (of ${(list as unknown[]).length})` : ''}${failures ? `, ${failures} failed` : ''}`;
 				scope.steps[index] = results;
 			}
 
 			pushTrace(budget, { step: label, op: step.op, ms: Date.now() - startedAt, ...(target ? { target } : {}), ...(note ? { note } : {}), ...(reads ? { reads } : {}) });
 			if (!isUnlimited(budget.maxResultBytes) && exceedsLimit(budget.maxResultBytes, jsonBytes(scope.steps[index]))) {
-				runError(`Step ${label} result exceeds the ${budget.maxResultBytes}-byte cap`);
+				runEnded(`Step ${label} result exceeds the ${budget.maxResultBytes}-byte cap`);
 			}
 		}
 		return returned;

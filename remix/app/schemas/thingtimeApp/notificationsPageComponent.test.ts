@@ -8,7 +8,7 @@ import { NOTIFICATIONS_PAGE_SLOT_NAMES, SHELL_SLOT_NAMES } from '../../component
 import { DEFAULT_SHELL_SCOPE, EXAMPLE_SHELL_NOTIFICATIONS_PAGE, NOTIFICATIONS_PAGE_PARTS } from '../../components/Shell/shellScope';
 import { sanitizeWebpageBlocks } from '../registry';
 import { thingtimeComponentKey } from './navComponents';
-import { thingtimeNotificationsPageComponent } from './notificationsPageComponent';
+import { thingtimeNotificationsPageComponent, withNotificationsTurnOff } from './notificationsPageComponent';
 
 // What a person can do on the native notification history
 // (Notifications/NotificationsPage.tsx) outside its native parts: pick a
@@ -191,4 +191,92 @@ test('Notifications page: every attribute it writes and every selector it relies
 	});
 	for (const { selector } of root.props.rules as { selector: string }[])
 		for (const match of selector.matchAll(/\[([a-zA-Z-]+)/g)) assert.ok(allowsAuthoredHtmlAttribute(match[1]), `${selector} matches on ${match[1]}, which is dropped at render`);
+});
+
+// A copy saved before 25 December 2026: each row is the open button alone, and
+// the link's style rules are not there. Made from the built-in page, so it
+// follows the template.
+const savedBeforeTheLink = (): Record<string, any> => {
+	const copy = structuredClone(root);
+	walk(copy, (node) => {
+		if (node.ttEach?.arg === 'shell.notificationsPage.rows') node.ttEach.node = node.ttEach.node.children[0];
+	});
+	copy.props.rules = copy.props.rules.filter((rule: { selector: string }) => !/ttnt-(entry|turn-off|turned-off)/.test(rule.selector));
+	return copy;
+};
+const rowOf = (render: unknown): Record<string, any> | undefined => {
+	let row: Record<string, any> | undefined;
+	walk(render, (node) => {
+		if (node.ttEach?.arg === 'shell.notificationsPage.rows') row = node.ttEach.node;
+	});
+	return row;
+};
+
+test("Notifications page: a copy saved before the link gets \"Don't show again\" under each row", () => {
+	const old = savedBeforeTheLink();
+	const before = JSON.stringify(old);
+	assert.ok(!before.includes('notifications.turn-off') && !before.includes('ttnt-turn-off'));
+	const repaired = withNotificationsTurnOff(old) as Record<string, any> | null;
+	assert.ok(repaired);
+	assert.equal(JSON.stringify(old), before, 'the saved copy itself is not changed');
+	// The row is the built-in one: the copy's own button, then the link and the "Turned off" line.
+	assert.deepEqual(rowOf(repaired), rowOf(root));
+	assert.deepEqual(rowOf(repaired)?.children[0], rowOf(old));
+	const presses: Record<string, any>[] = [];
+	walk(repaired, (node) => {
+		if (node.ttActionInputs?.name === 'notifications.turn-off') presses.push(node);
+	});
+	assert.equal(presses.length, 1);
+	assert.equal(presses[0].tag, 'button');
+	assert.deepEqual(presses[0].ttActionInputs, { op: 'command', name: 'notifications.turn-off', id: '{item.id}' });
+	// Every rule of the link is there once and compiles; the copy's own rules keep their order.
+	const selectors = repaired.props.rules.map((rule: { selector: string }) => rule.selector);
+	for (const selector of ['.ttnt-entry', '.ttnt-entry-unread', '.ttnt-turn-off', '.ttnt-turn-off:focus-visible', '.ttnt-turned-off']) assert.equal(selectors.filter((entry: string) => entry === selector).length, 1, selector);
+	assert.deepEqual(selectors.slice(0, old.props.rules.length), old.props.rules.map((rule: { selector: string }) => rule.selector));
+	for (const rule of repaired.props.rules.slice(old.props.rules.length)) assert.ok(componentStyleRules([rule], 'scope', undefined, repaired.props.keyframes), rule.selector);
+	// Each added part is an ordinary block that passes the page gate.
+	let index = 0;
+	const checked = sanitizeWebpageBlocks(templateToBlocks(repaired, (kind) => `${kind}-${++index}`));
+	assert.equal(checked.ok, true, JSON.stringify(checked).slice(0, 400));
+	assert.ok(JSON.stringify(checked).includes('notifications.turn-off'));
+	// Saved, it needs nothing more.
+	assert.equal(withNotificationsTurnOff(repaired), null);
+});
+
+test('Notifications page: nothing is added to a copy that has the link, whose owner removed it, or whose rows are its own', () => {
+	assert.equal(withNotificationsTurnOff(root), null, 'the built-in page');
+	// The owner deleted the button from a copy that had it: the wrapper and the rules stay behind.
+	const removed = structuredClone(root);
+	walk(removed, (node) => {
+		if (node.ttEach?.arg === 'shell.notificationsPage.rows') node.ttEach.node.children = [node.ttEach.node.children[0]];
+	});
+	assert.ok(!JSON.stringify(removed).includes('notifications.turn-off'));
+	assert.equal(withNotificationsTurnOff(removed), null, 'removed on purpose');
+	// The owner deleted the link that was added to an old copy, then saved.
+	const addedThenRemoved = withNotificationsTurnOff(savedBeforeTheLink())!;
+	walk(addedThenRemoved, (node) => {
+		if (node.ttEach?.arg === 'shell.notificationsPage.rows') node.ttEach.node = node.ttEach.node.children[0];
+	});
+	assert.equal(withNotificationsTurnOff(addedThenRemoved), null, 'added, then removed on purpose');
+	// A copy older still draws each row in the native slot, which has the link.
+	const slotRow = savedBeforeTheLink();
+	walk(slotRow, (node) => {
+		if (node.ttEach?.arg === 'shell.notificationsPage.rows') node.ttEach.node = { tag: 'div', props: { 'data-user-shell-slot': 'notifications-row', 'data-user-shell-key': '{item.id}' }, children: [] };
+	});
+	assert.equal(withNotificationsTurnOff(slotRow), null, 'the native row slot');
+	// A list of something else, a page with no rows, and values that are no render at all.
+	const other = savedBeforeTheLink();
+	walk(other, (node) => {
+		if (node.ttEach?.arg === 'shell.notificationsPage.rows') node.ttEach.arg = 'query.rows';
+	});
+	assert.equal(withNotificationsTurnOff(other), null);
+	for (const value of [null, undefined, 'text', 7, [], {}, { tag: 'p', children: ['shell.notificationsPage.rows'] }]) assert.equal(withNotificationsTurnOff(value), null);
+});
+
+test('Notifications page: a copy with its own root still gets the link', () => {
+	const old = savedBeforeTheLink();
+	const wrapped = { tag: 'section', props: {}, children: [old.children[0]] };
+	const repaired = withNotificationsTurnOff(wrapped);
+	assert.ok(repaired && JSON.stringify(repaired).includes('notifications.turn-off'));
+	assert.equal(repaired.props && 'rules' in (repaired.props as object), false);
 });

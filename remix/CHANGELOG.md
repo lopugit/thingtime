@@ -13,6 +13,20 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-26: **A map can draw the roads of an order that is already saved.**
+  `POST /api/v1/maps` has a new operation, `lines`: send paths of points that are
+  already in order, such as the days of an applied plan, and get a road line with
+  its distance and time for each. A path of any length works. A path with no
+  route gets an error of its own and the others still come back. Lines are for
+  display and are not saved (`api.maps` 1.11.0). **Claude (AI)**
+- 2026-12-26: **A notifications page saved before "Don't show again" has the
+  link too.** A copy of the Thingtime notifications page keeps the row it was
+  saved with, so older copies had no link. The app now draws the link under each
+  row of such a copy without changing what is saved. The Builder opens the copy
+  with the link as its own element, says what was added, and Save keeps it. A
+  copy whose owner deleted the link stays without it
+  (`schemas/thingtimeApp/savedPageAdditions.ts`). — Claude (AI)
+
 - 2026-12-25: **Every name on a map can show at once.** On `tt-mapbox` with
   `markerOverlap: "group"`, `markerOverlapLabels: "place"` hides no name
   (`data-tt-map-overlap-label`): a name that would cover a marker, a grid, a map
@@ -21,7 +35,21 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   cover a marker. The marker that stands for several can have a name of its own
   now, and a name that scrolls no longer moves the map (`api.webpages-resolve`
   1.50.0, template schema 1.26.0). — Claude (AI)
+- 2026-12-26: **Push banners on iPhone and iPad have "Don't show again".** Pull
+  down or hold a banner and choose it. The app opens on a small dialog that asks
+  first: Turn off or Cancel for a message from the app, and the usual tick boxes
+  for one from a person. The same link, `/notifications?dontShowAgain=<id>`, works
+  in any browser for the account that got the notification, and does nothing for
+  anyone else (`api.notifications-list` 1.13.0, `api.notifications-devices`
+  1.4.0). It needs the next iPhone app release; Apple Watch banners do not have
+  it yet. — Claude (AI)
 
+  line to it. A name moves at most a quarter of the map's shorter side and never
+  out of the map. Where the map has no room names overlap each other before they
+  cover a marker; with many large names that is most of them. The marker that
+  stands for several can have a name of its own now, and a name that scrolls no
+  longer moves the map (`api.webpages-resolve` 1.50.0, template schema 1.26.0).
+  — Claude (AI)
 - 2026-12-26: **The sign-in page for an AI app says when it is finished, and a
   connected account keeps its ID.** After you approve or cancel, the page said
   "Authorizing…" for ever when the app's address left the tab open. It now says

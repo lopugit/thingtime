@@ -19,6 +19,12 @@ export const safeInternalHref = (value: unknown): string | null => {
 /** The page for a notification that names nothing that can be opened. */
 export const NOTIFICATION_HISTORY_PATH = '/notifications';
 
+/** The "Don't show again" link of a push banner: the history page asks before it turns anything off. */
+export const DONT_SHOW_AGAIN_PARAM = 'dontShowAgain';
+// The page reads that one notification by id; an older server would answer with the whole list.
+export const DONT_SHOW_AGAIN_LINK_REQUIREMENTS = { 'api.notifications-list': '1.13.0' } as const;
+export const dontShowAgainPath = (notificationId: string): string => `${NOTIFICATION_HISTORY_PATH}?${DONT_SHOW_AGAIN_PARAM}=${encodeURIComponent(notificationId)}`;
+
 /** One conversation, with the thread open when the message is a thread reply. */
 export const chatPath = (chatId: string, threadRootId?: unknown): string =>
 	`/messages?chat=${encodeURIComponent(chatId)}${typeof threadRootId === 'string' && threadRootId ? `&thread=${encodeURIComponent(threadRootId)}` : ''}`;

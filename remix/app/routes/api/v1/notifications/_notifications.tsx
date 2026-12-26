@@ -27,7 +27,7 @@ export const notificationListResponse = <Notification,>(
 });
 
 // GET /api/v1/notifications?limit=&before=&cursor=&from=&to=&category=&types=
-// &unread=&q=&since=&until=&withTotal= — the caller's notifications, newest
+// &unread=&q=&since=&until=&id=&withTotal= — the caller's notifications, newest
 // first, filtered by their notification prefs (a disabled type is hidden even
 // if it was written before the pref flip), plus the unread count for the bell
 // badge. The optional filters back the /notifications history page: category
@@ -66,6 +66,7 @@ export const loader = async ({ request }: { request: Request }) => {
     q: param('q'),
     since: param('since'),
     until: param('until'),
+    id: param('id'),
     withTotal: param('withTotal')
   });
   if (result.ok === false) {

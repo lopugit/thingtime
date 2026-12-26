@@ -326,9 +326,12 @@ What does not work, and must not be worked around:
 
 The usage rules are in `agents/PM/README.md` and apply to every role.
 
-- Main chats run on Fable 5.2 at high effort and hold the design, the plan
-  and the review. Hard, well-specified coding goes to Opus 5.5 subagents,
-  each as a sub task on the Agent board.
+- The model and the effort level of every chat, task and subagent follow
+  "Model and effort for each task" in `agents/PM/README.md`: Fable 5.2 for
+  design, large scope and leading builders, Opus 5.6 for hard coding and
+  risky review, Sonnet 5.6 for well-specified and routine work, then
+  adjusted to the usage figures. Each delegated piece is a sub task on the
+  Agent board with its model and effort.
 - When any usage window reaches 80 percent, work that draws on it pauses at
   the next safe point. The last 20 percent is for emergency fixes.
 - The project manager reads the usage and tells chats when to pause and when
