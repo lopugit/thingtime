@@ -380,6 +380,21 @@ type ResolvedMcpBundle = { bundle: ChatGptCredentialBundle; connection: SessionD
 const isUuid = (value: unknown): value is string =>
   typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 
+// The connected account id is the same each time the same person signs in on
+// the same origin, so a chat that kept it still works after a new sign-in. The
+// id only selects an entry inside the caller's own bundle: the token and scopes
+// always come from that entry, and stored previews, history and staged plans
+// are also bound to the connection session, so nothing made under an earlier
+// connection follows the id. `occurrence` keeps ids unique when one bundle
+// holds the same person and origin more than once. It follows the order in the
+// form, so after a sign-in with fewer or reordered tokens of one account an id
+// can name another token of that same person. The shape is a version 5
+// UUID so every existing id check accepts it.
+export const stableAccountId = (userId: string, endpoint: string, occurrence = 0) => {
+  const hex = createHash('sha256').update('thingtime:mcp:account-id:v1\0').update(JSON.stringify([userId, endpoint, occurrence])).digest('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-${'89ab'[parseInt(hex[16], 16) & 3]}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+};
+
 const connectionReferenceFromMeta = (meta: unknown): McpConnectionReference | null => {
   if (!meta || typeof meta !== 'object') return null;
   const value = meta as Record<string, unknown>;
@@ -786,8 +801,9 @@ export const submitChatGptAuthorization = async ({ request }: { request: Request
     }
     const inspected = await validateCredential(endpoint, token);
     if (inspected.ok === false) return oauthErrorPage(inspected.status, `Could not connect “${label}”: ${inspected.error}`);
+    const { user } = inspected.value;
     connections.push({
-      id: crypto.randomUUID(),
+      id: stableAccountId(user.id, endpoint, connections.filter((connection) => connection.user.id === user.id && connection.endpoint === endpoint).length),
       label,
       endpoint,
       token,
@@ -831,7 +847,7 @@ const mintScopedOAuthBundle = async (session: SessionDoc, origin: string, permis
     maxUses: null, visibility: 'all', createdVia: 'chatgpt-oauth'
   });
   if (minted.ok === false) return minted;
-  const accountId = crypto.randomUUID();
+  const accountId = stableAccountId(session.userId, origin);
   return { ok: true, value: {
     tokenId: minted.tokenInfo.id,
     bundle: { version: 1, defaultConnectionId: accountId, connections: [{
@@ -1896,7 +1912,7 @@ const missingOAuthPermissions = (account: ChatGptConnection, required: readonly 
   if (!sameOrigin) return { error: `${explanation} The authorization server cannot grant new permissions on a different account origin.`, status: 403 };
   if (!explicitAccount) return { error: `${explanation} Select the exact connected account ID before requesting additional access.`, status: 403 };
   return {
-    error: `${explanation} Use the host’s authorization prompt, then verify the same account and origin before retrying with the newly connected account ID.`,
+    error: `${explanation} Use the host’s authorization prompt, then verify the same account and origin before retrying with the account ID that list_thingtime_accounts returns.`,
     status: 403,
     authorization: { requiredScopes: [...required], accountId: account.id }
   };
