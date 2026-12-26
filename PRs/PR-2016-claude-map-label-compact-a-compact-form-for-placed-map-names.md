@@ -31,12 +31,14 @@ General framework code only. All test data is invented.
 
 Browser, 60 invented stops, names as boxes of 180 by 56 pixels with a compact form of 96 by 24 that the page's own `tt-style` rules draw. "Touch" is how many of the names without a free place touch a marker.
 
-| Width | Names in the map | Placed in full | Placed compact | Without a free place (touch) | One form (#2006): placed | One form: without a free place (touch) |
+| Width | Names in the map | Placed in full | Placed compact | Without a free place (touch) | One form: placed | One form: without a free place (touch) |
 | --- | --- | --- | --- | --- | --- | --- |
 | 360 | 46 | 0 | 8 | 38 (18) | 0 | 46 (46) |
 | 768 | 51 | 0 | 41 | 10 (0) | 0 | 51 (45) |
 | 1280 | 51 | 15 | 36 | 0 (0) | 14 | 37 (12) |
 | 1440 | 51 | 20 | 30 | 1 (0) | 21 | 30 (4) |
+
+The one-form columns are this branch with a page that has no compact rules, so they hold the edge fix. #2006 as merged gave, placed / without a free place (touch): 0 / 46 (45) at 360, 0 / 51 (42) at 768, 13 / 38 (10) at 1280 and 21 / 30 (3) at 1440.
 
 Names that switched form on a pan of 3 pixels: 0 at every width. A map at rest starts no pass. A pan, a zoom and new text start as many passes as without a compact form.
 
@@ -75,7 +77,7 @@ Not verified: a real map SDK, a real device, a screen reader by ear.
 
 ## Pictures
 
-Invented data. Before is #2006 (`"place"`, one form); after is this pull request with the compact form, same width, zoom and scroll.
+Invented data. Before is #2006 as merged (`"place"`, one form, before the edge fix); after is this pull request with the compact form, same width, zoom and scroll.
 
 | Width | Before | After |
 | --- | --- | --- |
