@@ -30,7 +30,8 @@ export const BUILDER_PITFALLS_NOTE =
   'autoFocus, autoPlay, disabled, inert and draggable stay saved but are off while you edit in the Builder, so check them in View or on the live page.';
 
 /** Builder list, scrolling and state additions (webpages-resolve 1.22.0,
- * things 1.73.0, things-update 1.33.0). */
+ * things 1.73.0, things-update 1.33.0; selection with range in 1.38.0,
+ * data-tt-keep-scroll in 1.49.0). */
 export const BUILDER_LISTS_NOTE =
   'Builder lists, scrolling and state (docs/builder-lists-and-scrolling.md, /docs/builder/fast-lists, /docs/builder/scrolling, /docs/builder/state-and-transitions, JSON Schema /docs/template-schema.json): ' +
   'ttEach keyField/key (default id; false disables) keys and memoises rows; max/maxArg with offset/offsetArg/pageArg draw one page and bind list { total, count, offset, pageSize, page, totalPages, startIndex, endIndex, from, to, hasMore, hasPrevious, nextOffset, previousOffset, nextPage, previousPage, showingAll } plus total, remaining and position; ' +
@@ -42,7 +43,8 @@ export const BUILDER_LISTS_NOTE =
   'Composition discovery, copying and media rewriting traverse before/after and every row a window can show.';
 
 /** Builder React-parity additions (webpages-resolve 1.23.0, things 1.74.0,
- * things-update 1.34.0; random template expressions in webpages-resolve 1.24.0). */
+ * things-update 1.34.0; random template expressions in webpages-resolve 1.24.0,
+ * focus/blur/scroll effects in 1.32.0, per-item persist in 1.36.0). */
 export const BUILDER_PARITY_NOTE =
   'Builder composition, effects and state (docs/builder-react-parity.md, /docs/builder/composition, /docs/builder/expressions, /docs/builder/effects, /docs/builder/element-controls, /docs/builder/persisted-state, /docs/builder/style-cascade, /docs/builder/react-equivalents, JSON Schema /docs/template-schema.json): ' +
   'ttTemplates/ttUse/ttSlot are deprecated (do not author new ones; write parts as ordinary elements so each is editable in the Builder). ttTemplates { name: node } with node, and ttUse "name" with props, slots and children, draw named child templates that see only props and page context (query, page, viewer, last, clock, itemStates); ttSlot "name" draws caller content in the caller scope, bind adds slot values (render slots); recursion stops at 32 levels. ' +
