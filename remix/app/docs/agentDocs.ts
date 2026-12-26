@@ -53,6 +53,7 @@ export const llmsText = (origin: string): string =>
 		'- persist: put it on filter steps only, never on pg/lim (a remembered key stays in step with every later change). Apply presets by patching every filter key ("" for keys an older preset lacks) and resetting pg; the URL wins key by key and unmentioned remembered keys still apply; show "Showing {list.from}–{list.to} of {list.total}" and a Reset.',
 		'- Lists: one keyed ttEach with keyField, max, maxArg "query.lim" and pageArg "query.pg"; a before pager with { op: "query", scope: "page", merge: true, params: { pg } }; an after pager with a $ui batch of that query and { op: "scroll", target: "<heading id>" }; text inputs in their own Component.',
 		'- Builder edit mode: autoFocus, autoPlay, disabled, inert and draggable stay saved but are off while you edit in the Builder; check them in View or on the live page.',
+		'- Scroll memory and sheets: "data-tt-keep-scroll": "<name>" on a scrolling list restores its position when the view is shown again (webpages-resolve 1.49.0; include the filter in the name if each filter should start at the top). ttSnap lets a sheet or drawer drag between named stops (1.45.0); give it a handle when it contains a list. Placed marker labels on tt-mapbox (markerOverlapLabels: "place", 1.50.0) and a compact form marked data-label-form (1.51.0) keep names readable on crowded maps.',
 		`- Full section with copy-paste examples: ${origin}/docs/builder/pitfalls.md`,
 		'',
 		'## Building fast pages (summary)',
