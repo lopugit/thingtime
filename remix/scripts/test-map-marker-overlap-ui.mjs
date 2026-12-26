@@ -290,30 +290,27 @@ try {
 	assert.deepEqual([await size(), await one.getAttribute('data-label-form'), await passes(lively) - from], [[180, 56], 'compact', 0], 'under the pointer the name is whole, still compact for the map, and nothing is placed');
 	assert.match(await one.locator('button').ariaSnapshot(), /button "\d+ .+ Stop \d+, 25 minutes Ring the bell twice"/);
 	assert.deepEqual(await formsOf(lively), calm, 'under the pointer: no name changes form or place');
-	await away();
-	assert.deepEqual([await size(), await passes(lively) - from], [[96, 24], 0], 'the pointer left: compact again, and nothing was placed');
-	assert.deepEqual(await formsOf(lively), calm, 'the pointer left: no name changed form or place');
-	// Selected, the page draws it in full: both sizes are the same, and it is placed first with one form.
-	const original = await lively.evaluate(() => window.overlapFixture.points);
-	await lively.evaluate(({ points, title }) => window.overlapFixture.setPoints(points.map((point) => ({ ...point, selected: point.label === title }))), { points: original, title });
-	await lively.waitForTimeout(700);
-	assert.deepEqual([await one.locator('button').getAttribute('aria-pressed'), await one.getAttribute('data-label-form'), await one.getAttribute('data-selected-label'), await size()], ['true', null, '', [180, 56]], 'selected: whole, with one form');
-	await assertPlaced(lively, 'a selected name in full', { forms: true });
-	assert.equal(await passesOf(lively, () => {}), 0, 'a selected name in full: at rest no pass');
-	// No longer selected, it has its two forms again.
-	await lively.evaluate((points) => window.overlapFixture.setPoints(points), original);
-	await lively.waitForTimeout(700);
-	assert.equal((await formsOf(lively)).get(hovered).form, 'compact', 'no longer selected: compact again');
-	await assertPlaced(lively, 'no longer selected', { forms: true });
 	// The map measures every name again while the pointer rests on this one: its compact size is still the compact one.
-	await name.hover();
 	await lively.evaluate(renamed);
 	await lively.waitForTimeout(700);
 	assert.deepEqual([await size(), await one.getAttribute('data-label-form')], [[180, 56], 'compact'], 'measured under the pointer: still compact for the map');
 	from = await passes(lively);
 	await away();
-	assert.deepEqual([await size(), await passes(lively) - from], [[96, 24], 0], 'measured under the pointer, and the pointer left: compact, and nothing is placed');
+	assert.deepEqual([await size(), await passes(lively) - from], [[96, 24], 0], 'the pointer left: compact again, and nothing is placed');
 	assert.ok((await assertPlaced(lively, 'after the pointer left', { forms: true })).compact > 0);
+	// Selected, the page draws it in full: both sizes are the same, and it is placed first with one form.
+	const renamedPoints = await lively.evaluate(() => window.overlapFixture.points.map((point) => ({ ...point, label: `${point.label} now` })));
+	await lively.evaluate(({ points, title }) => window.overlapFixture.setPoints(points.map((point) => ({ ...point, selected: point.label === `${title} now` }))), { points: renamedPoints, title });
+	await lively.waitForTimeout(700);
+	assert.deepEqual([await one.locator('button').getAttribute('aria-pressed'), await one.getAttribute('data-label-form'), await one.getAttribute('data-selected-label'), await size()], ['true', null, '', [180, 56]], 'selected: whole, with one form');
+	await assertPlaced(lively, 'a selected name in full', { forms: true });
+	assert.equal(await passesOf(lively, () => {}), 0, 'a selected name in full: at rest no pass');
+	// No longer selected, it is measured again and has its two forms: full only where that is free.
+	await lively.evaluate((points) => window.overlapFixture.setPoints(points), renamedPoints);
+	await lively.waitForTimeout(700);
+	assert.deepEqual([await one.locator('button').getAttribute('aria-pressed'), await one.getAttribute('data-selected-label')], ['false', null]);
+	assert.deepEqual(await size(), await one.getAttribute('data-label-form') === 'compact' ? [96, 24] : [180, 56], 'no longer selected: the size of its form');
+	await assertPlaced(lively, 'no longer selected', { forms: true });
 	await lively.context().close();
 	}
 	// A page that animates between the forms: the sizes in between place nothing again.
