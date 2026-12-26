@@ -226,6 +226,8 @@ export type PlacedOverlapLabel = {
 	x: number; y: number;
 	/** No try was free: it lies where it covers least. */
 	crowded: boolean;
+	/** It is drawn in its compact form, and the move counts from where the page draws that. */
+	compact?: true;
 };
 
 /** Gives every label a place, so that all of them show (markerOverlapLabels
@@ -234,7 +236,11 @@ export type PlacedOverlapLabel = {
  * it, then below, right, left and above its marker, the four corners, and the
  * same eight further out, as far as LABEL_REACH lets it move. A try that puts
  * any part of it outside the map is not a place. Labels marked `first` choose
- * first, then the order given. Null: it has no place of its own. */
+ * first, then the order given. Null: it has no place of its own.
+ *
+ * A label with a compact form tries its full form first, then the compact one
+ * the same way; without a free place it lies where the compact one covers
+ * least. A compact label keeps that form while its place stays free. */
 export function placeOverlapLabels(labels: readonly {
 	/** Where the page drew it. Null while it has no place of its own, as in a grid. */
 	box: OverlapBox | null;
@@ -242,8 +248,10 @@ export function placeOverlapLabels(labels: readonly {
 	own: number;
 	/** Chooses before the others, as the selected marker's label. */
 	first?: boolean;
-	/** The move it had; it stays there while that is free, so a pan never makes it jump. */
-	last?: { x: number; y: number };
+	/** Where the page draws its compact form, when that is another box. */
+	compact?: OverlapBox | null;
+	/** The move it had, and whether in its compact form; it stays there while that is free, so a pan never makes it jump. */
+	last?: { x: number; y: number; compact?: boolean };
 }[], boxes: readonly OverlapBox[], { area, gap, map }: {
 	/** The part of the map a label may use. */
 	area: OverlapBox;
@@ -262,9 +270,9 @@ export function placeOverlapLabels(labels: readonly {
 		placed[index] = { x: 0, y: 0, crowded: false };
 		if (touches(box, area, 0)) kept.push(box);
 	});
-	for (const index of order) {
-		const { box, own, last } = labels[index], marker = boxes[own];
-		if (!box || placed[index]) continue;
+	/** The best try for a label drawn at `box`: the move, and what it covers there. */
+	const seek = (box: OverlapBox, own: number, last?: { x: number; y: number }) => {
+		const marker = boxes[own];
 		const width = box.right - box.left, height = box.bottom - box.top, step = Math.min(width, height);
 		const x = (marker.left + marker.right - width) / 2 - box.left, y = (marker.top + marker.bottom - height) / 2 - box.top;
 		const around = [...(last ? [last] : [])];
@@ -291,8 +299,22 @@ export function placeOverlapLabels(labels: readonly {
 			if (cost < least) { best = move; least = cost; }
 			if (least <= FREE) break;
 		}
-		placed[index] = { x: best.x, y: best.y, crowded: least > FREE };
-		kept.push({ left: box.left + best.x, top: box.top + best.y, right: box.right + best.x, bottom: box.bottom + best.y });
+		return { move: best, least };
+	};
+	for (const index of order) {
+		const { box, own, last, compact } = labels[index];
+		if (!box || placed[index]) continue;
+		const small = compact && (compact.left !== box.left || compact.top !== box.top || compact.right !== box.right || compact.bottom !== box.bottom) ? compact : null;
+		// A compact label keeps its form with its place; the forms are chosen again when that place is lost.
+		const held = small && last?.compact ? seek(small, own, last) : null;
+		let found = held, form = small ?? box;
+		if (!held || held.move !== last || held.least > FREE) {
+			found = seek(box, own, last?.compact ? undefined : last); form = box;
+			if (found.least > FREE && small) { found = held ?? seek(small, own); form = small; }
+		}
+		const { move, least } = found!;
+		placed[index] = { x: move.x, y: move.y, crowded: least > FREE, ...(form === box ? {} : { compact: true as const }) };
+		kept.push({ left: form.left + move.x, top: form.top + move.y, right: form.right + move.x, bottom: form.bottom + move.y });
 	}
 	return placed;
 }
