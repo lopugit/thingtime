@@ -39,7 +39,26 @@ final class ThingtimeNativeNotifications: NSObject {
         }
     }
 
+    // The banner's "Don't show again". The server names this category on every
+    // push and sends the page to open; that page asks before turning anything off.
+    static let notificationCategory = "thingtime.notification"
+    static let dontShowAgainAction = "thingtime.dont-show-again"
+
+    /// The in-app path a banner response opens: the action's own page, else the notification's.
+    nonisolated static func path(for userInfo: [AnyHashable: Any], action: String) -> String? {
+        userInfo[action == dontShowAgainAction ? "dontShowAgainUrl" : "url"] as? String
+    }
+
+    static func registerNotificationCategories(center: UNUserNotificationCenter = .current()) {
+        // Opens the app: the web page there holds the sign-in, the choices and Undo.
+        let dontShowAgain = UNNotificationAction(identifier: dontShowAgainAction, title: "Don't show again", options: [.foreground])
+        center.setNotificationCategories([
+            UNNotificationCategory(identifier: notificationCategory, actions: [dontShowAgain], intentIdentifiers: [], options: [])
+        ])
+    }
+
     func activate() {
+        Self.registerNotificationCategories()
         session?.delegate = self
         session?.activate()
         Task { await requestNotificationAuthorizationIfNeeded() }
@@ -94,8 +113,8 @@ final class ThingtimeNativeNotifications: NSObject {
         Task { await refresh() }
     }
 
-    func openRemoteNotification(_ userInfo: [AnyHashable: Any]) {
-        guard let path = userInfo["url"] as? String else {
+    func openRemoteNotification(_ userInfo: [AnyHashable: Any], action: String = UNNotificationDefaultActionIdentifier) {
+        guard let path = Self.path(for: userInfo, action: action) else {
             Task { await refresh() }
             return
         }

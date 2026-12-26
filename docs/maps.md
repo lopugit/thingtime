@@ -95,6 +95,9 @@ Never put an API token in a saved page, Action, query string or source file.
   [Route ordering](#route-ordering-with-constraints-apimaps-130) for the rest.
   The result has `orderedStopIds`, GeoJSON `geometry`, `distanceMeters`,
   `durationSeconds` and `cachePolicy:'transient'`.
+- `lines`: `paths` of `{id,coordinates:[[longitude,latitude],...]}` that are
+  already in order, and `profile`. Returns one road line for each path; see
+  [Road lines](#road-lines-for-paths-in-order-apimaps-1110).
 
 Provider destinations are fixed to Mapbox HTTPS endpoints; redirects, arbitrary
 URLs and caller-supplied headers are refused. Failures never expose tokens or
@@ -567,6 +570,65 @@ Mapbox's default Matrix quota is 60 requests a minute (30 for
 at once. A larger `road` request gets 429 unless the account has a higher
 quota, and requests already answered are still billed. Use `straight` there.
 The table uses one travel time per pair for the whole day.
+
+## Road lines for paths in order (api.maps 1.11.0)
+
+`lines` draws the roads through points whose order is already known, such as the
+days of a saved plan. It orders nothing and needs no `optimize` reply.
+
+```json
+{
+  "operation": "lines", "vaultId": "<owned-vault-entry-id>", "profile": "driving",
+  "paths": [
+    { "id": "2027-01-04", "coordinates": [[144.96, -37.81], [144.97, -37.82], [144.96, -37.81]] },
+    { "id": "2027-01-05", "coordinates": [[144.96, -37.81], [145.1, -37.85]] }
+  ]
+}
+```
+
+```json
+{
+  "ok": true, "operation": "lines",
+  "lines": [
+    { "id": "2027-01-04", "geometry": { "type": "LineString", "coordinates": [[144.96, -37.81], [144.97, -37.82], [144.96, -37.81]] }, "distanceMeters": 4620.5, "durationSeconds": 742.3 },
+    { "id": "2027-01-05", "error": "Mapbox could not find a route between some of these stops." }
+  ],
+  "cachePolicy": "transient",
+  "notice": "Mapbox navigation results are for current display only and must not be stored or cached."
+}
+```
+
+- `lines` has one entry for each path, in the order of the request. `id` is any
+  non-empty text, unique in the request, and comes back unchanged.
+- `profile` is optional and takes the values of `optimize`; the default is `driving`.
+- `distanceMeters` and `durationSeconds` are Mapbox's road totals for the path,
+  rounded to one decimal like the totals of `optimize`.
+- A path can have any number of points, and a request any number of paths. The
+  server splits a path into Mapbox Directions requests of 25 points and joins the
+  pieces, so a caller never splits a path. One Directions request is billed for
+  every 24 legs of a path.
+- A path with one point, or with the same point repeated, gets a line of that
+  point twice with 0 metres and 0 seconds. It uses no provider request.
+- One path that Mapbox cannot route does not fail the others. Its entry is
+  `{id,error}` with the provider message (the 422 words: "Mapbox could not find a
+  route between some of these stops." or "Mapbox could not process these
+  locations."), and the reply is still 200. This also holds for a request of one path.
+- Everything else fails the whole request with the same status and words as
+  `optimize`: 429 for a Mapbox rate limit, 409 for a refused credential, 502 when
+  Mapbox is unavailable or its reply is incomplete, 499 when the request is
+  cancelled. Send the request again; there is no partial reply.
+- Bad input refuses the whole request with 400 before the credential is read: no
+  `paths` or an empty list, a path without an `id` or without points, a point that
+  is not `[longitude, latitude]`, an `id` used twice, or an unknown `profile`. A
+  missing `vaultId` is also 400.
+- There is no maximum number of paths or points. The server answers 503 only when
+  it has no memory left to write the reply.
+- The lines are Mapbox navigation results: draw them now and do not save them.
+  Ask again when the saved order changes.
+- `lines` has its own rate bucket, `maps.lines`: 60 requests a minute for each account.
+
+A client must negotiate `api.maps` 1.11.0 before it sends `lines`: an older server
+answers 400, "Choose a supported map operation."
 
 ## Storage and attribution
 
