@@ -243,7 +243,7 @@ test('save, refresh and both editors go through the tested helpers', () => {
 	const read = (name: string) => readFileSync(new URL(name, import.meta.url), 'utf8');
 	const hook = read('./useWebpage.ts');
 	const save = hook.slice(hook.indexOf('const save = React.useCallback'), hook.indexOf('const resetToDefault'));
-	assert.match(save, /componentWritesWithAdditions\(componentEditsRef\.current, componentFencesRef\.current, additionsRef\.current\.renders, componentsRef\.current\)/);
+	assert.match(save, /componentWritesWithAdditions\(componentEditsRef\.current, componentFencesRef\.current, additionsRef\.current\.renders, componentsRef\.current, viewerIdRef\.current\)/);
 	assert.match(hook, /\.\.\.componentWrites\(edits, fences\),/);
 	assert.match(save, /saveComponentEdit\([^;]*expectedUpdatedAt\)/);
 	assert.match(save, /if \(!resp\.ok\) return resp;/);
@@ -281,18 +281,25 @@ test('the address of a named Thing changes without a router navigation', () => {
 });
 
 test('Save writes what a newer build added to a Component the owner did not edit, fenced on the stored copy', () => {
-	const stored = { 'ref-a': { id: 'c1', updatedAt: '2026-12-20T00:00:00.000Z' }, 'ref-b': { id: 'c2', updatedAt: '2026-12-21T00:00:00.000Z' }, gone: null };
+	const stored = { 'ref-a': { id: 'c1', updatedAt: '2026-12-20T00:00:00.000Z', author: { id: 'ada' } }, 'ref-b': { id: 'c2', updatedAt: '2026-12-21T00:00:00.000Z', author: { id: 'ada' } }, gone: null };
 	const added = { tag: 'div', children: ['with the addition'] };
 	// Nothing added, nothing more to write.
-	assert.deepEqual(componentWritesWithAdditions({ c2: { render: { tag: 'p' } } }, { c2: 'fence' }, {}, stored), componentWrites({ c2: { render: { tag: 'p' } } }, { c2: 'fence' }));
+	assert.deepEqual(componentWritesWithAdditions({ c2: { render: { tag: 'p' } } }, { c2: 'fence' }, {}, stored, 'ada'), componentWrites({ c2: { render: { tag: 'p' } } }, { c2: 'fence' }));
 	// An addition alone is one write, and a copy that changed elsewhere is refused by its fence.
-	assert.deepEqual(componentWritesWithAdditions({}, {}, { c1: added }, stored), [{ componentId: 'c1', edit: { render: added }, expectedUpdatedAt: '2026-12-20T00:00:00.000Z' }]);
+	assert.deepEqual(componentWritesWithAdditions({}, {}, { c1: added }, stored, 'ada'), [{ componentId: 'c1', edit: { render: added }, expectedUpdatedAt: '2026-12-20T00:00:00.000Z' }]);
 	// The owner's edit was made on the Component as shown, so it is the one write for that Component.
 	const edit = { render: { tag: 'div', children: ['edited'] } };
-	assert.deepEqual(componentWritesWithAdditions({ c1: edit }, { c1: 'fence' }, { c1: added }, stored), [{ componentId: 'c1', edit, expectedUpdatedAt: 'fence' }]);
+	assert.deepEqual(componentWritesWithAdditions({ c1: edit }, { c1: 'fence' }, { c1: added }, stored, 'ada'), [{ componentId: 'c1', edit, expectedUpdatedAt: 'fence' }]);
 	// An edit to one Component and an addition to another are two writes.
 	assert.deepEqual(
-		componentWritesWithAdditions({ c2: edit }, { c2: 'fence' }, { c1: added }, stored).map((write) => write.componentId),
+		componentWritesWithAdditions({ c2: edit }, { c2: 'fence' }, { c1: added }, stored, 'ada').map((write) => write.componentId),
 		['c2', 'c1']
 	);
+	// Another author's Component is drawn with the addition but not written: the
+	// server would refuse it and stop the whole Save. Signed out writes nothing either.
+	const foreign = { ...stored, 'ref-a': { id: 'c1', updatedAt: '2026-12-20T00:00:00.000Z', author: { id: 'eve' } } };
+	assert.deepEqual(componentWritesWithAdditions({}, {}, { c1: added }, foreign, 'ada'), []);
+	assert.deepEqual(componentWritesWithAdditions({}, {}, { c1: added }, stored, null), []);
+	// The viewer's own edit of another Component still saves beside a foreign addition.
+	assert.deepEqual(componentWritesWithAdditions({ c2: edit }, { c2: 'fence' }, { c1: added }, foreign, 'ada'), [{ componentId: 'c2', edit, expectedUpdatedAt: 'fence' }]);
 });

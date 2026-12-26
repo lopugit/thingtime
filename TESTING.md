@@ -9217,6 +9217,10 @@ default` unsets it, and runtime usage reports the effective cap. A custom
       show again” under each notification", the link is selectable by itself under
       Elements, and Save writes it to the Component once. A copy whose owner
       deleted the link does not get it back.
+- [ ] A saved page that draws another author's Component with an addition
+      still saves: Save writes the addition only to Components the viewer
+      authored, so the server's refusal for the other one cannot stop the Save
+      (`componentWritesWithAdditions` in `useWebpage.test.ts`).
 
 ## Notification history (`/notifications`, `remix/app/components/Notifications/`, `api/utils/notifications/listQuery.ts`)
 
