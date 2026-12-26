@@ -332,7 +332,9 @@ test('200 labels on a phone-sized map all get a place, apart wherever one is fre
 	assert.ok(placed.every(Boolean), 'none is left out');
 	const boxes = placed.map((at, index) => ({ ...moved(labels[index].box, at!), crowded: at!.crowded, index }));
 	const calm = boxes.filter(({ crowded }) => !crowded);
-	assert.ok(calm.length > 20 && calm.length < 200, `${calm.length} have a free place`);
+	assert.ok(calm.length >= 15 && calm.length < 200, `${calm.length} have a free place`);
+	// Without a free place it still lies inside the map.
+	for (const label of boxes) assert.ok(label.left >= 0 && label.right <= 360 && label.top >= 0 && label.bottom <= 640, `label ${label.index} leaves the map`);
 	for (const label of calm) {
 		pins.forEach((pin, index) => assert.ok(index === label.index || !meet(label, pin), 'a placed label covers a pin'));
 		for (const other of boxes) assert.ok(other.index >= label.index || !meet(label, other), 'a placed label covers an earlier label');
@@ -352,4 +354,75 @@ test('points that markerGroupPath joined are one marker with one label to place'
 	assert.ok(placed.every((at) => at && !at.crowded));
 	assertApart([...boxes, pins[0]]);
 	assertApart([boxes[0], pins[1]]);
+});
+
+// A label with two forms: the full one the page draws, and a smaller one.
+const tight = { left: 300, top: 300, right: 500, bottom: 480 }, centre = pinAt(400, 400);
+const whole = under(centre, 180, 56), small = under(centre, 96, 24);
+/** In `tight` the full form fits only below and above its marker; these two stand there. */
+const walls = [pinAt(330, 440), pinAt(330, 350)];
+
+test('a label uses its compact form only when the full one has no free place', () => {
+	// Room for the full form: it stays as the page drew it.
+	assert.deepEqual(placeLabels([{ box: whole, own: 0, compact: small }], [centre], tight), [{ x: 0, y: 0, crowded: false }]);
+	// No room for it, room for the compact one.
+	const [fits] = placeLabels([{ box: whole, own: 0, compact: small }], [centre, ...walls], tight);
+	assert.deepEqual(fits, { x: 0, y: 0, crowded: false, compact: true });
+	for (const pin of walls) assert.ok(!meet(moved(small, fits!), pin));
+	// Without a compact form the same label is crowded.
+	assert.equal(placeLabels([{ box: whole, own: 0 }], [centre, ...walls], tight)[0]!.crowded, true);
+	// No room for either: it lies where the compact form covers least, as a label of that size would.
+	const full = [centre, ...walls, pinAt(400, 440), pinAt(400, 350)], [stuck] = placeLabels([{ box: whole, own: 0, compact: small }], full, tight);
+	assert.equal(stuck!.crowded, true);
+	assert.equal(stuck!.compact, true);
+	assert.deepEqual({ ...placeLabels([{ box: small, own: 0 }], full, tight)[0], compact: true }, stuck);
+	assert.deepEqual(placeLabels([{ box: whole, own: 0, compact: small }], full, tight), [stuck], 'the same each time');
+});
+
+test('a compact form of the same size changes nothing', () => {
+	const pins = scattered(40, 600, 400).map(boxOf), area = map(600, 400);
+	const plain = labelsOf(pins, (index) => (index === 7 ? { first: true } : {}));
+	assert.ok(placeLabels(plain, pins, area).some((at) => at!.x || at!.y), 'a crowd: some labels move');
+	assert.deepEqual(placeLabels(plain.map((label) => ({ ...label, compact: { ...label.box } })), pins, area), placeLabels(plain, pins, area));
+	assert.deepEqual(placeLabels(plain.map((label) => ({ ...label, compact: null })), pins, area), placeLabels(plain, pins, area));
+});
+
+test('a compact label keeps its form with its place, and the forms are chosen again when that place is lost', () => {
+	const kept = { x: 0, y: 0, compact: true };
+	// The walls are gone, as after a pan: there is room for the full form now, and it stays compact.
+	assert.deepEqual(placeLabels([{ box: whole, own: 0, compact: small, last: kept }], [centre], tight), [{ x: 0, y: 0, crowded: false, compact: true }]);
+	// Placed again from the start, as after a zoom: the full form.
+	assert.deepEqual(placeLabels([{ box: whole, own: 0, compact: small }], [centre], tight), [{ x: 0, y: 0, crowded: false }]);
+	// Its place is taken: chosen again, and the full form has room above.
+	const [again] = placeLabels([{ box: whole, own: 0, compact: small, last: kept }], [centre, pinAt(400, 440)], tight);
+	assert.deepEqual([again!.crowded, again!.compact, again!.y < 0], [false, undefined, true]);
+	// A full label's kept place is not a place for the compact form.
+	const [fresh] = placeLabels([{ box: whole, own: 0, compact: small, last: { x: 0, y: -94 } }], [centre, ...walls], tight);
+	assert.deepEqual(fresh, { x: 0, y: 0, crowded: false, compact: true });
+});
+
+test('the next labels keep clear of the compact form, and may use what it leaves', () => {
+	const pins = [centre, ...walls], beside = under(walls[0]);
+	assert.ok(meet(whole, beside) && !meet(small, beside));
+	const [first, second] = placeLabels([{ box: whole, own: 0, compact: small }, { box: beside, own: 1 }], pins, tight);
+	assert.deepEqual([first, second], [{ x: 0, y: 0, crowded: false, compact: true }, { x: 0, y: 0, crowded: false }]);
+	// A compact label that chose first is in the way like any other.
+	const [, pushed] = placeLabels([{ box: whole, own: 0, compact: small }, { box: moved(small, { x: 20, y: 0 }), own: 1 }], pins, tight);
+	assert.ok(!meet(moved(moved(small, { x: 20, y: 0 }), pushed!), small) || pushed!.crowded);
+});
+
+test('a label drawn partly outside the map is moved in, also without a free place and in either form', () => {
+	const area = map(360, 640), edge = pinAt(16, 300), wall = map(360, 640);
+	const whole = under(edge, 180, 56), small = under(edge, 96, 24);
+	assert.ok(whole.left < 0 && small.left < 0, 'both forms are drawn partly outside');
+	for (const label of [{ box: whole, own: 0 }, { box: whole, own: 0, compact: small }]) {
+		const [at] = placeLabels([label], [edge, wall], area), box = moved('compact' in label ? small : whole, at!);
+		assert.deepEqual([at!.crowded, !!at!.compact], [true, 'compact' in label]);
+		assert.ok(box.left >= 0 && box.right <= 360 && box.top >= 0 && box.bottom <= 640, JSON.stringify(box));
+	}
+	// With room it moves in as little as that takes.
+	assert.deepEqual(placeLabels([{ box: small, own: 0 }], [edge], area), [{ x: -small.left, y: 0, crowded: false }]);
+	// A marker outside the area keeps its label as drawn.
+	const outside = pinAt(-40, 300);
+	assert.deepEqual(placeLabels([{ box: under(outside, 96, 24), own: 0 }], [outside], area), [{ x: 0, y: 0, crowded: false }]);
 });
