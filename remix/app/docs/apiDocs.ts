@@ -42,7 +42,8 @@ export const BUILDER_LISTS_NOTE =
   'Composition discovery, copying and media rewriting traverse before/after and every row a window can show.';
 
 /** Builder React-parity additions (webpages-resolve 1.23.0, things 1.74.0,
- * things-update 1.34.0; random template expressions in webpages-resolve 1.24.0). */
+ * things-update 1.34.0; random template expressions in webpages-resolve 1.24.0;
+ * ttSnap in 1.45.0, data-tt-keep-scroll in 1.49.0). */
 export const BUILDER_PARITY_NOTE =
   'Builder composition, effects and state (docs/builder-react-parity.md, /docs/builder/composition, /docs/builder/expressions, /docs/builder/effects, /docs/builder/element-controls, /docs/builder/persisted-state, /docs/builder/style-cascade, /docs/builder/react-equivalents, JSON Schema /docs/template-schema.json): ' +
   'ttTemplates/ttUse/ttSlot are deprecated (do not author new ones; write parts as ordinary elements so each is editable in the Builder). ttTemplates { name: node } with node, and ttUse "name" with props, slots and children, draw named child templates that see only props and page context (query, page, viewer, last, clock, itemStates); ttSlot "name" draws caller content in the caller scope, bind adds slot values (render slots); recursion stops at 32 levels. ' +
@@ -51,7 +52,7 @@ export const BUILDER_PARITY_NOTE =
   '$ui adds blur { target? }, media { target, action: play | pause | toggle | restart | seek | mute | unmute | toggleMute, time }, dialog { target, action: open | close | toggle } (tt-dialog takes id and trigger: false) and download { filename, text, type: text/plain | text/csv | text/tab-separated-values | text/markdown | text/calendar | application/json }. ' +
   'Page-state changes take persist: "local" | "session" (persistScope: "suite" shares across an app suite; persist: false forgets) and survive reloads for signed-out visitors; the address always wins and sign-out clears signed-in copies. With item: "{itemKey}" (webpages-resolve 1.36.0) the same two options remember that card\'s own state; a source result with listComplete: true (every item there is) lets a later load forget deleted items. ' +
   'tt-style rules take minWidth, containerMinWidth/containerMaxWidth (with container: true on the tt-style), colorScheme dark | light and reducedMotion; keyframes { name: { from|to|N%: declarations } } are scoped to the instance and animation names are rewritten. ' +
-  'Discovery, copying and media rewriting traverse template definitions, slots and fallbacks; Action references inside a child template must be literal (a caller-chosen control belongs in a slot).';
+  'Discovery, copying and media rewriting traverse template definitions, slots and fallbacks; Action references inside a child template must be literal (a caller-chosen control belongs in a slot). ttSnap (webpages-resolve 1.45.0) lets a visitor drag an element fixed to one side, such as a bottom sheet or side drawer, between named sizes; its $ui steps run once on the new size. data-tt-keep-scroll: \"<name>\" (1.49.0) on a scrolling element remembers its position for the viewer and page until reload, and an element with the same name drawn again returns there (waits for rows, never moves a list the person has started scrolling).';
 
 export type ApiHttpMethod = 'GET' | 'HEAD' | 'OPTIONS' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
