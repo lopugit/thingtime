@@ -1285,6 +1285,12 @@ stop and the next one starts there. In `routeDays.ts` such days are `chained`:
 all of them, and `wedge()` cuts a day in two for a stop too far away for a day
 there and back. Without the field that code does not run.
 
+`api.maps` 1.11.0 adds the operation `lines`: road lines, distance and duration for
+paths that are already in order, such as the days of a saved plan. `mapboxLines()`
+in `mapbox.ts` validates the paths and calls `roadLines()`, the helper `optimize`
+draws its days with; there a path Mapbox cannot route (422) answers `{id,error}`
+and the other paths keep their lines. Its rate bucket is `maps.lines`.
+
 `api.things` 1.49.0 also adds ordered authenticated `ids` JSON-array exact reads
 on the existing GET endpoint. Missing/denied/protected positions are null;
 canonical ACLs and projections are shared with single reads. This remains a
@@ -1610,6 +1616,16 @@ whole-type mute moves the push switch too (`api.notifications-settings` 1.11.0),
 `api.notifications-record` 1.1.0 saves a toast's identity. Guard: the full account
 session, as in the settings route. Tests: `notifications/mutes.test.mts` and
 `test:notification-mutes:browser`.
+
+`api.notifications-list` 1.13.0 adds `id=<notification id>` to
+`GET /api/v1/notifications`: that one notification when it is the caller's own, and an
+empty list for an unknown id or another account's (`listQuery.ts` keeps `ownerId`
+beside it). The page behind a push banner's "Don't show again" reads it with
+`history=1` and negotiates 1.13.0 first (`useApi` `notifications.list`).
+`api.notifications-devices` 1.4.0: every push names the category
+`thingtime.notification` and carries `dontShowAgainUrl` (`apns.ts`
+`buildApnsPayload`). Tests: `listQuery.test.ts`, `pushDevices.test.ts`,
+`notificationRowFields.test.ts` and `test:dont-show-again-link:browser`.
 
 `api.thing-url-names` 1.0.0 (`/api/v1/things/url-names`, with `api.things` 1.90.0
 and `api.webpages-resolve` 1.40.0): names in the address of a Thing. A single read

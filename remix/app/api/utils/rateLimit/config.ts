@@ -373,6 +373,9 @@ export const RATE_LIMIT_DEFAULTS: RateLimitConfig = {
   // for ordinary typing; optimized routes are costlier and have a smaller cap.
   'maps.suggest': { limit: 120, windowMs: 60_000, enabled: true },
   'maps.optimize': { limit: 20, windowMs: 60_000, enabled: true },
+  // A page asks for its lines again after each change to a saved order, so more
+  // often than it optimizes; each path still costs provider requests.
+  'maps.lines': { limit: 60, windowMs: 60_000, enabled: true },
   'maps.browser-config': { limit: 60, windowMs: 60_000, enabled: true },
   'maps.request': { limit: 60, windowMs: 60_000, enabled: true },
 	'lopu.vault': { limit: 60, windowMs: 60_000, enabled: true },

@@ -1,0 +1,14 @@
+{
+  "Simulator Target Bundle": "com.thingtime.appletime",
+  "aps": {
+    "alert": { "title": "A little reminder from Lopu", "body": "Water the garden" },
+    "sound": "default",
+    "interruption-level": "active",
+    "thread-id": "lopu-reminder",
+    "category": "thingtime.notification"
+  },
+  "notificationId": "made-up-notification-id",
+  "type": "lopu-reminder",
+  "url": "/notifications",
+  "dontShowAgainUrl": "/notifications?dontShowAgain=made-up-notification-id"
+}

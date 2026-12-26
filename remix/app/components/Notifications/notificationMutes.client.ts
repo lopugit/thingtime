@@ -152,6 +152,12 @@ export const adoptStoredMutes = (userId: string, storageKey: string | null): voi
 };
 
 /** One press of "Don't show again": what was shown, and who it was from. */
-export type DontShowAgainRequest = { key: NotificationMuteKey; label: string; actorName?: string | null };
+export type DontShowAgainRequest = {
+	key: NotificationMuteKey;
+	label: string;
+	actorName?: string | null;
+	// Ask first, even for a message from the app: the press was not on this screen (a banner's link).
+	confirm?: boolean;
+};
 export const DONT_SHOW_AGAIN = 'thingtime:dont-show-again';
 export const dontShowAgain = (request: DontShowAgainRequest) => window.dispatchEvent(new CustomEvent(DONT_SHOW_AGAIN, { detail: request }));
