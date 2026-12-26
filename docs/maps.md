@@ -841,6 +841,16 @@ syntax is in the Builder guide (`/docs/builder/map-marker-overlap`).
   or when something inside its marker changes. A report that only repeats the
   current form starts no pass, and sizes during a CSS transition are ignored.
   A page without rules for the attribute has two equal boxes and one form.
+- A page may draw a compact label in full under the pointer, with the focus
+  or when its marker is selected. A size report from a label whose marker
+  matches `:hover` or `:focus-within` is dropped: it starts no pass and
+  changes no stored box. The map has `data-tt-map-measuring` on its element
+  while it measures, so the page can keep the compact look then even with the
+  pointer on a label. A change of `selected` on a point measures its label
+  again; a label that is full in both measurements has one form.
+- The size check of a report compares width and height only. Where a label
+  lies is measured to about a pixel while it is moved (the scale comes from
+  rounded sizes), so its position is not compared there.
 - A label inside the `part: "overlap"` child belongs to the fixed marker
   (1.50.0), with "hide" and with "place". It is measured from the button's
   centre and stays inside the button, because React draws it there; a press on

@@ -29,8 +29,9 @@ import type { WebpageBlock } from '../app/components/Builder/webpageBlocks';
 // scrolls; ?joined joins some stops into one marker with markerGroupPath; ?box
 // makes every name a box of three lines, 180 by 56 pixels; ?compact gives that
 // box a compact form of 96 by 24 pixels through the page's own tt-style rules
-// (?compact=slow with a transition between the two), and the marker's button
-// then takes its name from what it holds.
+// (?compact=slow with a transition between the two; ?compact=hover draws a
+// compact name in full under the pointer, with the focus and when selected),
+// and the marker's button then takes its name from what it holds.
 const search = new URLSearchParams(window.location.search);
 const DEGREE = 1024; // pixels per degree at zoom 10
 type Listener = () => void;
@@ -158,7 +159,7 @@ fixture.points = Number(search.get('named')) ? many(Number(search.get('named')))
 ];
 if (search.has('joined')) fixture.markers = new Set(fixture.points.map(({ id, site }) => site || id)).size;
 
-const pin = { id: 'pin', type: 'element', tag: 'button', props: { type: 'button', 'data-tt-action': '$ui', 'data-tt-action-inputs': { op: 'query', params: { place: '{point.id}' } }, ...(search.has('compact') ? {} : { 'aria-label': '{point.label}' }), className: 'pin', style: { background: '{point.color}' } }, children: [{ id: 'pin-text', type: 'element', tag: 'span', text: '{point.markerLabel}' }, ...(search.has('named') ? [search.has('box') ? { id: 'pin-name', type: 'element', tag: 'span', props: { 'data-tt-map-overlap-label': 'true', className: 'name box' }, children: [{ id: 'box-name', type: 'element', tag: 'b', text: '{point.label}' }, { id: 'box-when', type: 'element', tag: 'span', text: 'Stop {point.markerLabel}, 25 minutes' }, { id: 'box-note', type: 'element', tag: 'span', text: 'Ring the bell twice' }] } : { id: 'pin-name', type: 'element', tag: 'span', props: { 'data-tt-map-overlap-label': 'true', className: 'name' }, text: '{point.label}' }] : [])] };
+const pin = { id: 'pin', type: 'element', tag: 'button', props: { type: 'button', 'data-tt-action': '$ui', 'data-tt-action-inputs': { op: 'query', params: { place: '{point.id}' } }, ...(search.has('compact') ? {} : { 'aria-label': '{point.label}' }), ...(search.get('compact') === 'hover' ? { 'aria-pressed': '{point.selected}' } : {}), className: 'pin', style: { background: '{point.color}' } }, children: [{ id: 'pin-text', type: 'element', tag: 'span', text: '{point.markerLabel}' }, ...(search.has('named') ? [search.has('box') ? { id: 'pin-name', type: 'element', tag: 'span', props: { 'data-tt-map-overlap-label': 'true', className: 'name box' }, children: [{ id: 'box-name', type: 'element', tag: 'b', text: '{point.label}' }, { id: 'box-when', type: 'element', tag: 'span', text: 'Stop {point.markerLabel}, 25 minutes' }, { id: 'box-note', type: 'element', tag: 'span', text: 'Ring the bell twice' }] } : { id: 'pin-name', type: 'element', tag: 'span', props: { 'data-tt-map-overlap-label': 'true', className: 'name' }, text: '{point.label}' }] : [])] };
 const plain = { id: 'plain', type: 'element', tag: 'div', text: '{point.markerLabel}', props: { title: '{point.label}', className: 'pin plain', style: { background: '{point.color}' } } };
 const draft = { id: 'draft', type: 'element', tag: 'input', props: { name: 'draft', 'aria-label': 'Draft for {point.label}', className: 'draft' } };
 // 220 px for four markers and 44 for two; other counts lie between.
@@ -172,9 +173,11 @@ const setName = { id: 'slot', type: 'element', tag: 'span', part: 'overlap', pro
 ] };
 const long = { id: 'long', type: 'element', tag: 'span', part: 'overlap', text: 'Places {markerGroup.first.point.markerLabel} to {markerGroup.last.point.markerLabel} are all here' };
 // What a page writes for the compact form: a smaller box, and every line but the first hidden from the eye only.
+// With ?compact=hover the full form comes back under the pointer, with the focus and when selected, but not while the map measures.
+const lively = search.get('compact') === 'hover', compactName = (rest = '') => `[data-label-form="compact"] ${lively ? '.pin:not(:hover):not(:focus-visible):not([aria-pressed="true"]) > ' : ''}.name.box${rest}${lively ? `, [data-tt-map-measuring] [data-label-form="compact"] .pin:not([aria-pressed="true"]) > .name.box${rest}` : ''}`;
 const compactRules = [
-	{ selector: '[data-label-form="compact"] .name.box', declarations: { width: '96px', height: '24px' } },
-	{ selector: '[data-label-form="compact"] .name.box > :not(:first-child)', declarations: { height: '1px', margin: '-1px 0 0', overflow: 'hidden', 'clip-path': 'inset(50%)' } },
+	{ selector: compactName(), declarations: { width: '96px', height: '24px' } },
+	{ selector: compactName(' > :not(:first-child)'), declarations: { height: '1px', margin: '-1px 0 0', overflow: 'hidden', 'clip-path': 'inset(50%)' } },
 	...(search.get('compact') === 'slow' ? [{ selector: '.name.box', declarations: { transition: 'width 0.2s, height 0.2s' } }] : [])
 ];
 const pageRules = [...(search.has('styled') ? [{ selector: '.tt-map-overlap-face', declarations: { background: '#2f6f5e', padding: '10px 14px' } }, { selector: '.tt-map-overlap-grid .pin', declarations: { height: '24px' } }] : []), ...(search.has('compact') ? compactRules : [])];

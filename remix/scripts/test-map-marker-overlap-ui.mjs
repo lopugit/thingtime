@@ -126,7 +126,7 @@ try {
 		return {
 			names: [...document.querySelectorAll('[data-tt-map-overlap-label]')].map((node) => {
 				const owner = node.closest('div[data-tt-map-point], [data-tt-map-overlap]'), set = owner.matches('[data-tt-map-overlap]'), style = getComputedStyle(node);
-				return { name: node.textContent, set, state: owner.dataset.label, form: owner.dataset.labelForm ?? 'full', inGrid: !!node.closest('.tt-map-overlap-grid'), drawn: style.clipPath === 'none' && style.visibility === 'visible', moved: !!node.style.translate, at: node.style.translate, tie: parseFloat(owner.querySelector(':scope > .tt-map-overlap-label-tie')?.style.width ?? '') || 0, box: box(node), own: box(owner.querySelector(set ? '.tt-map-overlap-marker' : '[data-tt-map-marker-visual]')) };
+				return { name: node.textContent, set, state: owner.dataset.label, form: owner.dataset.labelForm ?? 'full', selected: owner.hasAttribute('data-selected-label'), inGrid: !!node.closest('.tt-map-overlap-grid'), drawn: style.clipPath === 'none' && style.visibility === 'visible', moved: !!node.style.translate, at: node.style.translate, tie: parseFloat(owner.querySelector(':scope > .tt-map-overlap-label-tie')?.style.width ?? '') || 0, box: box(node), own: box(owner.querySelector(set ? '.tt-map-overlap-marker' : '[data-tt-map-marker-visual]')) };
 			}),
 			ties: document.querySelectorAll('.tt-map-overlap-label-tie').length,
 			controls: [...document.querySelectorAll('.mapboxgl-ctrl')].map(box)
@@ -146,7 +146,7 @@ try {
 			// The form is the page's: a box of 180 by 56 in full and of 96 by 24 compact. Without a free place a name is compact.
 			if (forms && !label.set) assert.deepEqual([Math.round(label.box.right - label.box.left), Math.round(label.box.bottom - label.box.top)], label.form === 'compact' ? [96, 24] : [180, 56], `${message}: ${label.name} has the size of its form (${label.form})`);
 			else if (!forms) assert.equal(label.form, 'full', `${message}: ${label.name} has one form`);
-			if (forms && !label.set && label.state === 'crowded') assert.equal(label.form, 'compact', `${message}: ${label.name} has no free place and is compact`);
+			if (forms && !label.set && !label.selected && label.state === 'crowded') assert.equal(label.form, 'compact', `${message}: ${label.name} has no free place and is compact`);
 			tight += label.form === 'compact' && label.state === 'placed' && !away(label) ? 1 : 0;
 			assert.ok(['placed', 'crowded'].includes(label.state) && label.drawn, `${message}: ${label.name} shows (${label.state})`);
 			assert.equal(label.tie > 0, label.moved, `${message}: ${label.name} has a tie when it moved, and only then`);
@@ -256,7 +256,7 @@ try {
 		await assertPlaced(page, `${name} after a pan`, { forms: true });
 		// A screen reader gets every line in both forms.
 		for (const form of ['compact', 'full']) {
-			const marker = page.locator(`div[data-tt-map-point]:not([data-label="hidden"])${form === 'compact' ? '[data-label-form="compact"]' : ':not([data-label-form])'} button`).first();
+			const marker = page.locator(`div[data-tt-map-point]:is([data-label="placed"], [data-label="crowded"])${form === 'compact' ? '[data-label-form="compact"]' : ':not([data-label-form])'} button`).first();
 			if (await marker.count()) assert.match(await marker.ariaSnapshot(), /button "\d+ .+ Stop \d+, 25 minutes Ring the bell twice"/, `${name}: the ${form} form keeps the whole name`);
 		}
 		// What the names say changes: both forms are measured again, in one pass as without a compact form.
@@ -268,6 +268,51 @@ try {
 		assert.equal(await passesOf(page, zoomed), await passesOf(plain, zoomed), `${name}: a zoom starts no further pass`);
 		await assertPlaced(page, `${name} after a zoom`, { forms: true });
 		await page.context().close(); await plain.context().close();
+	}
+	// A page that draws a compact name in full under the pointer, with the focus and when its marker is selected.
+	{
+	const lively = await open(`${stops('place')}&box&compact=hover`, 'desktop');
+	assert.ok((await assertPlaced(lively, 'full under the pointer', { forms: true })).compact > 0);
+	// A compact name that nothing lies on.
+	const calm = await formsOf(lively), [hovered, title, key] = await lively.evaluate(() => [...document.querySelectorAll('div[data-tt-map-point][data-label="placed"][data-label-form="compact"] [data-tt-map-overlap-label]')].flatMap((node) => {
+		const { left, top, width, height } = node.getBoundingClientRect();
+		return node.contains(document.elementFromPoint(left + width / 2, top + height / 2)) ? [[node.textContent, node.querySelector('b').textContent, node.closest('div[data-tt-map-point]').getAttribute('data-tt-map-point')]] : [];
+	})[0]);
+	const one = lively.locator(`div[data-tt-map-point='${key}']`), name = one.locator('[data-tt-map-overlap-label]'), size = async () => { const { width, height } = await name.boundingBox(); return [Math.round(width), Math.round(height)]; };
+	const away = async () => { await lively.mouse.move(700, 715); await lively.waitForTimeout(700); };
+	assert.deepEqual(await size(), [96, 24]);
+	let from = await passes(lively);
+	await name.hover();
+	await lively.waitForTimeout(700);
+	// It grows, and that is all: no pass, the same form and name, and no other name changes form or place.
+	assert.deepEqual([await size(), await one.getAttribute('data-label-form'), await passes(lively) - from], [[180, 56], 'compact', 0], 'under the pointer the name is whole, still compact for the map, and nothing is placed');
+	assert.match(await one.locator('button').ariaSnapshot(), /button "\d+ .+ Stop \d+, 25 minutes Ring the bell twice"/);
+	assert.deepEqual(await formsOf(lively), calm, 'under the pointer: no name changes form or place');
+	await away();
+	assert.deepEqual([await size(), await passes(lively) - from], [[96, 24], 0], 'the pointer left: compact again, and nothing was placed');
+	assert.deepEqual(await formsOf(lively), calm, 'the pointer left: no name changed form or place');
+	// Selected, the page draws it in full: both sizes are the same, and it is placed first with one form.
+	const original = await lively.evaluate(() => window.overlapFixture.points);
+	await lively.evaluate(({ points, title }) => window.overlapFixture.setPoints(points.map((point) => ({ ...point, selected: point.label === title }))), { points: original, title });
+	await lively.waitForTimeout(700);
+	assert.deepEqual([await one.locator('button').getAttribute('aria-pressed'), await one.getAttribute('data-label-form'), await one.getAttribute('data-selected-label'), await size()], ['true', null, '', [180, 56]], 'selected: whole, with one form');
+	await assertPlaced(lively, 'a selected name in full', { forms: true });
+	assert.equal(await passesOf(lively, () => {}), 0, 'a selected name in full: at rest no pass');
+	// No longer selected, it has its two forms again.
+	await lively.evaluate((points) => window.overlapFixture.setPoints(points), original);
+	await lively.waitForTimeout(700);
+	assert.equal((await formsOf(lively)).get(hovered).form, 'compact', 'no longer selected: compact again');
+	await assertPlaced(lively, 'no longer selected', { forms: true });
+	// The map measures every name again while the pointer rests on this one: its compact size is still the compact one.
+	await name.hover();
+	await lively.evaluate(renamed);
+	await lively.waitForTimeout(700);
+	assert.deepEqual([await size(), await one.getAttribute('data-label-form')], [[180, 56], 'compact'], 'measured under the pointer: still compact for the map');
+	from = await passes(lively);
+	await away();
+	assert.deepEqual([await size(), await passes(lively) - from], [[96, 24], 0], 'measured under the pointer, and the pointer left: compact, and nothing is placed');
+	assert.ok((await assertPlaced(lively, 'after the pointer left', { forms: true })).compact > 0);
+	await lively.context().close();
 	}
 	// A page that animates between the forms: the sizes in between place nothing again.
 	const slow = await open(`${stops('place')}&box&compact=slow`, 'desktop');

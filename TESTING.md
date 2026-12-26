@@ -18757,7 +18757,11 @@ separate from deterministic discovery/lease tests.
   map alone: nothing flickers and no name switches form. Pan a little: no name
   switches form. Zoom: forms are chosen again. Change what a name says: it is
   placed once. Read a compact marker with a screen reader: it still says every
-  line. Remove the rules: the map behaves as before.
+  line. Remove the rules: the map behaves as before. Let the rules draw a
+  compact name in full under the pointer and for the selected marker: point
+  at a compact name, it grows and no other name moves or changes; select its
+  marker, its name is full and placed first; select another, it can be
+  compact again.
 - On the deployed origin, open a saved map after a successful public-token
   `browser-config` response. Confirm the Mapbox JS and CSS load from same-origin
   Vite assets, the style/tiles load from approved Mapbox service hosts, the

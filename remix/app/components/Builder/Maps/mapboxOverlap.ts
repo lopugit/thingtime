@@ -73,7 +73,8 @@ const LABEL = 'data-tt-map-overlap-label';
 /** On a marker, or on the root of a fixed marker, while "place" draws its label
  * in the compact form: the page's rules under it say what that form shows. */
 const FORM = 'data-label-form';
-/** On the map while both forms of its labels are measured. */
+/** On the map while both forms of its labels are measured, so that a page
+ * can keep the compact look of a label that is under the pointer just then. */
 const MEASURING = 'data-tt-map-measuring';
 /** A hidden label is clipped, so it is neither drawn nor pressed and still names
  * its marker. A label that scrolls keeps its scrolling to itself. */
@@ -205,22 +206,28 @@ export function createMapboxOverlap({ map, gl, scale, padding, area, slotted, la
 		return ratio > 0 && Number.isFinite(ratio) && box.width > 0 ? { x: round(at((box.left + box.right - own.left - own.right) / 2) - x), y: round(at((box.top + box.bottom - own.top - own.bottom) / 2) - y), width: at(box.width), height: at(box.height) } : undefined;
 	};
 	const alike = (a?: Labelled['label'], b?: Labelled['label']) => !!a && !!b && [a.x - b.x, a.y - b.y, a.width - b.width, a.height - b.height].every((off) => Math.abs(off) <= 0.5);
+	/** Under the pointer or with the focus a page may draw a compact label in
+	 * full again. A size report from such a label is the page's own doing: it
+	 * starts nothing and changes no stored size. */
+	const hot = (owner: Marker | Drawn) => partsOf(owner).anchor.matches(':hover, :focus-within');
 	/** Measures a label; says whether it changed. With "place" a label has two
 	 * forms, and both are measured later, in one go (measureForms). A size that
 	 * only repeats the form it is drawn in now is no change: the switch between
 	 * the forms never starts another pass. */
 	const measureLabel = (owner: Marker | Drawn) => {
 		if (('held' in owner && owner.held) || !owner.labelNode) return false;
-		const now = readLabel(owner);
 		if (labels() === 'place') {
-			if (alike(now, owner.compact ? owner.small : owner.label)) return false;
+			if (hot(owner)) return false;
+			const now = readLabel(owner);
+			// A report is about the size. Where the label lies is measured to about a pixel, so it does not count here.
+			const drawn = owner.compact ? owner.small : owner.label;
+			if (now && drawn && Math.abs(now.width - drawn.width) <= 0.5 && Math.abs(now.height - drawn.height) <= 0.5) return false;
 			// While the page animates between the forms, the sizes in between are not a change.
 			const Transition = (view as unknown as { CSSTransition?: new () => unknown }).CSSTransition;
 			if (!owner.stale && Transition && (owner.labelNode as HTMLElement).getAnimations?.({ subtree: true }).some((animation) => animation instanceof Transition)) return false;
 			return owner.stale = true;
 		}
-		const before = owner.label;
-		owner.label = now;
+		const before = owner.label, now = owner.label = readLabel(owner);
 		return JSON.stringify(before) !== JSON.stringify(now);
 	};
 	const drawForm = (owner: Marker | Drawn, compact: boolean) => {
@@ -624,6 +631,8 @@ export function createMapboxOverlap({ map, gl, scale, padding, area, slotted, la
 					visuals.set(visual, marker);
 					observer.observe(visual);
 				}
+				// A page may draw the label of the selected marker in another way: it is measured again.
+				if (marker.selected !== selected && marker.labelNode) marker.stale = true;
 				Object.assign(marker, { key, pin, selected, order: order ?? index });
 				watchLabel(marker);
 				now.set(anchor, marker);
