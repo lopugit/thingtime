@@ -170,7 +170,7 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
   for (const feature of ['api.oauth-desktop-authorize', 'api.oauth-token']) {
     assert.equal(manifest.features[feature]?.version, feature === 'api.oauth-desktop-authorize' ? '1.4.0' : '1.2.0');
   }
-	assert.equal(manifest.features['api.webpages-resolve']?.version, '1.50.0');
+	assert.equal(manifest.features['api.webpages-resolve']?.version, '1.51.0');
 
 	assert.equal(manifest.features['api.actions-run']?.version, '1.56.1');
 	assert.equal(manifest.features['api.things-fork']?.version, '1.11.4');
@@ -652,7 +652,7 @@ test('sync upload provenance clients require compatible contracts on the selecte
 test('editable media containers require compatible element storage contracts on both manifests', () => {
  const generated=createApiCapabilitiesManifest();
  const runtime=thingtimeCapabilityManifest('https://media.test');
- for(const [feature,minimum] of [['api.things','1.93.1'],['api.things-update','1.48.0'],['api.webpages-resolve','1.50.0'],['api.webpages-suites-install','1.8.1']]) {
+ for(const [feature,minimum] of [['api.things','1.93.1'],['api.things-update','1.48.0'],['api.webpages-resolve','1.51.0'],['api.webpages-suites-install','1.8.1']]) {
 
 
 

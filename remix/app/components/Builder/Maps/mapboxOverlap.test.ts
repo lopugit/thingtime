@@ -378,8 +378,9 @@ test('a label uses its compact form only when the full one has no free place', (
 });
 
 test('a compact form of the same size changes nothing', () => {
-	const pins = scattered(40, 600, 400), area = map(600, 400);
+	const pins = scattered(40, 600, 400).map(boxOf), area = map(600, 400);
 	const plain = labelsOf(pins, (index) => (index === 7 ? { first: true } : {}));
+	assert.ok(placeLabels(plain, pins, area).some((at) => at!.x || at!.y), 'a crowd: some labels move');
 	assert.deepEqual(placeLabels(plain.map((label) => ({ ...label, compact: { ...label.box } })), pins, area), placeLabels(plain, pins, area));
 	assert.deepEqual(placeLabels(plain.map((label) => ({ ...label, compact: null })), pins, area), placeLabels(plain, pins, area));
 });

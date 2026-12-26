@@ -164,3 +164,16 @@ test('a one-line clamp and the tap flash keep their -webkit- properties', () => 
 	const css = componentStyleRules([{ selector: '.t', declarations: { display: '-webkit-box', '-webkit-box-orient': 'vertical', '-webkit-line-clamp': '1', '-webkit-tap-highlight-color': 'transparent' } }], 'safe');
 	assert.equal(css, ':where([data-tt-style="safe"]) .t{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;-webkit-tap-highlight-color:transparent}');
 });
+
+test('rules for the compact form of a map label survive, on a marker and on a fixed marker', () => {
+	// What markerOverlapLabels "place" sets while a label is drawn in its compact form.
+	const css = componentStyleRules([
+		{ selector: '[data-label-form="compact"] .stop-name', declarations: { width: '96px', height: '24px' } },
+		{ selector: '.tt-map-overlap[data-label-form="compact"] .stop-name > :not(:first-child), [data-tt-map-point][data-label-form="compact"] .stop-name > * + *', declarations: { height: '1px', margin: '-1px 0 0', overflow: 'hidden', 'clip-path': 'inset(50%)' } }
+	], 'map');
+	assert.equal(css, ':where([data-tt-style="map"]) [data-label-form="compact"] .stop-name{width:96px;height:24px}\n'
+		+ ':where([data-tt-style="map"]) .tt-map-overlap[data-label-form="compact"] .stop-name > :not(:first-child),:where([data-tt-style="map"]) [data-tt-map-point][data-label-form="compact"] .stop-name > * + *{height:1px;margin:-1px 0 0;overflow:hidden;clip-path:inset(50%)}');
+	// What the guide tells a page to write instead of these: each is dropped.
+	assert.equal(componentStyleRules([{ selector: '[data-label-form="compact"] .line ~ .line', declarations: { height: '1px' } }], 'map'), '');
+	assert.equal(componentStyleRules([{ selector: '[data-label-form="compact"] .line', declarations: { position: 'absolute' } }], 'map'), '');
+});
