@@ -57,6 +57,11 @@ Requested by the owner on 16 December 2026. The verbatim request is in
     efficiency and performance work, mechanical refactors, test writing,
     bulk verification and similar. The Fable chat writes the brief, names the
     files and the stopping condition, and reviews what comes back.
+  - Since 26 December 2026 the model and the effort of every chat, task and
+    subagent follow "Model and effort for each task" below. Where that rule
+    differs from the two points above, it wins: a project manager may change
+    a main chat's model, and Opus 5.6 and Sonnet 5.6 take the place of
+    Opus 5.5.
   - Orchestrate on the task board. Each delegated piece is a sub task under
     the chat's own task on the Agent overview board, assigned to the subagent
     that does it, with its model and status kept current. Sub tasks are
@@ -101,6 +106,109 @@ Requested by the owner on 16 December 2026. The verbatim request is in
       usage".
   - Each report gives the three usage figures, their reset times, the gap,
     any window at or above 80 percent, and the guidance sent.
+- Model and effort for each task. Requested by the owner on 26 December 2026
+  (verbatim): "Can you please add PM instructions that they should
+  automatically adjust model between sonnet 5.6, opus 5.6, and fable 5.2 to
+  optimise usage %'s for tasks and choose reasoning/thinking levels for each
+  tasks and chats working on tasks accordingly please. For all PM's and all
+  tasks please" and "Use latest published model specs and community
+  guidelines and findings for benchmarks to determine what agents and
+  subagents get assigned for specific subtasks please". About an hour before,
+  the owner had written "Please switch all chats to fable usage only please";
+  this later request takes its place (the project manager's reading).
+  - Who decides. Every project manager picks the model and the effort level
+    for each task and each chat when it starts, continues or answers that
+    chat, and changes them with `set_session_model` and `set_session_effort`.
+    This request is the authorization; no question to the owner is needed.
+    Each chat picks the model and effort of its own subagents and builders by
+    the same steps and writes both into the brief.
+  - Limits. A change applies from the chat's next turn; never stop a turn for
+    it. Leave a chat the owner is using at that moment. A model or effort the
+    owner chose for a chat in their own words stays until they change it. A
+    project manager does not change its own model inside a scheduled run (the
+    app refuses); another project manager does it.
+  - Step 1, fit. Start from the kind of work:
+
+    | Work | Model, effort |
+    | --- | --- |
+    | Product and design scope, visual design, architecture of a large feature, a run of several hours, leading several builders | Fable 5.2, high |
+    | A plan or design of normal size | Opus 5.6, high |
+    | Leading two or three builders on a clear plan | Opus 5.6, medium |
+    | Hard debugging in existing code, performance work, a refactor across many files | Opus 5.6, high |
+    | Review of a risky change: security, sign-in, permissions, migrations, data loss, money | Opus 5.6, high |
+    | A well-specified change with tests | Sonnet 5.6, medium |
+    | Review of a routine change (weak evidence) | Sonnet 5.6, medium |
+    | Browser and screen checks, screenshots (weak evidence) | Sonnet 5.6, medium |
+    | Research, lookups, reading logs, status checks, a lean project manager pass | Sonnet 5.6, medium |
+    | Docs, pull request text, reports (weak evidence) | Sonnet 5.6, medium |
+    | Mechanical edits: renames, formatting, changelog lines, snapshot refresh | Sonnet 5.6, low |
+
+  - Step 2, effort. Fable starts at high. Opus and Sonnet start at medium.
+    Set the level in the brief or on the chat: Claude Code's own default is
+    medium for all three.
+    Use low for mechanical work, high for a bug in existing code and for
+    review of a risky change. Use xhigh only after an attempt at high failed.
+    Do not use max unless the owner asks. Where tests decide the result, run
+    the first attempt one level lower and run only the failures again one
+    level higher.
+  - Step 3, usage. Read the 5-hour window, "Weekly · all models" and
+    "Weekly · Fable" with their reset times.
+    - What is published: Max plans have a separate weekly limit for Fable,
+      "up to half your weekly limit". No page read says in words that the
+      5-hour and weekly limits are shared by all models; the app's label
+      "Weekly · all models" is what this rule goes by. How fast each model
+      uses a limit is not published. As an
+      estimate from the list prices (8, 4 and 2 dollars per million input
+      tokens), Fable uses about twice what Opus uses and four times what
+      Sonnet uses for the same tokens, and Fable work moves "Weekly · Fable"
+      about twice as fast as "Weekly · all models".
+    - Pace. A window is ahead of pace when its percent used is higher than
+      the percent of its time that has passed. Ahead of pace: move routine
+      work one step cheaper (Fable to Opus, Opus to Sonnet) and one effort
+      level lower. Behind pace, with allowance that would go unused: move
+      planning, review and hard coding one step up in model or effort.
+    - Balance. The target for the gap between the two weekly figures is in
+      "Claude Max usage balance" above, or in a temporary override in the
+      shared state file. Fable too far behind its target: give Opus-row work
+      to Fable. Fable too close or ahead: keep Fable for the first row only
+      and give the rest to Opus and Sonnet.
+    - Never go cheaper than the table for the two review and debugging rows
+      on Opus, or for anything that touches security, sign-in, permissions,
+      migrations or user data.
+  - Step 4, when an attempt fails. Go up one step and do not repeat a failed
+    level twice: Sonnet medium, Sonnet high, Opus high, Opus xhigh, Fable
+    high, Fable xhigh. Go back down for the next task.
+  - Record it. A sub task on the Agent overview board names its model and
+    effort. The run-log line and the report to the owner list each change:
+    the chat or task, from what to what, and the reason in a few words.
+  - Other accounts. A plan that does not offer one of these models uses the
+    nearest one it has. The Codex apps follow the routing in the global
+    instructions.
+  - Where the table comes from (read 26 December 2026). Anthropic's pages:
+    `platform.claude.com/docs/en/models/overview`,
+    `.../build-with-claude/effort`,
+    `.../about-claude/models/choosing-a-model`,
+    `.../about-claude/models/optimizing-for-cost-and-intelligence`,
+    `code.claude.com/docs/en/model-config`, `code.claude.com/docs/en/costs`
+    and `claude.com/pricing`. They place Opus as the starting point for
+    most coding and other complex work of many steps, Fable for the hardest
+    and longest tasks, and Sonnet 5.6 for well-scoped coding and agent work.
+    No page read says that Fable should lead other agents; the first row of
+    the table follows the owner's words of 17 December 2026 instead.
+    Anthropic's own figures: Terminal-Bench 4.1 Opus 5.6 73.0, Fable 5.2
+    68.0, Sonnet 5.6 67.9. Three figures were measured on older models: Fable
+    5.2 as the lead agent in place of Opus 5.5 cost 19 percent more and
+    scored about the same; Fable 5.2 cost 4.3 times Sonnet 5.5 on research
+    tasks for no gain; and with Opus 5.5, running at low effort and running
+    the failures again at high cost about 40 percent less than everything at
+    high, at the same pass rate. Community reports, weaker: Vals
+    Terminal-Bench 4.1 Opus 5.6 67.17 percent and Sonnet 5.6 62.63 percent;
+    CodeRabbit review recall at high effort Opus 5.6 75.5 percent and Sonnet
+    5.6 70.3 percent. No SWE-bench Verified or ARC-AGI score was found for
+    these three models.
+  - Keep it current. When the app's model list changes, and at least once a
+    month, a project manager reads those pages again and updates this table
+    by pull request. Never write a figure that was not read from a source.
 - One task at a time on low-tier plans. Requested by the owner on
   18 December 2026 (verbatim): "Can you please change the project manager
   instructions so that, when managing low subscription tier apps (like the
