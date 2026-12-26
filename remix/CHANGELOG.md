@@ -13,6 +13,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-26: **A map can draw the roads of an order that is already saved.**
+  `POST /api/v1/maps` has a new operation, `lines`: send paths of points that are
+  already in order, such as the days of an applied plan, and get a road line with
+  its distance and time for each. A path of any length works. A path with no
+  route gets an error of its own and the others still come back. Lines are for
+  display and are not saved (`api.maps` 1.11.0). **Claude (AI)**
 - 2026-12-25: **Every name on a map can show at once.** On `tt-mapbox` with
   `markerOverlap: "group"`, `markerOverlapLabels: "place"` hides no name
   (`data-tt-map-overlap-label`): a name that would cover a marker, a grid, a map

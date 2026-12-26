@@ -230,30 +230,51 @@ async function roadCosts(places: MapCoordinate[], profile: MapboxProfile, key: s
 	return costs;
 }
 
-/** One line along the roads through each path, in order. All paths share one set of provider jobs. */
-async function roadGeometry(paths: MapCoordinate[][], profile: MapboxProfile, key: string, transport: typeof fetch, signal?: AbortSignal): Promise<MapCoordinate[][]> {
-	const jobs: ((signal: AbortSignal) => Promise<MapCoordinate[]>)[] = [];
+type RoadLine = { coordinates: MapCoordinate[]; meters: number; seconds: number };
+
+/** One line along the roads through each path, in order. All paths share one set of provider jobs.
+ * With `each`, a path Mapbox cannot route answers its own error and the other paths keep their lines. */
+async function roadLines(paths: MapCoordinate[][], profile: MapboxProfile, key: string, transport: typeof fetch, signal?: AbortSignal, each = false): Promise<(RoadLine | MapsError)[]> {
+	const jobs: ((signal: AbortSignal) => Promise<RoadLine | MapsError>)[] = [];
 	const parts = paths.map(path => {
 		const points = path.filter((point, index) => !index || point.join() !== path[index - 1].join());
 		const first = jobs.length;
 		for (let start = 0; start < points.length - 1; start += DIRECTIONS_COORDINATES - 1) {
 			const part = points.slice(start, start + DIRECTIONS_COORDINATES);
 			jobs.push(async (jobSignal: AbortSignal) => {
-				const data = await providerJson(`/directions/v5/mapbox/${profile}/${part.map(point => point.join(',')).join(';')}`, { geometries: 'geojson', overview: 'full', steps: 'false' }, key, transport, jobSignal);
-				if (data?.code === 'NoRoute' || data?.code === 'NoSegment') return fail(422, 'Mapbox could not find a route between some of these stops.');
-				const line = data?.routes?.[0]?.geometry;
-				if (data?.code !== 'Ok' || line?.type !== 'LineString' || !Array.isArray(line.coordinates) || line.coordinates.length < 2 || !line.coordinates.every(coordinate)) return fail(502, 'Mapbox returned an incomplete route line.');
-				return line.coordinates as MapCoordinate[];
+				try {
+					const data = await providerJson(`/directions/v5/mapbox/${profile}/${part.map(point => point.join(',')).join(';')}`, { geometries: 'geojson', overview: 'full', steps: 'false' }, key, transport, jobSignal);
+					if (data?.code === 'NoRoute' || data?.code === 'NoSegment') return fail(422, 'Mapbox could not find a route between some of these stops.');
+					const route = data?.routes?.[0];
+					const line = route?.geometry;
+					if (data?.code !== 'Ok' || line?.type !== 'LineString' || !Array.isArray(line.coordinates) || line.coordinates.length < 2 || !line.coordinates.every(coordinate)) return fail(502, 'Mapbox returned an incomplete route line.');
+					// Only `lines` reports the totals, so only it refuses a reply without them.
+					if (each && ![route.distance, route.duration].every(total => Number.isFinite(total) && total >= 0)) return fail(502, 'Mapbox returned an incomplete route line.');
+					return { coordinates: line.coordinates as MapCoordinate[], meters: route.distance as number, seconds: route.duration as number };
+				} catch (error) {
+					// A 422 is about the points of this path. A rate limit, a refused credential or an outage is about every path.
+					if (each && error instanceof MapsError && error.status === 422) return error;
+					throw error;
+				}
 			});
 		}
 		return { start: points[0], first, end: jobs.length };
 	});
 	const answers = await providerJobs(jobs, signal);
 	return parts.map(({ start, first, end }) => {
-		const lines = answers.slice(first, end);
-		return lines.length ? lines.flatMap((line, index) => index && line[0].join() === lines[index - 1].at(-1)!.join() ? line.slice(1) : line) : [start, start];
+		const pieces = answers.slice(first, end);
+		const refused = pieces.find((piece): piece is MapsError => piece instanceof MapsError);
+		if (refused) return refused;
+		const roads = pieces as RoadLine[];
+		return {
+			coordinates: roads.length ? roads.flatMap(({ coordinates: line }, index) => index && line[0].join() === roads[index - 1].coordinates.at(-1)!.join() ? line.slice(1) : line) : [start, start],
+			meters: roads.reduce((total, road) => total + road.meters, 0), seconds: roads.reduce((total, road) => total + road.seconds, 0)
+		};
 	});
 }
+/** The lines alone, as `optimize` draws them: one failure fails them all. */
+const roadGeometry = async (paths: MapCoordinate[][], profile: MapboxProfile, key: string, transport: typeof fetch, signal?: AbortSignal) =>
+	(await roadLines(paths, profile, key, transport, signal) as RoadLine[]).map(road => road.coordinates);
 
 function clockSeconds(value: unknown, label: string): number {
 	const match = typeof value === 'string' ? /^(\d{2,3}):([0-5]\d)$/.exec(value) : null;
@@ -589,6 +610,33 @@ export async function mapboxOptimize(ownerId: string, input: any, transport: typ
 		return fail(502, 'Mapbox returned a route that does not preserve the selected endpoints.');
 	const orderedStopIds = (stops as MapStop[]).map((stop, index) => ({ id: stop.id, order: indices[index] })).sort((a, b) => a.order - b.order).map((stop) => stop.id);
 	return { ok: true as const, orderedStopIds, geometry: { type: 'LineString' as const, coordinates: trip.geometry.coordinates as MapCoordinate[] }, distanceMeters: trip.distance as number, durationSeconds: trip.duration as number, costSource: 'road' as const, solver: 'mapbox-optimization-v1' as const, cachePolicy: 'transient' as const, notice: NAVIGATION_NOTICE };
+}
+
+// The reply holds every point as text and again as bytes.
+const REPLY_BYTES_PER_POINT = 64;
+
+/** Road lines through paths that are already in order, such as the days of a saved plan. Nothing is ordered here. */
+export async function mapboxLines(ownerId: string, input: any, transport: typeof fetch = fetch, reveal = revealUserVaultValue, signal?: AbortSignal, freeBytes = freeHeapBytes) {
+	const paths: unknown = input?.paths;
+	if (!Array.isArray(paths) || !paths.length) return fail(400, 'Choose at least 1 path.');
+	if (!paths.every((path: any) => path && typeof path.id === 'string' && path.id && Array.isArray(path.coordinates) && path.coordinates.length && path.coordinates.every(coordinate))) return fail(400, 'Every path needs an ID and valid coordinates.');
+	if (new Set(paths.map((path: { id: string }) => path.id)).size !== paths.length) return fail(400, 'Path IDs must be unique.');
+	const profile: MapboxProfile = input?.profile ?? 'driving';
+	if (!(MAPBOX_PROFILES as readonly string[]).includes(profile)) return fail(400, 'Choose a supported travel profile.');
+	const key = await keyFor(ownerId, input?.vaultId, reveal);
+	const roads = await roadLines(paths.map((path: { coordinates: MapCoordinate[] }) => path.coordinates), profile, key, transport, signal, true);
+	// Not a limit on paths or points: refuses only a reply this server has no memory left to write.
+	try { createWorkGuard({ holdMs: SERVER_HOLD_MS, freeBytes }).allocate(REPLY_BYTES_PER_POINT * roads.reduce((points, road) => points + (road instanceof MapsError ? 0 : road.coordinates.length), 0)); }
+	catch (error) { return refuseHeldServer(error); }
+	return {
+		ok: true as const, operation: 'lines' as const,
+		lines: roads.map((road, index) => {
+			const id: string = paths[index].id;
+			return road instanceof MapsError ? { id, error: road.message }
+				: { id, geometry: { type: 'LineString' as const, coordinates: road.coordinates }, distanceMeters: tenths(road.meters), durationSeconds: tenths(road.seconds) };
+		}),
+		cachePolicy: 'transient' as const, notice: NAVIGATION_NOTICE
+	};
 }
 
 export async function mapboxBrowserConfig(ownerId: string, input: any, reveal = revealUserVaultValue) {

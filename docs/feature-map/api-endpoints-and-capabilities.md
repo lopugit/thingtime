@@ -1285,6 +1285,12 @@ stop and the next one starts there. In `routeDays.ts` such days are `chained`:
 all of them, and `wedge()` cuts a day in two for a stop too far away for a day
 there and back. Without the field that code does not run.
 
+`api.maps` 1.11.0 adds the operation `lines`: road lines, distance and duration for
+paths that are already in order, such as the days of a saved plan. `mapboxLines()`
+in `mapbox.ts` validates the paths and calls `roadLines()`, the helper `optimize`
+draws its days with; there a path Mapbox cannot route (422) answers `{id,error}`
+and the other paths keep their lines. Its rate bucket is `maps.lines`.
+
 `api.things` 1.49.0 also adds ordered authenticated `ids` JSON-array exact reads
 on the existing GET endpoint. Missing/denied/protected positions are null;
 canonical ACLs and projections are shared with single reads. This remains a
