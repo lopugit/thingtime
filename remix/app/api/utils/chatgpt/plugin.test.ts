@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { CONNECTOR_PROTECTIONS_FEATURE, CONNECTOR_PROTECTIONS_PATH, effectiveConnectorConfirmations } from './connectorProtections';
 import test from 'node:test';
 
-import { beginChatGptAuthorization, callThingtimeTool, consumedSessionPipeline, handleChatGptMcp, registerChatGptOAuthClient } from './plugin';
+import { beginChatGptAuthorization, callThingtimeTool, consumedSessionPipeline, handleChatGptMcp, registerChatGptOAuthClient, stableAccountId } from './plugin';
 import { CHATGPT_MCP_INSTRUCTIONS, CHATGPT_MCP_TOOL_FEATURES, normalizeRegisteredClientRedirectUri, renderConnectionPage } from './pluginCore';
 import { signPurposeToken } from '~/api/utils/auth/jwt';
 import { THINGTIME_MUTATION_RECEIPT_PURPOSE } from './pluginLimitlessCore';
@@ -1044,4 +1044,19 @@ test('an expired signed mutation receipt does not load or apply stored data', as
   const result: any = await callThingtimeTool('apply_thingtime_mutation', { receipt, confirmed: true }, context);
   assert.equal(result.status, 400);
   assert.match(result.error, /invalid or expired/);
+});
+
+test('a connected account id stays the same for one person on one origin', () => {
+  const id = stableAccountId('user-made-up-1', 'https://thingtime.example');
+  assert.equal(stableAccountId('user-made-up-1', 'https://thingtime.example'), id);
+  // The shape every id check in the gateway and its clients accepts.
+  assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.notEqual(stableAccountId('user-made-up-2', 'https://thingtime.example'), id);
+  assert.notEqual(stableAccountId('user-made-up-1', 'https://other.example'), id);
+  // One bundle may hold the same person and origin up to twenty times.
+  const sameBundle = Array.from({ length: 20 }, (_, occurrence) => stableAccountId('user-made-up-1', 'https://thingtime.example', occurrence));
+  assert.equal(sameBundle[0], id);
+  assert.equal(new Set(sameBundle).size, 20);
+  // The parts cannot be shifted into each other.
+  assert.notEqual(stableAccountId('a","b', 'c'), stableAccountId('a', 'b","c'));
 });
