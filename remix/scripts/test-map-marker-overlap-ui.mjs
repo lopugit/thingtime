@@ -125,7 +125,7 @@ try {
 		return {
 			names: [...document.querySelectorAll('[data-tt-map-overlap-label]')].map((node) => {
 				const owner = node.closest('div[data-tt-map-point], [data-tt-map-overlap]'), set = owner.matches('[data-tt-map-overlap]'), style = getComputedStyle(node);
-				return { name: node.textContent, set, state: owner.dataset.label, form: owner.dataset.labelForm ?? 'full', inGrid: !!node.closest('.tt-map-overlap-grid'), drawn: style.clipPath === 'none' && style.visibility === 'visible', moved: !!node.style.translate, tie: parseFloat(owner.querySelector(':scope > .tt-map-overlap-label-tie')?.style.width ?? '') || 0, box: box(node), own: box(owner.querySelector(set ? '.tt-map-overlap-marker' : '[data-tt-map-marker-visual]')) };
+				return { name: node.textContent, set, state: owner.dataset.label, form: owner.dataset.labelForm ?? 'full', inGrid: !!node.closest('.tt-map-overlap-grid'), drawn: style.clipPath === 'none' && style.visibility === 'visible', moved: !!node.style.translate, at: node.style.translate, tie: parseFloat(owner.querySelector(':scope > .tt-map-overlap-label-tie')?.style.width ?? '') || 0, box: box(node), own: box(owner.querySelector(set ? '.tt-map-overlap-marker' : '[data-tt-map-marker-visual]')) };
 			}),
 			ties: document.querySelectorAll('.tt-map-overlap-label-tie').length,
 			controls: [...document.querySelectorAll('.mapboxgl-ctrl')].map(box)
@@ -224,7 +224,7 @@ try {
 		await boxes.context().close();
 	}
 	// Names with a compact form, which the page's own rules draw: a name without a free place in full shows in it.
-	const formsOf = (page) => page.evaluate(() => [...document.querySelectorAll('div[data-tt-map-point], [data-tt-map-overlap]')].map((owner) => `${owner.dataset.ttMapPoint ?? 'set'} ${owner.dataset.labelForm ?? 'full'} ${owner.dataset.label}`));
+	const formsOf = async (page) => new Map((await labelled(page)).names.filter(({ inGrid, set }) => !inGrid && !set).map(({ name, form, at }) => [name, { form, at }]));
 	const passes = (page) => page.evaluate(() => window.overlapFixture.frames.length);
 	/** How many passes something starts; the wait uses no animation frame of the page. */
 	const passesOf = async (page, act) => { const from = await passes(page); await page.evaluate(act); await page.waitForTimeout(700); return await passes(page) - from; };
@@ -242,7 +242,16 @@ try {
 		// A pan keeps every form, and starts as many passes as without a compact form.
 		const forms = await formsOf(page);
 		assert.equal(await passesOf(page, panned), await passesOf(plain, panned), `${name}: a pan starts no further pass`);
-		assert.deepEqual(await formsOf(page), forms, `${name}: no form switches on a pan of 3 pixels`);
+		let switched = 0;
+		for (const [label, { form, at }] of await formsOf(page)) {
+			const was = forms.get(label);
+			if (!was || was.form === form) continue;
+			switched++;
+			// The form is held with the place.
+			assert.notEqual(at, was.at, `${name}: ${label} kept its place and went from ${was.form} to ${form}`);
+		}
+		console.log(`${name}: ${switched} names switched form on a pan of 3 pixels`);
+		assert.equal(switched, 0, `${name}: no form switches on a pan of 3 pixels`);
 		await assertPlaced(page, `${name} after a pan`, { forms: true });
 		// A screen reader gets every line in both forms.
 		for (const form of ['compact', 'full']) {
@@ -305,8 +314,8 @@ try {
 	assert.ok(sites.names > 0);
 	await joined.context().close();
 	// One layout pass with every name placed, on a phone four times slower.
-	for (const labels of ['hide', 'place']) {
-		const slow = await open(stops(labels), 'phone');
+	for (const [labels, more] of [['hide', ''], ['place', ''], ['place', '&box&compact']]) {
+		const slow = await open(stops(labels) + more, 'phone');
 		const session = await slow.context().newCDPSession(slow);
 		await session.send('Emulation.setCPUThrottlingRate', { rate: 4 });
 		const times = await slow.evaluate(async () => {
@@ -319,7 +328,15 @@ try {
 			}
 			return work.sort((a, b) => a - b);
 		});
-		console.log(`60 names at 360, 4x slower, "${labels}": median ${times[10].toFixed(1)} ms, longest ${times[20].toFixed(1)} ms of script for the layout after a move`);
+		console.log(`60 names at 360, 4x slower, "${labels}"${more ? ', boxes with a compact form' : ''}: median ${times[10].toFixed(1)} ms, longest ${times[20].toFixed(1)} ms of script for the layout after a move`);
+		// The pass that measures both forms of every name again and places them all.
+		if (more) console.log(`60 names at 360, 4x slower: ${(await slow.evaluate(async () => {
+			const { points, setPoints, frames } = window.overlapFixture;
+			frames.length = 0;
+			setPoints(points.map((point) => ({ ...point, label: `${point.label} now` })));
+			await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame);
+			return frames.reduce((total, time) => total + time, 0);
+		})).toFixed(1)} ms of script for the pass that measures both forms of every name again`);
 		await slow.context().close();
 	}
 	if (process.env.MARKER_OVERLAP_ONLY === 'place') {

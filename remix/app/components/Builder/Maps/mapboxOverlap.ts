@@ -131,6 +131,8 @@ export function createMapboxOverlap({ map, gl, scale, padding, area, slotted, la
 	let frame: number | null = null, camera = '', shown = '', measuredFor = 0;
 	/** The zoom, the map's size and the markers for which "place" last gave the labels their places. */
 	let placedAt: string | undefined;
+	/** The label mode of the last pass. */
+	let placing: 'hide' | 'place' | undefined;
 	/** The set a person opened, and what lies over the map (null: measure again). */
 	let open: Drawn | null = null, controls: OverlapBox[] | null = null;
 	let zooming = false;
@@ -221,17 +223,23 @@ export function createMapboxOverlap({ map, gl, scale, padding, area, slotted, la
 		owner.label = now;
 		return JSON.stringify(before) !== JSON.stringify(now);
 	};
+	const drawForm = (owner: Marker | Drawn, compact: boolean) => {
+		const { anchor } = partsOf(owner);
+		if (compact) anchor.setAttribute(FORM, 'compact');
+		else anchor.removeAttribute(FORM);
+	};
 	/** Both forms of each label that changed, before the frame is painted: all
-	 * of them with the compact mark, then all without it, so the browser lays
-	 * the map out twice, whatever their number. */
+	 * of them in the form they are not drawn in, then all in the one they are,
+	 * so the browser lays the map out twice, whatever their number, and a
+	 * label that keeps its form starts no transition of the page. */
 	const measureForms = () => {
 		const stale = [...markers, ...drawn.values()].filter((owner) => owner.stale && owner.labelNode && !('held' in owner && owner.held));
 		if (!stale.length) return;
 		container.setAttribute(MEASURING, '');
-		for (const owner of stale) partsOf(owner).anchor.setAttribute(FORM, 'compact');
-		for (const owner of stale) owner.small = readLabel(owner);
-		for (const owner of stale) partsOf(owner).anchor.removeAttribute(FORM);
-		for (const owner of stale) { owner.label = readLabel(owner); owner.stale = owner.compact = false; owner.fresh = true; }
+		for (const owner of stale) drawForm(owner, !owner.compact);
+		for (const owner of stale) owner[owner.compact ? 'label' : 'small'] = readLabel(owner);
+		for (const owner of stale) drawForm(owner, !!owner.compact);
+		for (const owner of stale) { owner[owner.compact ? 'small' : 'label'] = readLabel(owner); owner.stale = false; owner.fresh = true; }
 		container.removeAttribute(MEASURING);
 	};
 	/** Moves a label from where the page drew it and ties it to its marker.
@@ -304,12 +312,14 @@ export function createMapboxOverlap({ map, gl, scale, padding, area, slotted, la
 		findLabel(owner);
 	};
 	const labelNodes = new view.MutationObserver((changes) => {
-		for (const within of new Set(changes.map(({ target }) => (target instanceof view.Element ? target : target.parentElement)?.closest('[data-tt-map-marker-visual], .tt-map-overlap-content')))) {
+		const seen = new Set<Marker | Drawn>();
+		for (const { target } of changes) {
+			const within = (target instanceof view.Element ? target : target.parentElement)?.closest('[data-tt-map-marker-visual], .tt-map-overlap-content');
 			const owner = within && (visuals.get(within) ?? hosts.get(within));
 			if (!owner) continue;
-			findLabel(owner);
+			if (!seen.has(owner)) findLabel(seen.add(owner) && owner);
 			// What it says may have changed in the form that is not drawn now: both are measured again.
-			if (owner.labelNode && labels() === 'place') { owner.stale = true; schedule(); }
+			if (!owner.stale && owner.labelNode?.contains(target) && labels() === 'place') { owner.stale = true; schedule(); }
 		}
 	});
 	const placeLabels = (sets: PlacedOverlapSet[], present: Marker[], boxes: OverlapMarker[], factor: number, area: OverlapBox, viewport: OverlapSize, occupied: OverlapBox[], mode: 'hide' | 'place') => {
@@ -356,9 +366,8 @@ export function createMapboxOverlap({ map, gl, scale, padding, area, slotted, la
 				if (anchor.getAttribute('data-label') !== state) anchor.setAttribute('data-label', state);
 				// A selected label is raised and, unlike with "hide", still takes the pointer: it covers nothing.
 				if (!('root' in owner)) anchor.toggleAttribute('data-selected-label', !!at && selected);
-				owner.fresh = false; owner.compact = !!at?.compact;
-				if (owner.compact) anchor.setAttribute(FORM, 'compact');
-				else if (anchor.hasAttribute(FORM)) anchor.removeAttribute(FORM);
+				owner.fresh = false;
+				if (!!owner.compact !== !!at?.compact) drawForm(owner, owner.compact = !!at?.compact);
 				shiftLabel(owner, at ? { x: round(at.x / scale), y: round(at.y / scale) } : undefined, scale);
 			});
 		}
@@ -552,6 +561,9 @@ export function createMapboxOverlap({ map, gl, scale, padding, area, slotted, la
 			// What a set shows is drawn by now: its label is found and measured before the frame is painted.
 			for (const set of drawn.values()) { findLabel(set); if (set.labelNode && !set.label) measureLabel(set); }
 			// While the map zooms, moved labels follow their markers; they get their places when it ends.
+			// A map that changes to "place" has measured one form of its labels only.
+			if (mode === 'place' && placing !== mode) for (const owner of [...markers, ...drawn.values()]) owner.stale ||= !!owner.labelNode;
+			placing = mode;
 			if (mode === 'place' && !zooming) measureForms();
 			if (mode === 'hide' || !zooming) placeLabels(placed, present, boxes, factor, free, viewport, occupied, mode);
 		}
