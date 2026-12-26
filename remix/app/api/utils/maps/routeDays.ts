@@ -141,9 +141,10 @@ type Options = { budgetMs?: number; until?: number; now?: () => number; guard?: 
  * route, 0.4 s to choose a free start and 2.85 s for the days. It is 1.5, 0.4 and 1.5 s when there
  * can only be one day, with priorities in prefer mode, and without a schedule field, see
  * hasSchedule(). It is counted as work, and the clock only stops a slow server: then `ranOut` is
- * called. `fill: 'front'` searches the days a second time. Giving every stop its first place comes on
- * top. `guard` can stop that, and throws; once every stop has been looked at, the best plan so far is
- * returned instead. docs/maps.md has measured times.
+ * called. Planning a level again to go past an empty day that is too short for the drive home takes
+ * its time from the same budget. `fill: 'front'` searches the days a second time. Giving every stop its
+ * first place comes on top. `guard` can stop that, and throws; once every stop has been looked at, the
+ * best plan so far is returned instead. docs/maps.md has measured times.
  */
 export function planRouteDays(problem: RouteProblem, rulesOfDays: RouteDayRules, options: Options = {}): RouteDayPlan {
 	const { days, kinds } = sortDays(rulesOfDays);
@@ -418,15 +419,22 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 	const broken = () => chained && cost.slice(0, plan.length).includes(Infinity);
 	/** The stop to go on from after this day, if there is a later one. */
 	const endOf = (day: number, list: number[], start: number) => listed(nth[day]) ? list.at(-1) ?? (withHome(day) ? home : start) : home;
-	/** How day `number` starts when the last day before it, `prior`, ended at the stop `at`. The first free day in between that is not listed drives home. */
+	// Can somebody go on from a stop past an empty day that is too short for the drive home? First the search keeps every day
+	// from which that drive is possible, so that no day ends farther out only to save it.
+	let passes = false;
+	let refused = false;
+	/** How day `number` starts when the last day before it, `prior`, ended at the stop `at`. The first free day in between that is not listed and long enough drives home. */
 	const startAfter = (prior: number, at: number, number: number): [start: number, lead: number] => {
 		if (at === home) return [home, 0];
-		let gap = prior + 1;
-		while (gap < number && listed(gap)) gap = continueFromLastStop === true ? number : gap + 1;
-		if (gap >= number) return [at, 0];
-		const hours = days.each?.[gap] ?? days;
 		const back = homeward(stops[at].location);
-		return [home, soonest(hours, hours.start, back) + back > hours.end + EPSILON ? Infinity : back];
+		for (let gap = prior + 1; gap < number && continueFromLastStop !== true; gap++) {
+			if (listed(gap)) continue;
+			const hours = days.each?.[gap] ?? days;
+			if (soonest(hours, hours.start, back) + back <= hours.end + EPSILON) return [home, back];
+			refused = true;
+			if (!passes) return [home, Infinity];
+		}
+		return [at, 0];
 	};
 	const lastUsed = (lists?: Map<number, number[]>) => {
 		let day = plan.length - 1;
@@ -510,8 +518,9 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 		if (chained) { lists.forEach((list, day) => mark(day, list)); chain(0, plan.length); } else lists.forEach((list, day) => store(day, list));
 	};
 	const save = () => {
-		const [lists, unplaced, numbers, old] = [plan.slice(), left.slice(), nth.slice(), limits.map(values => values.slice())];
+		const [lists, unplaced, numbers, old, passed] = [plan.slice(), left.slice(), nth.slice(), limits.map(values => values.slice()), passes];
 		return () => {
+			passes = passed;
 			limits.forEach((values, which) => old[which].forEach((value, index) => { values[index] = value; }));
 			load(lists.slice(), unplaced.slice(), numbers.slice());
 		};
@@ -1246,7 +1255,7 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 		} while (left.length && !late() && placeLeft());
 		if (complete) complete = save();
 	};
-	const clear = () => { if (scheduled) load(homeIdle ? [] : [[]], [], homeIdle ? [] : [homeDay as number]); else load([[]], []); };
+	const clear = () => { passes = false; if (scheduled) load(homeIdle ? [] : [[]], [], homeIdle ? [] : [homeDay as number]); else load([[]], []); };
 	const planAll = () => {
 		for (const level of levels) {
 			stage = level;
@@ -1254,14 +1263,27 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 			const members = candidates.filter(index => (aim[index] === level || tier[index] === Infinity) && dayOf[index] < 0);
 			if (filling || members.some(index => aim[index] === level || own[index] === level)) {
 				left = left.filter(index => !members.includes(index));
-				if (tiered) {
-					// The same part of what is left, whatever levels follow: they change nothing above them.
-					shareMs = Math.max(0, allWork - work) / LEVEL_SHARE / WORK_PER_MS;
-					workLimit = work + shareMs * WORK_PER_MS;
-					deadline = now() + (lastMoment - now()) / LEVEL_SHARE;
-					exhausted = false;
+				const search = () => {
+					if (tiered) {
+						// The same part of what is left, whatever levels follow: they change nothing above them.
+						shareMs = Math.max(0, allWork - work) / LEVEL_SHARE / WORK_PER_MS;
+						workLimit = work + shareMs * WORK_PER_MS;
+						deadline = now() + (lastMoment - now()) / LEVEL_SHARE;
+						exhausted = false;
+					}
+					planLevel(members);
+				};
+				const start = save();
+				refused = false;
+				search();
+				if (refused && !passes && !firstOnly && members.some(index => dayOf[index] < 0)) {
+					// An empty day that is too short may have cut the plan short. The rest of the time goes to a plan that passes it.
+					const [found, missing, answer] = [save(), left.length, complete];
+					start();
+					passes = true;
+					try { search(); } catch (error) { complete = answer; throw error; }
+					if (left.length >= missing) { found(); complete = answer; }
 				}
-				planLevel(members);
 				// Checking every stop on every day, before any is placed, is work too.
 				if (firstOnly) { worked?.(work + TRIAL_WORK * n * allHours.length); return score(level); }
 				if (scheduled) tidy();
@@ -1314,8 +1336,11 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 	const result = shown.map((day, number): RouteDay => {
 		if (day >= 0) { at = chained ? endOf(day, plan[day], startOf[day]) : home; return scheduleOf(day); }
 		const empty: RouteDay = { day: number, visits: [], returnLeg: null, finish: (days.each?.[number] ?? days).start, from: at };
-		if (at !== home && !listed(number)) { run(number, [], false, empty, at); at = home; }
-		return empty;
+		const back = { ...empty, visits: [] };
+		// A day too short for the drive home passes the start on, like a listed one.
+		if (at === home || listed(number) || run(number, [], false, back, at) === Infinity) return empty;
+		at = home;
+		return back;
 	});
 	const delays = result.flatMap(({ day, visits }) => visits.flatMap(({ stop, arrive }) => {
 		const best = bestPlace[stop];

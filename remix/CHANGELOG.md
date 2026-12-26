@@ -191,6 +191,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   box around a `tt-mapbox` marker took the mouse, so a small marker's neighbour
   could not be hovered or pressed. Now only what a marker draws takes the
   pointer (`api.webpages-resolve` 1.44.1). **Claude (AI)**
+- 2026-12-26: **A short empty day no longer cuts a trip short.** With a list in
+  `days.continueFromLastStop`, an empty day outside the list that is too short for
+  the drive home ended the plan there, and every later stop was left out. The next
+  day with stops now starts at the last stop, and the drive home is on the first
+  later empty day that is long enough. Plans that were complete stay the same
+  (`api.maps` 1.11.1). **Claude (AI)**
 - 2026-12-26: **A planned day can start where the day before it ended.** With
   `days.continueFromLastStop`, `true` or a list of days such as `[0, 1]`,
   `optimize` lets those days end at their last stop and starts the next day there.
