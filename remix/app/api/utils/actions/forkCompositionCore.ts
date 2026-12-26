@@ -76,7 +76,7 @@ export const rewriteComposition = (
 
 // Step fields that are fixed vocabulary, name fields of saved rows, belong to
 // rewriteComposition above, or name what a copy never holds, like a Vault entry.
-const FIXED_STEP_FIELDS = new Set(['op', 'method', 'path', 'feature', 'minimumVersion', 'pagination', 'provider', 'credentialId', 'scope', 'sort', 'matchFields', 'action', 'schema']);
+const FIXED_STEP_FIELDS = new Set(['op', 'method', 'path', 'feature', 'minimumVersion', 'pagination', 'provider', 'credentialId', 'scope', 'sort', 'matchFields', 'action', 'schema', 'onError']);
 // Their own keys are field names of saved rows, and a copy leaves rows alone.
 const ROW_FIELDS = new Set(['where', 'match', 'values']);
 // Ids Thingtime makes are long and hold a digit. An id chosen by hand can be a

@@ -15,10 +15,11 @@ import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { NOTIFICATION_CATEGORIES, NOTIFICATION_CATEGORY_META, isNotificationCategory, isNotificationType } from '~/schemas/registry';
-import { NOTIFICATION_HISTORY_PATH } from '~/utils/notificationDestination';
+import { TURNED_OFF_NOTICE_TYPE } from '~/schemas/notificationMutes';
+import { DONT_SHOW_AGAIN_PARAM, NOTIFICATION_HISTORY_PATH } from '~/utils/notificationDestination';
 import { NotificationRow } from './NotificationRow';
-import { useNotificationMutes } from './notificationMutes.client';
-import { notificationRowFields, turnOffNotification } from './notificationRowFields';
+import { dontShowAgain, isNoticeMuted, refreshNotificationMutes, useNotificationMutes } from './notificationMutes.client';
+import { dontShowAgainFromLink, notificationRowFields, turnOffNotification } from './notificationRowFields';
 import {
   NOTIFICATION_TYPES_BY_CATEGORY,
   NOTIFICATION_TYPE_META,
@@ -156,6 +157,53 @@ export const NotificationsPage = () => {
   apiRef.current = api;
   const pageRef = React.useRef(page);
   pageRef.current = page;
+
+  // A push banner's "Don't show again" opens /notifications?dontShowAgain=<id>.
+  // The link only asks: the dialog turns things off, so a link from someone
+  // else can do nothing by being opened. The server reads the id among this
+  // account's own notifications, so another account's id finds nothing.
+  const lopuRef = React.useRef(lopu);
+  lopuRef.current = lopu;
+  const viewerRef = React.useRef(user?.id);
+  viewerRef.current = user?.id;
+  const linkedId = searchParams.get(DONT_SHOW_AGAIN_PARAM);
+  const handledLink = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    const viewerId = user?.id;
+    // Gone from the address: the same link opened again asks again.
+    if (!linkedId) handledLink.current = null;
+    // Signed out: the link stays, and works once this account is back on the page.
+    if (!linkedId || !viewerId || handledLink.current === linkedId) return;
+    handledLink.current = linkedId;
+    // Out of the address first, so a reload or Back does not ask again.
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete(DONT_SHOW_AGAIN_PARAM);
+        return next;
+      },
+      { replace: true }
+    );
+    void (async () => {
+      const [found] = await Promise.all([
+        apiRef.current.v1.notifications.list({ history: 1, limit: 1, id: linkedId }).then(
+          (resp: any) => ({ item: (Array.isArray(resp?.notifications) ? resp.notifications : []).find((row: NotificationItem) => row.id === linkedId) as NotificationItem | undefined }),
+          () => null
+        ),
+        // What is already off, fresh from the server; the stored copy answers if this fails.
+        refreshNotificationMutes(viewerId).catch(() => undefined)
+      ]);
+      if (viewerRef.current !== viewerId) return;
+      const note = (title: string, description: string, status: 'info' | 'error' = 'info') => lopuRef.current({ type: TURNED_OFF_NOTICE_TYPE, title, description, status, duration: 6000 });
+      if (!found) return void note('Could not open “Don’t show again”', 'Check your connection, then use the button on the notification below.', 'error');
+      const outcome = dontShowAgainFromLink(found.item, (key) => isNoticeMuted(viewerId, key));
+      if (outcome.kind === 'ask') dontShowAgain(outcome.request);
+      else if (outcome.kind === 'off') note('Already turned off', outcome.label);
+      else note('Nothing to turn off', 'This link does not match a notification of yours that can be turned off.');
+    })();
+    // setSearchParams is stable enough: the id leaves the address on the first run.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedId, user?.id]);
 
   const updateFilters = React.useCallback(
     (next: NotificationFilters) => {

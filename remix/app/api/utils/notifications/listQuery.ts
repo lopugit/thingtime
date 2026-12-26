@@ -16,6 +16,7 @@ export const DEFAULT_LIST_LIMIT = 20;
 export const MAX_LIST_LIMIT = 50;
 export const MAX_SEARCH_CHARS = 100;
 export const MAX_TYPE_FILTERS = 32;
+export const MAX_ID_CHARS = 300;
 
 export type NotificationListOptions = {
   // History is independent of delivery preferences; default keeps bell compatibility.
@@ -33,6 +34,8 @@ export type NotificationListOptions = {
   // ISO bounds on createdAt (inclusive)
   since?: unknown;
   until?: unknown;
+  // one notification of the caller's own, by its id (the "Don't show again" link)
+  id?: unknown;
 };
 
 export type ResolvedNotificationListQuery = {
@@ -46,6 +49,7 @@ export type ResolvedNotificationListQuery = {
   types: NotificationType[] | null;
   unread: boolean;
   q: string | null;
+  id: string | null;
 };
 
 const parseDate = (value: unknown): Date | null => {
@@ -87,7 +91,9 @@ export const resolveNotificationListQuery = (options: NotificationListOptions = 
     until: parseDate(options.until),
     types,
     unread: parseBoolean(options.unread),
-    q: q || null
+    q: q || null,
+    // An id that cannot be one matches nothing, never the whole list.
+    id: options.id === undefined || options.id === null || options.id === '' ? null : typeof options.id === 'string' && options.id.length <= MAX_ID_CHARS ? options.id : ''
   };
 };
 
@@ -130,6 +136,8 @@ export const buildNotificationListFilters = (
   }
 
   if (query.unread) base.readAt = null;
+  // Beside ownerId above: another account's id matches nothing.
+  if (query.id !== null) base.shareId = query.id;
 
   const createdAt: Record<string, Date> = {};
   if (query.since) createdAt.$gte = query.since;

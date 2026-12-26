@@ -10286,8 +10286,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.90.0: id also takes a chosen URL name, and Things carry urlName.
     // 1.93.0: queries answers several reads in one request.
     // 1.93.1: count and offset pages include the owner's Debug folder.
-    featureVersion: '1.93.1',
-    contractVersion: '1.93.1',
+    // 1.94.0: keeps onError: "continue" on an Action step.
+    featureVersion: '1.94.0',
+    contractVersion: '1.94.0',
 
 
     group: 'things',
@@ -10297,6 +10298,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     endpoint: '/api/v1/things',
     summary: 'One endpoint for every thing: create, read, update/upsert, and delete posts, comments, reactions, and shares. OAuth app tokens may use explicitly approved account Things permissions; legacy picker and app-storage grants retain their prior boundaries. Optional gallery and per-attachment styling is saved in mediaLayout.',
     detail:
+      'Version 1.94.0: an Action step with op http.request, actions.invoke or each may carry onError: "continue"; saving keeps it. Any other value, or the field on another step, answers 400. Before this version the field was dropped. What it does when the Action runs: api.actions-run 1.57.0. ' +
       'Version 1.93.1: count=true and offset pages include your own Debug folder, as the list does. Version 1.93.0: GET ?queries= answers several reads of this endpoint in one request. It is one URL-encoded JSON array; each entry is an object with the parameters of one ordinary GET as text, such as {"id":"thing-one"} or {"thingtime":"data","parentId":"thing-one","count":"true"}. The answer is { ok, results }, one { status, body } per entry in the same order. Every entry is authorized, rate limited, counted against a token’s uses and answered exactly as if it was sent alone with the same credentials, so a missing or forbidden Thing refuses only its own entry. A null result was not read here because the answer was already large or that read broke: ask for it alone. queries cannot be combined with other parameters or nested. ' +
       'Version 1.92.0: a page, Component, Action, app folder or schema drawing waits for its owner when somebody or something else changed it: another person, a connected app, an access token without actions.run or with a limit, an Action, or a chat. Until the owner approves it (api.things-review), it runs nothing with the owner’s access. An ordinary save by the owner keeps it as it was. POST, PUT and PATCH take needsReview: true, for a save of content that the person did not make themselves; that content waits too. The field can only make a save wait, and it is never stored or returned. POST also takes madeFrom, the id of the Component that the new content was taken from: a copy of content that waits, waits too. For the account’s own full session, a read of one Thing and each save also return drawn { documents }: a statement for each drawn document, or null for one that waits. Send the statements with a run (api.actions-run 1.55.0). ' +
       'Version 1.91.0: PATCH takes an optional X-Thingtime-Owner-Edit header, which the comment editor sends with the hash of the text that a person saves. ' +
@@ -12645,8 +12647,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.46.4: updates follow what the access token may read, as api.things 1.86.5.
     // 1.46.5: a limited token keeps the names of Things it did not make, as api.things 1.87.0.
     // 1.47.0: the block part overlap and the expression ranges, as api.things 1.88.0.
-    featureVersion: '1.48.0',
-    contractVersion: '1.48.0',
+    // 1.49.0: keeps onError: "continue" on an Action step, as api.things 1.94.0.
+    featureVersion: '1.49.0',
+    contractVersion: '1.49.0',
 
     group: 'things',
     title: 'Update thing',
@@ -12655,6 +12658,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     notes: [BUILDER_FAST_PAGES_NOTE, BUILDER_PITFALLS_NOTE, 'Version 1.44.2: the reference check on a shared editor\'s save also reads the points of a tt-mapbox. Only the owner can add a control in a map marker whose Action comes from the point, or change the point data it reads; a shared editor gets 403. The same 403 answers a shared editor who changes a map\'s point data in a Component or page that has a control whose Action is chosen by a value with one of the marker\'s names (point, item, markerGroup or map); the owner can still save.', 'Version 1.44.1: the reference check on a shared editor\'s save covers every position a control, a source or a file can be written in. Adding a reference the editor cannot already use answers 403; references already stored never block another edit. Only the owner can add a control whose Action is chosen by a value, or change that value; a shared editor gets 403 with what to do.', 'Version 1.42.1: crystals nest at most 179 levels (the crystal is level 1; each object or list inside it adds one) because MongoDB stores at most 180 per document; a deeper crystal of any kind answers 400 with that bound, and the stored Thing is unchanged.', "Version 1.42.0 accepts crystal.renderArgs (Component argument values; null or {} clears it by removing the key, omission preserves) and post crystal.thingFrame ('bare', or null for the standard frame), as api.things 1.82.0.", 'Version 1.41.0 accepts the same Component arguments holding any Thing value (untyped descriptors, Thing/list defaults, savedArgs and block args) as api.things 1.81.0.', "Version 1.39.0 accepts thingtime ['post', 'comment'] on a text-only ['comment'] Thing, as api.things 1.79.0.", 'Version 1.36.0 accepts the same expanded template blocks (value, part, wrap, tt-effect, tt-dialog) as api.things 1.76.0.', "Version 1.35.0 accepts a post crystal patch { width: 'full' } to let the post span the page, and { width: null } to return it to the reading column, as api.things 1.75.0.", 'Version 1.34.0 accepts the same child templates, expressions, tt-effect and tt-style additions as api.things 1.74.0.', BUILDER_PARITY_NOTE, 'Version 1.33.0 accepts the same component-block props and ttEach before/after nodes as api.things 1.73.0.', BUILDER_LISTS_NOTE, 'Version 1.30.1 accepts empty or cleared text/HTML blocks and preserves complete text without truncation. Optional null values retain their existing empty/default semantics; access checks and render sanitization remain enforced.', 'Version 1.30 accepts the same editable tt-pdf / tt-pdf-page element blocks under ordinary CAS, media dependency and ACL validation.', 'Version 1.29.0 validates and preserves saved Component/Webpage source retainOnInputChange for existing non-ID input names.', 'Version 1.28.0 validates and preserves v5 folder-backup uploadPolicy without implying CPU, scan or download support.', 'Version 1.21.0 validates and preserves optional v4 Photos upload pacing, hourly budget and notification cadence on private File Sync configurations.', 'Version 1.20.0 removes the application JSON body-size ceiling for authenticated shared-content writes after authorization and rate admission.', "Version1.19 accepts the same new authored intrinsic boundaries and expanded typed input descriptors through normal CAS/ACL validation. Rich-text latest-save capture and menu actions use existing authorized Action execution.", 'Saved tt-mapbox element children form an editable marker template, including ordinary saved Component references resolved through the canonical ACL-checked composition. Each marker receives point and item data scopes. data-tt-reveal on an authored element reveals its own container when the bound value changes.'],
 
     detail:
+      'Version 1.49.0 keeps onError: "continue" on an http.request, actions.invoke or each step of an Action, as api.things 1.94.0 does. ' +
       'Version 1.48.0 takes needsReview and returns drawn, as api.things 1.92.0 does. ' +
       'Version 1.47.0 stores the block part overlap and the expression ranges, as api.things 1.88.0 does. Version 1.46.5: a limited access token cannot change the key or name of an Action, Component, schema or page that it did not make, as in api.things 1.87.0. Version 1.46.4 follows what the access token may read, as api.things 1.86.5 does. Version 1.46.3 checks the permissions that a changed Action declares, as api.things 1.86.4 does. Version 1.46.2 checks the references that an access token with a read limit adds, as api.things 1.86.3 does. Version 1.46.1 checks the names that a limited access token saves, as api.things 1.86.2 does. A person who may edit a Thing of somebody else cannot add, change or remove its key, name or route, and can raise its version only when the owner has no other Thing with that name, or shares that one for editing too; otherwise 403. ' +
       'Version 1.46.0 keeps activationAction.readAfter on a webpage, as api.things 1.86.0 does. ' +
@@ -13601,13 +13605,15 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.11.0: a chat row for a thread reply names its thread in href; leaves out what "Don't show again" turned off (never from
     // history=1) and adds noticeType / noticeSubType — additive.
     // 1.12.0 adds question and connection-message (engagement) — additive.
-    featureVersion: '1.12.0',
-    contractVersion: '1.12.0',
+    // 1.13.0 adds id=<notification id>: that one notification of the caller's own — additive.
+    featureVersion: '1.13.0',
+    contractVersion: '1.13.0',
     group: 'notifications',
     title: 'List notifications',
     endpoint: '/api/v1/notifications',
     summary: 'Your searchable notification history. Add history=1 to include all records regardless of delivery settings; the default bell view still applies preferences.',
     detail:
+      'Version 1.13.0 adds id=<notification id>: the answer holds that one notification when it is the caller\'s own, and none for an unknown id or another account\'s. The page behind a push banner\'s "Don\'t show again" (/notifications?dontShowAgain=<id>) reads it with history=1. ' +
       'Version 1.12.0 adds question (someone, or an agent task, asks you something: title says what it is about, preview and detail hold the question, targetId is the question Thing, href opens it) and connection-message (one of your own personal access tokens sent you a note: actorId token:<id>, actorName Connection “<token name>”). ' +
       'Version 1.11.0: the href of a thread reply is /messages?chat=<id>&thread=<root message id>. For a comment, reply or mention in a comment, targetId is the comment and postId is what it was written on: /post/<postId>?comment=<targetId> shows it. Version 1.9.0 adds private chat-message and chat-request notifications with actor-only copy, durable idempotent history and email opt-in. Notifications are server-minted things (new followers, friend requests/accepts, comments, ' +
       'replies, reactions, shares, @mentions, capped posts-from-followed/friends fan-out, and subspace ' +
@@ -13649,6 +13655,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'GET ?limit=&cursor=&from=&to= — newest first. Use cursor for stable 10-at-a-time history; from is inclusive and to is exclusive.',
       'Show unreadCount on the bell; refetch on window focus.',
       'History page: add history=1, category / types / unread / q / since / until and withTotal=1; keep the filter set in the URL.',
+      'One notification: add history=1&id=<notification id>. An empty list means the id is unknown or not yours.',
       'Click-through: href (system notes) → that path, else postId → /post/<id>, else a subspace-* row → /s/<slug> (slug from the preview), else actor → /profile/<username>.',
       'Handle 401 unauthenticated and 429 rate-limited.'
     ],
@@ -13810,8 +13817,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'notifications-devices',
-    contractVersion: '1.3.0',
-    featureVersion: '1.3.0',
+    // 1.4.0: each push names the category thingtime.notification and carries dontShowAgainUrl — additive.
+    contractVersion: '1.4.0',
+    featureVersion: '1.4.0',
     group: 'notifications',
     title: 'Register notification devices',
     endpoint: '/api/v1/notifications/devices',
@@ -13820,7 +13828,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'GET requires a full session and returns ownerId, server configured status, and eligible iOS/watchOS device counts without tokens. POST optionally accepts ownerId to reject stale account registration with HTTP 409. POST accepts nonempty batches of variable-length hexadecimal APNs tokens. The server selects the bundle topic, ' +
       'stores each token in a protected binary secure field, preserves every registered device without evicting other device bindings, ' +
       'and returns only non-secret registration metadata. DELETE removes one registration by id. Thingtime sends ' +
-      'the same notification payload to paired iPhone and watchOS targets so Apple can suppress duplicate alerts.',
+      'the same notification payload to paired iPhone and watchOS targets so Apple can suppress duplicate alerts. ' +
+      'Version 1.4.0: each push sets aps.category to thingtime.notification and carries dontShowAgainUrl, the in-app path /notifications?dontShowAgain=<notification id>, beside notificationId, type and url. ' +
+      'An app that registers the category shows a "Don\'t show again" action that opens that path; the page asks before it turns anything off, and acts only for the signed-in owner of that notification. An app that does not register it shows the banner as before.',
     auth: {
       mode: 'session-or-bearer',
       description: 'Requires an auth cookie, full-session Bearer token, or a paired Watch credential with watch.push capability.'
@@ -14684,9 +14694,10 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.53.0: the expression ranges, in browser runs too.
     // 1.54.0: the reason activation-page-changed for an activation run.
     // 1.56.1: a browser Action needs the home database.
+    // 1.57.0: onError: "continue" on a request, invoke or each step.
     // 1.56.0: reads on the trace entry of a things.ensure step that only found its Things.
-    featureVersion: '1.56.1',
-    contractVersion: '1.56.1',
+    featureVersion: '1.57.0',
+    contractVersion: '1.57.0',
 
     notes: [BUILDER_FAST_PAGES_NOTE, BUILDER_PITFALLS_NOTE, 'Version1.42 combines full shared-content Data values with the authored-descriptor contract introduced independently in1.41. Clients requiring complete shared values reject1.41-only origins.', "Version1.41 accepts typed Action descriptors above the former fixed count while retaining names, type validation, scoped capabilities and serialized input/execution budgets. Saved rich-text forms await their latest Editor.js snapshot before confirmation/dispatch."],
     group: 'actions',
@@ -14694,6 +14705,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     endpoint: '/api/v1/actions/run',
     summary: 'Execute one action thing inside its declared capability + budget envelope. OAuth callers must explicitly approve actions.run, including declared action side effects and costs.',
     detail:
+      'Version 1.57.0: an http.request, actions.invoke or each step may carry onError: "continue". A refused request, or a child Action that fails, then becomes the result of that step, { failed: true, status, error, reason? }, and the run carries on with the next step; in each, the failed item holds that value in the list and the other items still run. status is the HTTP status of the refusal, or null when there was no answer or the failure was not a request; error is the message the run would have ended with; reason is the reason of the response when it has one. Nothing is sent again, and what a child wrote before it failed stays written. A 401 or 403 is recorded the same way: the request was still refused and gives no access. A run still ends when it is out of time or budget, when the account or database changed, or when the step’s own values are wrong. In a run with another person’s authority, or a shared run, error is the child’s own fail text or a general message. Without the field a run ends at the failure as before. The trace entry of a browser step that recorded a failure has status error; on the server its note says failed. Saving the field needs api.things 1.94.0 or api.things-update 1.49.0; an older origin drops it, and the run then ends at the failure. ' +
       'Version 1.56.1: a browser Action runs only while the home database is selected. With another database selected the run answers 409; server Actions run on both. Version 1.56.0: the trace entry of a things.ensure step has reads: true when each of its Things was there at least a minute before the step, so the step wrote nothing. The same field marks an http.request step of a browser Action that only reads. ' +
       'Version 1.55.0: a run uses only pages, Components, app folders, schema drawings and Actions that their owner approved (api.things-review). Your own saves count as approved until somebody or something else changes the document. A run that waits answers 409 with reason review_needed and review { path, documents, savedBy }: open the path, let the person review, and do not repeat the run by yourself. It started nothing. ' +
       'A run from drawn content (source: component) sends drawn { root, documents }: the id of the page or Component on screen, and the statements that came with that read (api.webpages-resolve 1.44.0, api.things 1.92.0, api.components-browse 1.3.0). A null statement, or one for older content, waits. With executionVersion 1.55.0 or later, such a run without drawn answers 400. An older client that names its page runs while everything in it is approved. From 5 January 2027, 00:00 UTC, one that names no page answers 409 and asks for a reload. ' +

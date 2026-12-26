@@ -2,7 +2,7 @@ import { timeAgo } from '~/components/Feed/feedTypes';
 import type { ShellNotificationRow } from '~/components/Shell/shellScope';
 import { NOTIFICATION_CATEGORY_META } from '~/schemas/registry';
 import { canTurnOff, isMuted, notificationIdentity, type NotificationMuteKey } from '~/schemas/notificationMutes';
-import { dontShowAgain } from './notificationMutes.client';
+import { dontShowAgain, type DontShowAgainRequest } from './notificationMutes.client';
 import { NOTIFICATION_HISTORY_PATH } from '~/utils/notificationDestination';
 import { isSystemNotification, notificationCategory, notificationEmoji, notificationHeadline, notificationHref, type NotificationItem } from './notificationCore';
 
@@ -59,4 +59,23 @@ export const notificationRowFields = (item: NotificationItem, mutes: readonly No
 export const turnOffNotification = (item: NotificationItem): void => {
 	const { actor, text } = notificationHeadline(item);
 	dontShowAgain({ key: notificationIdentity(item), label: actor ? `${actor} ${text}` : text, actorName: actor });
+};
+
+/**
+ * What the "Don't show again" link of a push banner does (/notifications?dontShowAgain=<id>).
+ * `item` is the viewer's own notification with that id, read from the server:
+ * none means the id is unknown or another account's. A link never turns
+ * anything off by itself: it asks, because anyone can send a link.
+ */
+export const dontShowAgainFromLink = (
+	item: NotificationItem | null | undefined,
+	muted: (key: NotificationMuteKey) => boolean
+): { kind: 'missing' } | { kind: 'off'; label: string } | { kind: 'ask'; request: DontShowAgainRequest } => {
+	if (!item) return { kind: 'missing' };
+	const key = notificationIdentity(item);
+	const { actor, text } = notificationHeadline(item);
+	const label = actor ? `${actor} ${text}` : text;
+	if (muted(key)) return { kind: 'off', label };
+	if (!canTurnOff(key)) return { kind: 'missing' };
+	return { kind: 'ask', request: { key, label, actorName: actor, confirm: true } };
 };

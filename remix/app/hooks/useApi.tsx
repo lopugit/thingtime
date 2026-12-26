@@ -63,6 +63,7 @@ import { THEME_CAPABILITY_REQUIREMENTS } from '~/theme/capabilities';
 import { VIEW_STATS_REQUIREMENTS } from '~/utils/viewReporting';
 import { PREVIEW_RETENTION_REQUIREMENTS } from '~/api/utils/ciControl/previewRetentionCore';
 import { requireActiveThingtimeCapability, requireThingtimeCapability, type CapabilityTransport } from '~/api/utils/capabilities/requireCapability.client';
+import { DONT_SHOW_AGAIN_LINK_REQUIREMENTS } from '~/utils/notificationDestination';
 import { FEATURE_LIMIT_FIELDS } from '~/api/utils/subscriptions/featureLimits';
 import { TIER_ALLOWANCE_FIELDS } from '~/api/utils/subscriptions/tierCatalog';
 import { requireSubspaceImagePresentation } from '~/utils/subspaceMediaCapabilities';
@@ -2193,7 +2194,7 @@ export function useApi() {
     },
     notifications: {
       list: useCallback(async (args?: Record<string, unknown>) => {
-        if (args?.history) await requireThingtimeCapability('api.notifications-list', '1.4.0');
+        if (args?.history) await requireThingtimeCapability('api.notifications-list', args.id ? DONT_SHOW_AGAIN_LINK_REQUIREMENTS['api.notifications-list'] : '1.4.0');
         return getJson(`/api/v1/notifications${toQuery(args)}`);
       }, []),
       markRead: useCallback(

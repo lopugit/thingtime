@@ -21,7 +21,21 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   cover a marker. The marker that stands for several can have a name of its own
   now, and a name that scrolls no longer moves the map (`api.webpages-resolve`
   1.50.0, template schema 1.26.0). — Claude (AI)
+- 2026-12-26: **Push banners on iPhone and iPad have "Don't show again".** Pull
+  down or hold a banner and choose it. The app opens on a small dialog that asks
+  first: Turn off or Cancel for a message from the app, and the usual tick boxes
+  for one from a person. The same link, `/notifications?dontShowAgain=<id>`, works
+  in any browser for the account that got the notification, and does nothing for
+  anyone else (`api.notifications-list` 1.13.0, `api.notifications-devices`
+  1.4.0). It needs the next iPhone app release; Apple Watch banners do not have
+  it yet. — Claude (AI)
 
+  line to it. A name moves at most a quarter of the map's shorter side and never
+  out of the map. Where the map has no room names overlap each other before they
+  cover a marker; with many large names that is most of them. The marker that
+  stands for several can have a name of its own now, and a name that scrolls no
+  longer moves the map (`api.webpages-resolve` 1.50.0, template schema 1.26.0).
+  — Claude (AI)
 - 2026-12-26: **The sign-in page for an AI app says when it is finished, and a
   connected account keeps its ID.** After you approve or cancel, the page said
   "Authorizing…" for ever when the app's address left the tab open. It now says
