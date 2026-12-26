@@ -26,11 +26,15 @@ before(async () => {
 const solverTest = (name: string, run: (t: TestContext) => Promise<void>) => test(name, { skip: present ? false : `no solver at ${SOLVER.module} yet` }, run);
 
 const solve = (input: ScheduleInput, plan?: unknown) => optimize('owner-1', { operation: 'optimize', costSource: 'straight', ...input }, async () => assert.fail('no provider call'), undefined, undefined, plan);
+// The search also stops at a time limit, which a busy machine can reach, and then two plans of one request can differ.
+// The held clock only works in this process, and a route of some size is otherwise planned in a thread.
+const holdClock = (t: TestContext) => { t.mock.method(Date, 'now', () => 0); };
+const here = async (_owner: string, work: RouteWork) => calculateRoute(work, createWorkGuard({ holdMs: HOST_RUN_MS }));
 /** Solves, and holds the answer to every hard constraint and to what the reply promises to add. */
-const solved = async (input: ScheduleInput, { tiers = false, label = '' } = {}) => {
-	const plan = await solve(input);
+const solved = async (input: ScheduleInput, { tiers = false, label = '', planner = undefined as unknown } = {}) => {
+	const plan = await solve(input, planner);
 	// The best place of a stop is the one in the plan without `fill`.
-	const references = tiers ? await solveReferences({ ...input, ...(input.days ? { days: { ...input.days, fill: undefined } } : {}) }, solve) : undefined;
+	const references = tiers ? await solveReferences({ ...input, ...(input.days ? { days: { ...input.days, fill: undefined } } : {}) }, request => solve(request, planner)) : undefined;
 	const found = verifySchedulePlanIndependently(input, plan, { references });
 	assert.deepEqual(found, [], explainViolations(found, input, plan, label, references));
 	assert.ok(!plan.days?.length || plan.days.at(-1)!.stopIds.length, `${label}: no empty days at the end`);
@@ -206,10 +210,7 @@ solverTest('between two dated stops the higher level gets the room', async () =>
 });
 
 solverTest('the same request gives the same plan', async t => {
-	// The search also stops at a time limit, which a busy machine can reach. The held clock only works in this
-	// process, and a route of this size is otherwise planned in a thread.
-	t.mock.method(Date, 'now', () => 0);
-	const here = async (_owner: string, work: RouteWork) => calculateRoute(work, createWorkGuard({ holdMs: HOST_RUN_MS }));
+	holdClock(t);
 	for (let seed = 1; seed <= 5; seed++) {
 		const input = randomInput(seed, 30, 6);
 		assert.deepEqual(await solve(structuredClone(input), here), await solve(input, here), `seed ${seed}`);
@@ -248,15 +249,21 @@ solverTest('days that stay: a line away from the start, the last day back, and t
 	}
 });
 
-solverTest('days that stay keep every hard constraint on random requests', async () => {
+solverTest('days that stay keep every hard constraint on random requests', async t => {
+	holdClock(t);
+	let passed = 0;
 	for (let seed = 1; seed <= 30; seed++) {
 		const input = randomInput(seed, 4 + seed % 22, 2 + seed % 6);
+		// Some have half an hour on every other day: often too short for the drive home, and day 1 is not listed.
+		if (seed % 6 === 3) input.days!.dates = input.days!.dates!.map((entry, at) => at % 2 ? { date: typeof entry === 'string' ? entry : entry.date, dayEnd: '08:30', breakMinutes: 0 } : entry);
 		const days = { ...input.days!, continueFromLastStop: seed % 3 ? true : [0, 2, 3, 40], ...(seed % 2 ? { fill: 'front' as const } : {}), ...(seed % 5 ? {} : { returnToStart: false }), ...(seed % 4 ? {} : { dayStart: undefined, dayEnd: undefined, windows: [{ start: '08:00', end: '12:00' }, { start: '13:00', end: '18:00' }], dates: input.days!.dates!.map(entry => typeof entry === 'string' ? entry : entry.date) }) };
 		// Further apart than in the other tests, so it matters where a day starts.
 		const stops = input.stops.map(stop => ({ ...stop, coordinates: [10 + (stop.coordinates[0] - 10) * 3, stop.coordinates[1] * 3] as [number, number] }));
 		const priorityMode = (['tiered', 'prefer', 'tiered'] as const)[seed % 3];
-		await solved({ ...input, stops, priorityMode, priorityTolerance: priorityMode === 'tiered' ? input.priorityTolerance : undefined, days }, { tiers: priorityMode === 'tiered', label: `seed ${seed}` });
+		const plan = await solved({ ...input, stops, priorityMode, priorityTolerance: priorityMode === 'tiered' ? input.priorityTolerance : undefined, days }, { tiers: priorityMode === 'tiered', label: `seed ${seed}`, planner: here });
+		if (seed % 6 === 3) passed += plan.days!.filter((day, at) => at === 1 && !day.stopIds.length && day.from && plan.days![at + 1]?.from === day.from).length;
 	}
+	assert.ok(passed > 0, `${passed} days are too short for the drive home`);
 });
 
 solverTest('random requests protect each level from the ones below', async () => {

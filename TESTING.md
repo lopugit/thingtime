@@ -18879,6 +18879,10 @@ separate from deterministic discovery/lease tests.
   leaves from there, day 2 drives back and day 3 starts at the start point again.
   When all stops fit in two days, day 1 drives back although it is listed. With
   `false`, or without the field, the reply is the same as before.
+- [ ] Optimize with `days.continueFromLastStop:[0]` and a day 1 of 45 minutes, all
+  stops more than 45 minutes from the start point (`test:maps`): every stop is
+  placed, day 1 has no leg and day 2 has `from` with the last stop of day 0. With an
+  empty day 2 of normal hours, the drive home is on day 2 and day 3 starts at home.
 - [ ] Optimize with `days.fill:'front'` (`test:maps`): no stop of a later day fits
   into an earlier day with work, there are never more days than without it, and
   without the field, or with `driving`, the reply is the same as before.

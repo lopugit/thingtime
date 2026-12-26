@@ -1285,6 +1285,10 @@ stop and the next one starts there. In `routeDays.ts` such days are `chained`:
 all of them, and `wedge()` cuts a day in two for a stop too far away for a day
 there and back. Without the field that code does not run.
 
+`api.maps` 1.11.1 goes on past an empty day that is too short for the drive home,
+instead of ending the plan there: `startAfter()` in `routeDays.ts` has the rule, and
+`planAll()` plans a level again with `passes` on when stops were left out.
+
 `api.maps` 1.11.0 adds the operation `lines`: road lines, distance and duration for
 paths that are already in order, such as the days of a saved plan. `mapboxLines()`
 in `mapbox.ts` validates the paths and calls `roadLines()`, the helper `optimize`
