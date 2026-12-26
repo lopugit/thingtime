@@ -103,9 +103,12 @@ function replay(input: ScheduleInput, plan: SchedulePlan, travel: Travel) {
 		const allowed = workingDay(input, day);
 		let clock = run.start ? toSeconds(run.start) : allowed?.start ?? 0;
 		const leaves = from;
-		// The last day with visits always ends as `returnToStart` says.
-		const stays = day < lastUsed && (continued === true || (Array.isArray(continued) && continued.includes(day)));
 		let at = from.coordinates;
+		const needed = returns ? travel(at, home.coordinates) : 0;
+		// Nobody drives home on an empty day that is too short for it: the next day goes on from the same stop.
+		const short = !run.stopIds.length && !!allowed && !(allowed.windows ?? [allowed]).some(({ start, end }) => start + needed <= end + 1e-3);
+		// The last day with visits always ends as `returnToStart` says.
+		const stays = day < lastUsed && (short || continued === true || (Array.isArray(continued) && continued.includes(day)));
 		/** When something of this length begins: in the first working window with room for it. */
 		const begin = (needed: number) => {
 			const window = allowed?.windows?.find(({ start, end }) => Math.max(clock, start) + needed <= end + 1e-3);
