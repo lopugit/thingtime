@@ -22,6 +22,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   now, and a name that scrolls no longer moves the map (`api.webpages-resolve`
   1.50.0, template schema 1.26.0). — Claude (AI)
 
+- 2026-12-26: **The sign-in page for an AI app says when it is finished, and a
+  connected account keeps its ID.** After you approve or cancel, the page said
+  "Authorizing…" for ever when the app's address left the tab open. It now says
+  that Thingtime approved the request, to go back to the app, and that the tab
+  can be closed; an app address also gets a link to open the app again. The same
+  person on the same origin now gets the same connected account ID after each
+  new sign-in, so a chat that kept the ID still works. Connections made earlier
+  keep theirs (`chatgpt.oauth` 1.17.0, `chatgpt.connections` 2.2.0,
+  `api.chatgpt-oauth-authorize` 1.7.1, `api.chatgpt-oauth-token` 1.2.0). — Claude (AI)
 - 2026-12-26: **Lopu's confirm card says again when an Action can delete things.**
   The words went away in September, when every Action started to ask first. They
   also cover an Action that runs another one (`api.lopu-chats-reply` 1.30.1). The

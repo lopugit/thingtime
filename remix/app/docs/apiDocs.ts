@@ -1687,7 +1687,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ]
   }),
   endpoint({
-    id: 'chatgpt-oauth-authorize', contractVersion: '1.7.0', featureVersion: '1.7.0',
+    id: 'chatgpt-oauth-authorize', contractVersion: '1.7.1', featureVersion: '1.7.1',
     group: 'integrations',
     title: 'ChatGPT OAuth authorization',
     endpoint: CHATGPT_AUTHORIZE_PATH,
@@ -1699,7 +1699,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     steps: [
       'Let ChatGPT, Codex or Claude open this endpoint with its OAuth parameters and sign in with the existing Thingtime SSO page when prompted.',
       'Review the default read/write-all connection with private agent reporting in the open Advanced settings, untick any access rule to narrow it, or add another approved account.',
-      'The page sends an explicit completion request, reports any server-side error in place, then deliberately navigates to the registered callback with a short-lived code and original state.'
+      'The page sends an explicit completion request, reports any server-side error in place, then deliberately navigates to the registered callback with a short-lived code and original state.',
+      'Since 1.7.1 the page then shows a finished state: Thingtime has approved (or cancelled) the request, go back to the app, and the tab can be closed. A callback that belongs to an app also gets a link that opens the app again. The page does not say the app is connected, because the app still has to exchange the code.'
     ],
     requestExamples: [
       {
@@ -1768,13 +1769,13 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ]
   }),
   endpoint({
-    id: 'chatgpt-oauth-token', contractVersion: '1.1.0', featureVersion: '1.1.0',
+    id: 'chatgpt-oauth-token', contractVersion: '1.2.0', featureVersion: '1.2.0',
     group: 'integrations',
     title: 'ChatGPT OAuth token exchange',
     endpoint: CHATGPT_TOKEN_PATH,
     summary: 'Exchange an OAuth code or rotate a refresh credential for an MCP-only bridge credential.',
     detail:
-      'For `grant_type=authorization_code`, POST code, client_id, redirect_uri, resource, and code_verifier. The code is one-use and bound atomically to the exact client, callback, resource, and S256 verifier. A `thingtime offline_access` authorization also returns a single-use rotating refresh token. For `grant_type=refresh_token`, POST refresh_token and client_id, plus the same resource when supplied; the token is consumed atomically and replaced. A supplied refresh scope must match the original scope set. Independent consented permissions are returned in `scope` on code exchange and refresh; a revoked underlying permission is not renewed. Success returns a non-expiring, server-revocable bridge access token that only works at the ChatGPT MCP gateway; it cannot authenticate any other Thingtime API route and contains no underlying personal access token. Since it does not expire, `expires_in` is omitted.',
+      'For `grant_type=authorization_code`, POST code, client_id, redirect_uri, resource, and code_verifier. The code is one-use and bound atomically to the exact client, callback, resource, and S256 verifier. A `thingtime offline_access` authorization also returns a single-use rotating refresh token. For `grant_type=refresh_token`, POST refresh_token and client_id, plus the same resource when supplied; the token is consumed atomically and replaced. A supplied refresh scope must match the original scope set. Independent consented permissions are returned in `scope` on code exchange and refresh; a revoked underlying permission is not renewed. Success returns a non-expiring, server-revocable bridge access token that only works at the ChatGPT MCP gateway; it cannot authenticate any other Thingtime API route and contains no underlying personal access token. Since it does not expire, `expires_in` is omitted. Since 1.2.0 the connected account ID that the MCP tools return is derived from the person and the account origin, so the same person on the same origin gets the same ID after each new sign-in; connections made earlier keep their ID.',
     auth: { mode: 'none', description: 'The one-time code, exact binding, and PKCE verifier are the public-client proof.' },
     methods: ['POST'],
     steps: ['Verify state and issuer at the callback.', 'Exchange with the original S256 verifier.', 'Store only the returned bridge credential and, when issued, replace the previous refresh credential atomically.'],
