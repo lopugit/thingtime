@@ -11,7 +11,7 @@ const inspected: any[] = [];
 let programHash = 'one';
 mock.module('../actions/execute', { namedExports: { runAction: run, inspectActionProgram: async (viewer: any, reference: string) => {
   inspected.push({ viewer, reference });
-  return readable ? { ok: true, id: 'action', name: 'Read workspace', actionKey: 'read', runtime: 'browser', inputs, effects: { reads: ['data'] }, hash: programHash } : { ok: false, status: 404, error: 'No runnable action matches' };
+  return readable ? { ok: true, id: 'action', name: 'Read workspace', actionKey: 'read', runtime: 'browser', inputs, effects: { reads: ['data'], creates: [], updates: [], deletes: false, invokes: [] }, hash: programHash } : { ok: false, status: 404, error: 'No runnable action matches' };
 } } });
 mock.module('../things/things', { namedExports: {
   createThing: async (ownerId: string, input: any) => { provenance.push(timelineMutationContext(ownerId)); writes.push(input); return { ok: true, doc: input }; },

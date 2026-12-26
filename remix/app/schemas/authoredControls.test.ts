@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { OVERLAY_PADDING_REQUIREMENTS, usesOverlayPadding, MARKER_OVERLAP_ORDER_REQUIREMENTS, usesMarkerOverlapOrder, AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings, usesMarkerOverlap } from './authoredControls';
+import { MARKER_LABEL_PLACE_REQUIREMENTS, usesMarkerLabelPlace, OVERLAY_PADDING_REQUIREMENTS, usesOverlayPadding, MARKER_OVERLAP_ORDER_REQUIREMENTS, usesMarkerOverlapOrder, AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings, usesMarkerOverlap } from './authoredControls';
 import { sanitizeActionCrystal, sanitizeWebpageBlocks } from './registry';
 import { validateRunInputs } from '../api/utils/actions/actionInputs';
 import { capabilitySatisfies } from '../api/utils/capabilities/capabilityContract';
@@ -129,6 +129,19 @@ test('grid order and hidden labels on a map are saved and need a runtime that kn
 	assert.equal(capabilitySatisfies('1.41.0', minimum), true);
 	assert.equal(capabilitySatisfies('1.50.0', minimum), true);
 	assert.equal(capabilitySatisfies('2.0.0', minimum), false);
+});
+
+test('placed labels on a map are saved as written and need a runtime that places them', () => {
+	const label = { id: 'name', type: 'element', tag: 'span', part: 'overlap', props: { 'data-tt-map-overlap-label': 'true' }, text: '{markerGroup.count}' };
+	const props = { markerOverlap: 'group', markerOverlapLabels: 'place' };
+	const saved = sanitizeWebpageBlocks([{ id: 'map', type: 'element', tag: 'tt-mapbox', props, children: [label] }]);
+	assert.equal(saved.ok, true);
+	if (saved.ok) { assert.deepEqual(saved.blocks[0].props, props); assert.deepEqual(saved.blocks[0].children?.[0].props, label.props); }
+	assert.equal(usesMarkerLabelPlace([{ tag: 'tt-mapbox', props }]), true);
+	for (const value of ['hide', 'show']) assert.equal(usesMarkerLabelPlace([{ tag: 'tt-mapbox', props: { ...props, markerOverlapLabels: value } }]), false, value);
+	assert.equal(usesMarkerOverlapOrder([{ tag: 'tt-mapbox', props }]), true, 'and the runtime that knows the option');
+	const minimum = MARKER_LABEL_PLACE_REQUIREMENTS['api.webpages-resolve'];
+	for (const [actual, fits] of [['1.49.0', false], ['1.50.0', true], ['1.60.0', true], ['2.0.0', false]] as const) assert.equal(capabilitySatisfies(actual, minimum), fits, actual);
 });
 
 test('overlayPadding on a map is saved as written and needs a runtime that knows it', () => {

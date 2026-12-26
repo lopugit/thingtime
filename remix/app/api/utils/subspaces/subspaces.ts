@@ -20,11 +20,12 @@ import { prepareAttachmentCascadeForThing } from '../attachments/attachments';
 import { randomUUID } from 'node:crypto';
 
 import { getThingsCollection } from '../mongodb/collections';
+import { isCustomMongoEndpointActive } from '../mongodb/endpoint';
 import { thingUniqueKey, thingUniqueKeyFilter } from '../mongodb/uniqueKeys';
 import { deleteAccountedThing, insertAccountedThing, updateAccountedThing, updateAccountedThings, withAccountedThingsTransaction } from '../storage/accountedThings';
 import { StorageMutationError } from '../storage/storageCore';
 import { findUserByUsername } from '../auth/users';
-import { emitNotification, emitNotificationsBulk } from '../notifications/notifications';
+import { emitNotification as sendNotification, emitNotificationsBulk as sendNotificationsBulk } from '../notifications/notifications';
 import {
 	COLLECTION_SCHEMA_VERSIONS,
 	MAX_SUBSPACE_REPORT_REPORTERS_LISTED,
@@ -134,6 +135,15 @@ import {
 	type SubspaceRemovalReason,
 	type SubspaceRule
 } from './subspaceCore';
+
+// The rows of a selected database are the caller's own: whoever they name as a
+// member, moderator or author must not be rung on the home side.
+const emitNotification: typeof sendNotification = async (...args) => {
+	if (!isCustomMongoEndpointActive()) await sendNotification(...args);
+};
+const emitNotificationsBulk: typeof sendNotificationsBulk = async (...args) => {
+	if (!isCustomMongoEndpointActive()) await sendNotificationsBulk(...args);
+};
 
 export type { SubspaceMembership } from './gate';
 

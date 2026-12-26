@@ -14,7 +14,7 @@ import { SHELL_COMMANDS, SHELL_PREFERENCES } from '../components/Shell/shellComm
 // type, default and example an author needs is here, so nobody has to read a
 // minified bundle to find them.
 
-export const TEMPLATE_SCHEMA_VERSION = '1.25.0';
+export const TEMPLATE_SCHEMA_VERSION = '1.26.0';
 export const TEMPLATE_SCHEMA_PATH = '/docs/template-schema.json';
 
 const scopePath = { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z0-9_-]+)*$', description: 'A dotted scope path: an argument (pageSize), page state (query.limit), a source result (result.items), a row value (item.price) or a $ui value.' };
@@ -230,7 +230,7 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 		},
 		ttMapboxProps: {
 			type: 'object',
-			description: 'Schema 1.15.0. Camera, tap, line and marker-order props of tt-mapbox; every value may be a binding. fitPadding and onMapClick need api.webpages-resolve 1.34.0. Schema 1.16.0: the children of a tt-mapbox node inside a Component are its marker, drawn once per point with point, item, markerGroup and map in scope; without children the map shows default pins. Schema 1.19.0: markerOverlap, and a child with part "overlap" that draws the marker standing for several. Schema 1.20.0: markerOverlapOrderPath and markerOverlapLabels. Schema 1.21.0: percentages in fitPadding. Schema 1.24.0: overlayPadding. Other map props: /docs/builder.',
+			description: 'Schema 1.15.0. Camera, tap, line and marker-order props of tt-mapbox; every value may be a binding. fitPadding and onMapClick need api.webpages-resolve 1.34.0. Schema 1.16.0: the children of a tt-mapbox node inside a Component are its marker, drawn once per point with point, item, markerGroup and map in scope; without children the map shows default pins. Schema 1.19.0: markerOverlap, and a child with part "overlap" that draws the marker standing for several. Schema 1.20.0: markerOverlapOrderPath and markerOverlapLabels. Schema 1.21.0: percentages in fitPadding. Schema 1.24.0: overlayPadding. Schema 1.26.0: markerOverlapLabels "place", and a label in the part "overlap" child. Other map props: /docs/builder.',
 			properties: {
 				fitBounds: { type: 'boolean', default: true, description: 'Move the camera to show every point and the route.' },
 				fitPadding: {
@@ -270,7 +270,7 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 				markerOrderPath: { type: 'string', pattern: '^(point|item)(\\.[A-Za-z0-9_-]+)+$', description: 'Path of a number in {point,item}; higher draws on top. Unset counts as 0, true as 1.', examples: ['item.zIndex', 'point.selected'] },
 				markerOverlap: { enum: ['allow', 'group'], default: 'allow', description: 'group: markers that would cover each other become one marker with their number, tied to a grid of the markers themselves. A direct child of the map with part: "overlap" draws that marker, with markerGroup { count, selected, members, rows, first, last } in scope. Needs api.webpages-resolve 1.39.0. See /docs/builder/map-marker-overlap.' },
 				markerOverlapOrderPath: { type: 'string', pattern: '^(point|item)(\\.[A-Za-z0-9_-]+)+$', description: 'With markerOverlap "group": path in {point,item} of the value that orders the markers in a grid, and markerGroup.members, rows, first and last. Two numbers compare by value, anything else as text with whole numbers in it compared by value; markers without a value come last. Unset: the order of the points. Needs api.webpages-resolve 1.41.0.', examples: ['item.position', 'point.markerLabel'] },
-				markerOverlapLabels: { enum: ['show', 'hide'], default: 'show', description: 'With markerOverlap "group". hide: the element with data-tt-map-overlap-label in each marker, positioned absolutely, is hidden where it would cover a marker, a fixed marker, a grid or another label. Pointing at, focusing or selecting the marker (point.selected) shows it. Needs api.webpages-resolve 1.41.0.' }
+				markerOverlapLabels: { enum: ['show', 'hide', 'place'], default: 'show', description: 'With markerOverlap "group". hide: the element with data-tt-map-overlap-label in each marker, positioned absolutely, is hidden where it would cover a marker, a fixed marker, a grid or another label. Pointing at, focusing or selecting the marker (point.selected) shows it. Needs api.webpages-resolve 1.41.0. place (schema 1.26.0): every label shows. One that would cover a marker, a fixed marker, a grid, a map control or an earlier label moves to a free place around its marker, inside overlayPadding, else fitPadding, else the map, and a line (.tt-map-overlap-label-tie) ties it to the marker. It moves at most a quarter of the shorter side of that area, or as far as the eight places beside its marker need, and never out of the map. Without a free place it shows where it covers least, which can be on another label, and its marker has data-label="crowded" instead of "placed". The map moves it with the CSS translate property, so set no translate in its inline style. With hide and place a label inside the part "overlap" child belongs to the fixed marker; put no control in it. Needs api.webpages-resolve 1.50.0. See /docs/builder/map-marker-overlap.' }
 			}
 		},
 		ttStyleProps: {

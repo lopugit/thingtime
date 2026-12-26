@@ -170,7 +170,7 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
   for (const feature of ['api.oauth-desktop-authorize', 'api.oauth-token']) {
     assert.equal(manifest.features[feature]?.version, feature === 'api.oauth-desktop-authorize' ? '1.4.0' : '1.2.0');
   }
-	assert.equal(manifest.features['api.webpages-resolve']?.version, '1.49.0');
+	assert.equal(manifest.features['api.webpages-resolve']?.version, '1.50.0');
 
 	assert.equal(manifest.features['api.actions-run']?.version, '1.57.0');
 	assert.equal(manifest.features['api.things-fork']?.version, '1.11.4');
@@ -373,7 +373,7 @@ test('the Lopu catalog family publishes its verified-provider-key minor updates'
   // 1.8.0: POST { direct: true } opens the fixed 1:1 Lopu chat
   assert.equal(manifest.features['api.lopu-chats']?.version, '1.9.1');
   assert.equal(manifest.features['api.lopu-chats-update']?.version, '1.7.1');
-  assert.equal(manifest.features['api.lopu-chats-reply']?.version, '1.30.0');
+  assert.equal(manifest.features['api.lopu-chats-reply']?.version, '1.30.1');
   // verified access + credits (design note "Lopu verified access, usage accounting and credits")
   for (const feature of ['api.admin-users-lopu-access', 'api.settings-lopu-access', 'api.lopu-account', 'api.lopu-account-history', 'api.lopu-account-topup-request', 'api.admin-lopu-accounts', 'api.admin-lopu-credits']) {
     // history 1.1.0: usage rows may carry surface model-check (additive)
@@ -386,7 +386,7 @@ test('historical Lopu receipts advertise a compatible reply patch on both manife
     thingtimeCapabilityManifest('https://thingtime.test').features['api.lopu-chats-reply'].version,
     createApiCapabilitiesManifest().features['api.lopu-chats-reply']
   ]) {
-    assert.equal(version, '1.30.0');
+    assert.equal(version, '1.30.1');
     assert.equal(capabilitySatisfies(version, '1.6.0'), true);
     assert.equal(capabilitySatisfies(version, '1.6.1'), true);
     assert.equal(capabilitySatisfies('1.6.0', '1.6.1'), false);
@@ -652,7 +652,7 @@ test('sync upload provenance clients require compatible contracts on the selecte
 test('editable media containers require compatible element storage contracts on both manifests', () => {
  const generated=createApiCapabilitiesManifest();
  const runtime=thingtimeCapabilityManifest('https://media.test');
- for(const [feature,minimum] of [['api.things','1.94.0'],['api.things-update','1.49.0'],['api.webpages-resolve','1.49.0'],['api.webpages-suites-install','1.8.1']]) {
+ for(const [feature,minimum] of [['api.things','1.94.0'],['api.things-update','1.49.0'],['api.webpages-resolve','1.50.0'],['api.webpages-suites-install','1.8.1']]) {
 
 
 

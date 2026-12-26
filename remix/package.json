@@ -103,7 +103,7 @@
     "test:connector-settings:acceptance": "node scripts/connector-settings-acceptance.mjs",
     "test:chatgpt": "node --import tsx --test app/api/utils/chatgpt/*.test.ts",
     "test:commander": "node --import tsx --test app/components/Commander/*.test.ts",
-    "test:collections": "node --import tsx --test app/api/utils/mongodb/*.test.ts && node --experimental-test-module-mocks --import tsx --test app/api/utils/mongodb/indexCollectionsLifecycle.test.mts app/api/utils/mongodb/indexAdminRecovery.test.mts",
+    "test:collections": "node --import tsx --test app/api/utils/mongodb/*.test.ts && node --experimental-test-module-mocks --import tsx --test app/api/utils/mongodb/selectedEndpoint.test.mts app/api/utils/mongodb/indexCollectionsLifecycle.test.mts app/api/utils/mongodb/indexAdminRecovery.test.mts",
     "verify:relationship-indexes": "node --import tsx scripts/verify-relationship-indexes.mts",
     "verify:poll-unique-keys": "node --import tsx scripts/verify-poll-unique-keys.ts",
     "test:authored-controls:browser": "node scripts/authored-controls.browser.mjs",

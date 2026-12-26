@@ -39,7 +39,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { ObjectId, type Binary } from 'mongodb';
 
 import { getHomeThingsCollection, getThingsCollection, getUsersCollection, ensureThingAclWriteFence, withMongoTransaction } from '../mongodb/collections';
-import { isCustomMongoEndpointActive } from '../mongodb/endpoint';
+import { getActiveMongoEndpoint, isCustomMongoEndpointActive } from '../mongodb/endpoint';
 import { legacyThingReadsRequired } from '../mongodb/legacyThingLayout';
 import { findUserByUsername, pushUserRecentReaction, unpackSecure, projectProfilePresentation } from '../auth/users';
 import type { ImagePresentation } from '../../../components/Media/imagePresentation';
@@ -3727,20 +3727,21 @@ export const canViewInherited = async (
 };
 
 // Coalesces every read-fence proof requested in one tick (a listing page's
-// canViewInherited fan-out) into one grant query per token — never N+1.
+// canViewInherited fan-out) into one grant query per token and database — never N+1.
 const pendingTokenReads = new Map<string, { docs: ThingDoc[]; promise: Promise<void> }>();
 const proveTokenRead = async (doc: ThingDoc, viewer: Viewer): Promise<boolean> => {
   const tokenId = tokenReadFenceOf(viewer);
   if (!tokenId) return true;
   if (doc.tokenAclGeneration === undefined || tokenReadProven(doc, tokenId)) return tokenReadProven(doc, tokenId);
-  let batch = pendingTokenReads.get(tokenId);
+  const batchKey = `${tokenId} ${getActiveMongoEndpoint()?.url ?? ''}`;
+  let batch = pendingTokenReads.get(batchKey);
   if (!batch) {
     const created = { docs: [] as ThingDoc[] } as { docs: ThingDoc[]; promise: Promise<void> };
     created.promise = Promise.resolve().then(async () => {
-      pendingTokenReads.delete(tokenId);
+      pendingTokenReads.delete(batchKey);
       await prepareTokenReadGrants(await getThingsCollection(), created.docs, viewer);
     });
-    pendingTokenReads.set(tokenId, created);
+    pendingTokenReads.set(batchKey, created);
     batch = created;
   }
   batch.docs.push(doc);

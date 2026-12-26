@@ -5,6 +5,9 @@
 // (scripts/map-marker-overlap.browser.tsx); no token or network.
 // Usage: npm run test:map-marker-overlap:browser -- [screenshot directory]
 //   MARKER_OVERLAP_TABLE=1 also prints frame times for 110 and 500 markers.
+//   MARKER_OVERLAP_ONLY=place runs the placed names alone; with a screenshot
+//   directory it also saves their pictures there as before-<width>.jpg ("hide")
+//   and after-<width>.jpg ("place").
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -35,11 +38,18 @@ const page0 = `<!doctype html><title>Map marker overlap</title><meta name="viewp
 	.pin { display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0 6px; border: 2px solid #fff; border-radius: 16px; color: #fff; font: 600 13px system-ui; cursor: pointer; }
 	.draft { width: 70px; } .plain { box-sizing: border-box; } .plain:hover { outline: 2px solid; }
 	.pin { position: relative; } .name { position: absolute; top: calc(100% + 3px); left: 50%; translate: -50% 0; padding: 0 6px; border-radius: 7px; background: var(--tt-card, #fff); color: var(--tt-ink, #16161a); box-shadow: 0 0 0 1px var(--tt-border, #dcdce2); font: 600 11px/17px system-ui; white-space: nowrap; }
+	.name.box { box-sizing: border-box; width: 180px; height: 56px; padding: 2px 8px; text-align: left; overflow: hidden; } .name.box > * { display: block; overflow: hidden; text-overflow: ellipsis; }
+	.set { position: relative; display: block; } .name.tall { width: 120px; max-height: 38px; overflow: auto; white-space: normal; text-align: left; }
 	.mapboxgl-control-container > div { position: absolute; z-index: 2; pointer-events: none; } .mapboxgl-ctrl { pointer-events: auto; background: var(--tt-card, #fff); font: 11px/18px system-ui; padding: 0 5px; }
 	.mapboxgl-ctrl-top-right { top: 10px; right: 10px; } .mapboxgl-ctrl-bottom-right { right: 0; bottom: 0; } .mapboxgl-ctrl:has(button) { padding: 0; border-radius: 4px; box-shadow: 0 0 0 2px #0002; } .mapboxgl-ctrl button { display: block; width: 29px; height: 29px; border: 0; background: none; color: inherit; font-size: 18px; }
 	[aria-label="Places"] { overflow: hidden; } .pin[aria-label^="Address"] { min-width: 14px; height: 14px; padding: 0; }
 </style><div id="root"></div><script type="module" src="/fixture.js"></script>`;
 let browser, server;
+const done = async () => {
+	await browser?.close();
+	server?.close();
+	await rm(scratch, { recursive: true, force: true });
+};
 try {
 	await esbuild.build({
 		entryPoints: [join(root, 'scripts/map-marker-overlap.browser.tsx')], bundle: true, format: 'esm', platform: 'browser', target: 'esnext', outfile: join(scratch, 'fixture.js'),
@@ -68,14 +78,14 @@ try {
 	if (shots) await mkdir(shots, { recursive: true });
 	browser = await loadPlaywright().chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}), args: process.env.CI_NO_SANDBOX || process.getuid?.() === 0 ? ['--no-sandbox'] : [] });
 	const errors = [];
-	const sizes = { desktop: { width: 1280, height: 720 }, phone: { width: 360, height: 780 } };
+	const sizes = { desktop: { width: 1280, height: 720 }, phone: { width: 360, height: 780 }, tablet: { width: 768, height: 1024 }, wide: { width: 1440, height: 900 } };
 	const open = async (query, size = 'desktop', options = {}) => {
 		const context = await browser.newContext({ viewport: sizes[size], serviceWorkers: 'block', ...options });
 		const page = await context.newPage();
 		page.setDefaultTimeout(30_000);
 		page.on('pageerror', (error) => errors.push(error.message));
 		await page.goto(`${origin}/p/overlap?${query}`);
-		await page.waitForFunction(() => window.overlapFixture.points.length === document.querySelectorAll('div[data-tt-map-point] :is(button, .plain)').length);
+		await page.waitForFunction(() => (window.overlapFixture.markers ?? window.overlapFixture.points.length) === document.querySelectorAll('div[data-tt-map-point] :is(button, .plain)').length);
 		await settle(page);
 		return page;
 	};
@@ -107,6 +117,166 @@ try {
 		for (const { grid, members } of sets) for (const member of members)
 			assert.ok(member.left >= grid.left - 1 && member.right <= grid.right + 1 && member.top >= grid.top - 1 && member.bottom <= grid.bottom + 1, `${message}: a member leaves its grid`);
 	};
+
+	// markerOverlapLabels: "place". Every name shows, moved clear of the markers,
+	// the grids, the map's buttons and the other names, and tied to its marker.
+	const labelled = (page) => page.evaluate(() => {
+		const box = (node) => { const { left, top, right, bottom } = node.getBoundingClientRect(); return { left, top, right, bottom }; };
+		return {
+			names: [...document.querySelectorAll('[data-tt-map-overlap-label]')].map((node) => {
+				const owner = node.closest('div[data-tt-map-point], [data-tt-map-overlap]'), set = owner.matches('[data-tt-map-overlap]'), style = getComputedStyle(node);
+				return { name: node.textContent, set, state: owner.dataset.label, inGrid: !!node.closest('.tt-map-overlap-grid'), drawn: style.clipPath === 'none' && style.visibility === 'visible', moved: !!node.style.translate, tie: parseFloat(owner.querySelector(':scope > .tt-map-overlap-label-tie')?.style.width ?? '') || 0, box: box(node), own: box(owner.querySelector(set ? '.tt-map-overlap-marker' : '[data-tt-map-marker-visual]')) };
+			}),
+			ties: document.querySelectorAll('.tt-map-overlap-label-tie').length,
+			controls: [...document.querySelectorAll('.mapboxgl-ctrl')].map(box)
+		};
+	});
+	/** What holds for placed names in any view; returns the counts. */
+	const assertPlaced = async (page, message, { room = false } = {}) => {
+		const drawn = await layout(page), { names, ties, controls } = await labelled(page), { view } = drawn;
+		const free = names.filter(({ inGrid }) => !inGrid), same = (a, b) => Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1 && Math.abs(a.right - b.right) < 1 && Math.abs(a.bottom - b.bottom) < 1;
+		const solid = [...drawn.loose, ...drawn.sets.flatMap(({ fixed, grid, shown }) => (shown ? [fixed, grid] : [fixed])), ...controls];
+		// A marker outside the map keeps its name as drawn; the placer answers for the others.
+		const away = ({ own }) => !meets(own, view), inside = ({ box }) => box.left >= view.left - 1 && box.right <= view.right + 1 && box.top >= view.top - 1 && box.bottom <= view.bottom + 1;
+		const reach = Math.min(view.right - view.left, view.bottom - view.top) / 4;
+		let crowded = 0, onMarker = 0, still = 0, longest = 0;
+		assert.ok(free.length > 0, message);
+		for (const label of free) {
+			assert.ok(['placed', 'crowded'].includes(label.state) && label.drawn, `${message}: ${label.name} shows (${label.state})`);
+			assert.equal(label.tie > 0, label.moved, `${message}: ${label.name} has a tie when it moved, and only then`);
+			if (away(label)) { assert.deepEqual([label.state, label.moved], ['placed', false], `${message}: ${label.name}, outside the map, stays as drawn`); continue; }
+			if (label.moved) assert.ok(inside(label), `${message}: ${label.name} was moved out of the map`);
+			// Its tie is the move and the way from the marker to where the page drew the name.
+			assert.ok(label.tie <= reach + Math.hypot(label.box.right - label.box.left + label.own.right - label.own.left, label.box.bottom - label.box.top + label.own.bottom - label.own.top), `${message}: ${label.name} moved ${label.tie} pixels`);
+			longest = Math.max(longest, label.tie);
+			const covered = solid.filter((other) => !same(other, label.own) && meets(other, label.box));
+			if (label.state === 'crowded') { crowded++; onMarker += covered.length ? 1 : 0; continue; }
+			still += label.moved ? 0 : 1;
+			assert.deepEqual(covered, [], `${message}: ${label.name} covers a marker, a grid or a button`);
+			assert.ok(inside(label), `${message}: ${label.name} leaves the map`);
+		}
+		free.forEach((a, index) => free.slice(index + 1).forEach((b) => assert.ok(!meets(a.box, b.box) || a.state === 'crowded' || b.state === 'crowded' || (away(a) && away(b)), `${message}: ${a.name} and ${b.name} had room and still meet`)));
+		// A name in a grid shows on demand; nothing else is hidden and no tie is left behind.
+		for (const label of names) if (label.inGrid) assert.ok(['hidden', 'selected'].includes(label.state), `${message}: ${label.name} in a grid`);
+		const shown = free.filter((label) => !away(label)).length;
+		assert.equal(ties, free.filter(({ moved }) => moved).length, `${message}: one tie for each moved name`);
+		for (const set of names.filter(({ set }) => set)) assert.ok(set.drawn, `${message}: the name of a fixed marker shows`);
+		if (room) assert.deepEqual([crowded, onMarker], [0, 0], `${message}: there is room for every name`);
+		return { names: shown, sets: drawn.sets.length, still, moved: shown - still - crowded, crowded, onMarker, longest: Math.round(longest) };
+	};
+	const picture = async (page, name) => { if (shots) await page.locator('[aria-label="Places"]').screenshot({ path: join(shots, `${name}.jpg`), type: 'jpeg', quality: 72 }); };
+	const stops = (labels, count = 60) => `named=${count}&overlap=group&labels=${labels}&order=point.markerLabel&controls&setname`;
+	const counts = ({ names, sets, still, moved, crowded, onMarker, longest }) => `${names} names in the map, ${sets} sets: ${still} where the page drew them, ${moved} moved to a free place, ${crowded} without a free place (${onMarker} of those touch a marker), longest tie ${longest} px`;
+	for (const [size, room] of [['phone', false], ['tablet', false], ['desktop', true], ['wide', true]]) {
+		const { width } = sizes[size], name = `placed names at ${width}`;
+		const before = await open(stops('hide'), size), hidden = await labelled(before);
+		await picture(before, `before-${width}`);
+		assert.ok((room || hidden.names.some(({ state, inGrid }) => state === 'hidden' && !inGrid)) && hidden.ties === 0, `${name}: "hide" still hides, and ties nothing`);
+		for (const label of hidden.names) if (label.state === 'hidden') assert.equal(label.drawn, false, `${name}: ${label.name} is hidden`);
+		await before.context().close();
+
+		const page = await open(stops('place'), size);
+		await picture(page, `after-${width}`);
+		assertApart(await layout(page), name);
+		const first = await assertPlaced(page, name, { room });
+		assert.ok(first.names >= 12 && first.sets >= 3 && first.moved > 0, `${name}: ${JSON.stringify(first)}`);
+		console.log(`${name}: ${counts(first)}`);
+		// A small pan moves no name that still has its place.
+		const offsets = async () => new Map((await labelled(page)).names.filter(({ inGrid }) => !inGrid).map(({ name, box, own }) => [name, [Math.round(box.left - own.left), Math.round(box.top - own.top)].join()]));
+		const still = await offsets();
+		await page.evaluate(() => { const { map } = window.overlapFixture; map.jumpTo({ center: [map.center[0] + 3 / map.scale, map.center[1]] }); });
+		await settle(page);
+		await assertPlaced(page, `${name} after a pan`);
+		const jumped = [...await offsets()].filter(([label, at]) => still.get(label) !== at).length;
+		assert.ok(jumped <= first.names / 4, `${name}: ${jumped} of ${first.names} names jumped on a pan of 3 pixels`);
+		// Zooming in and out leaves no name and no tie behind.
+		for (const to of [9.5, 11, 12.5, 10]) { await zoom(page, to); assertApart(await layout(page), `${name} at zoom ${to}`); await assertPlaced(page, `${name} at zoom ${to}`); }
+		// While a gesture zooms no name is placed; they are when it ends.
+		await page.evaluate(async () => {
+			const { map } = window.overlapFixture;
+			map.startZoom();
+			for (let step = 1; step <= 10; step++) { map.step({ zoom: 10 + step / 50 }, step === 10); await new Promise(requestAnimationFrame); }
+		});
+		await settle(page);
+		await assertPlaced(page, `${name} after a gesture`);
+		// Selecting another stop: its name is raised and still chooses first.
+		await page.evaluate(() => { const { points, setPoints } = window.overlapFixture; setPoints(points.map((point, index) => ({ ...point, selected: index === 30 }))); });
+		await settle(page);
+		await assertPlaced(page, `${name} with another stop selected`);
+		const chosen = await page.evaluate(() => { const { label } = window.overlapFixture.points[30]; return { label, loose: !document.querySelector(`.pin[aria-label="${label}"]`).closest('.tt-map-overlap-grid') }; });
+		assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.mapboxgl-canvas-container > [data-tt-map-point][data-selected-label]')].map((node) => [node.querySelector('.pin').getAttribute('aria-label'), getComputedStyle(node).zIndex])), chosen.loose ? [[chosen.label, '9998']] : [], name);
+		// Names that grow are measured and placed again.
+		await page.evaluate(() => { const { points, setPoints } = window.overlapFixture; setPoints(points.map((point) => ({ ...point, label: `${point.label} and more` }))); });
+		await settle(page);
+		await assertPlaced(page, `${name} with longer names`);
+		await page.context().close();
+	}
+	// Names as large as a box of three lines: fewer of them fit.
+	for (const size of ['phone', 'tablet', 'desktop', 'wide']) for (const labels of ['hide', 'place']) {
+		const boxes = await open(`${stops(labels)}&box`, size), { width } = sizes[size];
+		await picture(boxes, `${labels === 'hide' ? 'before' : 'after'}-${width}-boxes`);
+		if (labels === 'place') console.log(`placed boxes of 180 by 56 at ${width}: ${counts(await assertPlaced(boxes, `placed boxes at ${width}`))}`);
+		await boxes.context().close();
+	}
+	// Fewer stops on a phone: room for most names.
+	for (const labels of ['hide', 'place']) {
+		const fewer = await open(stops(labels, 24), 'phone');
+		await picture(fewer, `${labels === 'hide' ? 'before' : 'after'}-360-fewer`);
+		if (labels === 'place') console.log(`placed names, 24 stops at 360: ${counts(await assertPlaced(fewer, 'placed names, 24 stops at 360'))}`);
+		await fewer.context().close();
+	}
+	// The name of a fixed marker scrolls by itself: the map neither zooms nor counts a press.
+	const scroll = await open('named=24&overlap=group&labels=place&order=point.markerLabel&setname=tall', 'desktop');
+	await assertPlaced(scroll, 'a name that scrolls');
+	const list = await scroll.evaluate(() => { const node = document.querySelector('.tt-map-overlap .tall'), { left, top, right, bottom } = node.getBoundingClientRect(); return { x: (left + right) / 2, y: (top + bottom) / 2, scrolls: node.scrollHeight > node.clientHeight, hit: document.elementFromPoint((left + right) / 2, (top + bottom) / 2) === node }; });
+	assert.deepEqual([list.scrolls, list.hit], [true, true]);
+	const mapZoom = () => scroll.evaluate(() => window.overlapFixture.map.zoom);
+	await scroll.mouse.move(list.x, list.y);
+	await scroll.mouse.wheel(0, 40);
+	await scroll.waitForFunction(() => document.querySelector('.tt-map-overlap .tall').scrollTop > 0);
+	assert.equal(await mapZoom(), 10, 'the wheel scrolls the name and the map stays');
+	await scroll.mouse.click(list.x, list.y);
+	await settle(scroll);
+	assert.equal(await mapZoom(), 10, 'a press on the name is not a press on the fixed marker');
+	// The same press and the same wheel beside the name do reach the map.
+	await scroll.locator('.tt-map-overlap-face').first().click({ position: { x: 5, y: 5 } });
+	await settle(scroll);
+	const closer = await mapZoom();
+	assert.ok(closer > 10, 'a press on the fixed marker itself zooms in');
+	await scroll.mouse.move(4, 4);
+	await scroll.mouse.wheel(0, 40);
+	await scroll.waitForFunction((from) => window.overlapFixture.map.zoom < from, closer);
+	await scroll.context().close();
+	// Stops that markerGroupPath joined are one marker with one name, placed like any other.
+	const joined = await open(`${stops('place', 24)}&joined`, 'desktop');
+	const sites = await assertPlaced(joined, 'joined stops');
+	assert.equal(await joined.evaluate(() => document.querySelectorAll('[data-tt-map-point] [data-tt-map-overlap-label]').length), 22);
+	assert.ok(sites.names > 0);
+	await joined.context().close();
+	// One layout pass with every name placed, on a phone four times slower.
+	for (const labels of ['hide', 'place']) {
+		const slow = await open(stops(labels), 'phone');
+		const session = await slow.context().newCDPSession(slow);
+		await session.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+		const times = await slow.evaluate(async () => {
+			const { map, frames } = window.overlapFixture, work = [];
+			for (let step = 1; step <= 21; step++) {
+				frames.length = 0;
+				map.jumpTo({ center: [map.center[0] + 2 / map.scale, map.center[1]] });
+				await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame);
+				work.push(frames.reduce((total, time) => total + time, 0));
+			}
+			return work.sort((a, b) => a - b);
+		});
+		console.log(`60 names at 360, 4x slower, "${labels}": median ${times[10].toFixed(1)} ms, longest ${times[20].toFixed(1)} ms of script for the layout after a move`);
+		await slow.context().close();
+	}
+	if (process.env.MARKER_OVERLAP_ONLY === 'place') {
+		assert.deepEqual(errors, []);
+		console.log('Map marker overlap, placed names: ok');
+		await done();
+		process.exit(0);
+	}
 
 	// A marker drawn small keeps its full-size box. That box lies over the next
 	// marker, on the map and in a grid, and must not take its pointer. What it
@@ -654,7 +824,5 @@ try {
 	assert.deepEqual(errors, []);
 	console.log('Map marker overlap: ok');
 } finally {
-	await browser?.close();
-	server?.close();
-	await rm(scratch, { recursive: true, force: true });
+	await done();
 }

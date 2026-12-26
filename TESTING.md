@@ -18758,6 +18758,17 @@ separate from deterministic discovery/lease tests.
   covers a marker, a grid or another name. Point at a marker without a name, Tab
   to it, then select it: its name shows on top and no marker moves. Zoom with the
   wheel: the grids wait and come back once.
+- Set `markerOverlapLabels` to `place` on that map, at 360, 768, 1280 and 1440
+  pixels wide: every name shows. Where the map has room no name covers a marker,
+  a grid, a zoom button or another name, and a thin line ties each moved name to
+  its marker. Where it has no room names overlap each other before they cover a
+  marker, and none is missing. No name is pushed out of the map, and no line is
+  longer than about a quarter of the map's shorter side. Pan a little: no name jumps. Zoom in and out: no
+  name is left behind, and with room each is back where the page drew it. Put a
+  name in the `part: "overlap"` child: it shows at the fixed marker and is placed
+  too. Make it tall with `overflow: auto` and turn the wheel over it: it scrolls
+  and the map does not zoom; a press on it does not zoom either. Set `hide`
+  again: names hide as before. Automated: `npm run test:map-marker-overlap:browser`.
 - On the deployed origin, open a saved map after a successful public-token
   `browser-config` response. Confirm the Mapbox JS and CSS load from same-origin
   Vite assets, the style/tiles load from approved Mapbox service hosts, the
