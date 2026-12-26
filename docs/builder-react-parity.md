@@ -1,6 +1,6 @@
 # Builder ↔ React parity: audit and roadmap
 
-Audit date: 12 December 2026, updated 13 December 2026. Question: can people
+Audit date: 12 December 2026, updated 27 December 2026. Question: can people
 and agents build a 1-to-1 equivalent of a modern React app, page or component
 on Thingtime's Builder, template engine and runtime? This page records what
 already existed, what shipped with the keyed-lists change (PR #1611, "Builder
@@ -77,6 +77,7 @@ Legend: ✅ available · 🟡 partial · ❌ missing · 🆕 shipped with PR #16
 | Scroll restoration when a view is shown again (`<Activity>`, a scroll-position ref) | ✨ `data-tt-keep-scroll: "<name>"` on the element that scrolls (`api.webpages-resolve` 1.49.0): the position comes back when the element is drawn again, waits up to 3 seconds for rows and never moves a list the person is scrolling. Keeping a hidden view mounted is not offered: it would redraw on every page-state change | ✨ |
 | `<dialog>` open/close | `tt-dialog` (`autoOpen`, `closeQuery`, `closeOnAction`); ✨ `$ui dialog` open/close/toggle by id, `tt-dialog` `id` and `trigger: false` | ✨ |
 | Media control, measure, download | ✨ `$ui media` (play, pause, toggle, restart, seek, mute), ✨ `$ui download` of text the page has (six text types); `$ui copy`; measuring is not offered yet | 🟡 → P2 (measure) |
+| Map marker labels with compact form | ✨ `markerOverlapLabels: "place"` with a compact form marked by `data-label-form="compact"` (`api.webpages-resolve` 1.51.0): a label that finds no free place tries its compact form, then lies where it covers least; the page styles it with rules under that attribute | ✨ |
 
 ### React DOM prop names (1:1)
 
