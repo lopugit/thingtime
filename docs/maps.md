@@ -335,9 +335,19 @@ and day 3 leaves from the start point again.
   `returnToStart` says, also when it is listed. Listing it is no error.
 - A day that is not listed ends as `returnToStart` says, and the next one leaves from
   the start point.
-- A listed day without stops passes its own start on. A day without stops that is not
-  listed drives home from where the day before it ended, inside its hours, when
-  `returnToStart` is on. It then has a leg, but no break.
+- A listed day without stops passes its own start on.
+- With `returnToStart` on, a day that stays is followed by the drive home on the
+  first later empty day that is not listed and whose hours can hold that drive. That
+  day then has a leg, but no break. When no such day comes before the next day with
+  stops, there is no drive home in between: the next day with stops starts at the
+  stop where the staying day ended (its answer carries `from`, as after an ordinary
+  night). A plan is never cut short only because an empty day is too short for the
+  drive home. Before 1.11.1 it was, and the stops after that day came back as
+  `max-days` or `date`.
+- When all stops fit without going past a short day, no day ends farther out only to
+  save a drive home. The search first plans as if the first empty day that is not
+  listed must hold the drive. Only when that leaves stops out does it plan again and
+  go past the short days, and it keeps that plan when it places more stops.
 - Numbers of days that are not used are ignored. `false`, an empty list or no field
   is the reply of 1.9.0. Anything else returns 400.
 - It works with `fill`, `windows`, `startDate`, `dates`, priorities, dates on stops,
@@ -476,7 +486,8 @@ travel times and giving every stop its first place come on top. `days.fill:'fron
 searches the days a second time: up to 2.85 seconds more with a schedule field and
 1.5 without. `days.continueFromLastStop` counts as a schedule field here. When the clock ends that second search before it has a complete
 plan, the reply is the plan without `fill`, with `budgetReached: true`. When it
-ends later, a stop may still fit into an earlier day.
+ends later, a stop may still fit into an earlier day. Planning again to go past a
+short empty day adds no time to these limits: it uses what is left of them.
 
 The search is counted as work rather than measured by the clock, so the same
 request gives the same plan. On a server that is too slow for that, the clock
