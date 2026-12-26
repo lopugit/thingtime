@@ -1687,7 +1687,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ]
   }),
   endpoint({
-    id: 'chatgpt-oauth-authorize', contractVersion: '1.7.0', featureVersion: '1.7.0',
+    id: 'chatgpt-oauth-authorize', contractVersion: '1.7.1', featureVersion: '1.7.1',
     group: 'integrations',
     title: 'ChatGPT OAuth authorization',
     endpoint: CHATGPT_AUTHORIZE_PATH,
@@ -1699,7 +1699,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     steps: [
       'Let ChatGPT, Codex or Claude open this endpoint with its OAuth parameters and sign in with the existing Thingtime SSO page when prompted.',
       'Review the default read/write-all connection with private agent reporting in the open Advanced settings, untick any access rule to narrow it, or add another approved account.',
-      'The page sends an explicit completion request, reports any server-side error in place, then deliberately navigates to the registered callback with a short-lived code and original state.'
+      'The page sends an explicit completion request, reports any server-side error in place, then deliberately navigates to the registered callback with a short-lived code and original state.',
+      'Since 1.7.1 the page then shows a finished state: Thingtime has approved (or cancelled) the request, go back to the app, and the tab can be closed. A callback that belongs to an app also gets a link that opens the app again. The page does not say the app is connected, because the app still has to exchange the code.'
     ],
     requestExamples: [
       {
@@ -1768,13 +1769,13 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ]
   }),
   endpoint({
-    id: 'chatgpt-oauth-token', contractVersion: '1.1.0', featureVersion: '1.1.0',
+    id: 'chatgpt-oauth-token', contractVersion: '1.2.0', featureVersion: '1.2.0',
     group: 'integrations',
     title: 'ChatGPT OAuth token exchange',
     endpoint: CHATGPT_TOKEN_PATH,
     summary: 'Exchange an OAuth code or rotate a refresh credential for an MCP-only bridge credential.',
     detail:
-      'For `grant_type=authorization_code`, POST code, client_id, redirect_uri, resource, and code_verifier. The code is one-use and bound atomically to the exact client, callback, resource, and S256 verifier. A `thingtime offline_access` authorization also returns a single-use rotating refresh token. For `grant_type=refresh_token`, POST refresh_token and client_id, plus the same resource when supplied; the token is consumed atomically and replaced. A supplied refresh scope must match the original scope set. Independent consented permissions are returned in `scope` on code exchange and refresh; a revoked underlying permission is not renewed. Success returns a non-expiring, server-revocable bridge access token that only works at the ChatGPT MCP gateway; it cannot authenticate any other Thingtime API route and contains no underlying personal access token. Since it does not expire, `expires_in` is omitted.',
+      'For `grant_type=authorization_code`, POST code, client_id, redirect_uri, resource, and code_verifier. The code is one-use and bound atomically to the exact client, callback, resource, and S256 verifier. A `thingtime offline_access` authorization also returns a single-use rotating refresh token. For `grant_type=refresh_token`, POST refresh_token and client_id, plus the same resource when supplied; the token is consumed atomically and replaced. A supplied refresh scope must match the original scope set. Independent consented permissions are returned in `scope` on code exchange and refresh; a revoked underlying permission is not renewed. Success returns a non-expiring, server-revocable bridge access token that only works at the ChatGPT MCP gateway; it cannot authenticate any other Thingtime API route and contains no underlying personal access token. Since it does not expire, `expires_in` is omitted. Since 1.2.0 the connected account ID that the MCP tools return is derived from the person and the account origin, so the same person on the same origin gets the same ID after each new sign-in; connections made earlier keep their ID.',
     auth: { mode: 'none', description: 'The one-time code, exact binding, and PKCE verifier are the public-client proof.' },
     methods: ['POST'],
     steps: ['Verify state and issuer at the callback.', 'Exchange with the original S256 verifier.', 'Store only the returned bridge credential and, when issued, replace the previous refresh credential atomically.'],
@@ -5523,10 +5524,10 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.27.0: an `accepted` event leads the stream once the user turn is saved; Claude gets a
     // 64k output budget and default-thinking models stream summaries (additive).
     // 1.28.1: a reply for an access token or connected app follows its scopes and limits.
-    contractVersion: '1.30.0',
-    featureVersion: '1.30.0',
+    contractVersion: '1.30.1',
+    featureVersion: '1.30.1',
     summary: 'Sends one message to Lopu and streams its reply — text, tool calls and live builder patches — as newline-delimited JSON. OAuth callers must explicitly approve the corresponding Lopu chat, voice, or recording permission.',
-    detail: 'Version 1.30.0: the 429 at the account’s turn limit carries code LOPU_TURN_LIMIT, and an error event carries code model-input-full when the model cannot read all of the input. A message that a recording was sent with keeps its transcript in later turns while the transcript is as it was sent. In that chat, the tools and attached Things give a part that changed as {id, notAvailable}, and an Action stops at an answer that holds one. ' +
+    detail: 'Version 1.30.1: the confirm card for run_action says when the Action can delete things, also through an Action it runs. Version 1.30.0: the 429 at the account’s turn limit carries code LOPU_TURN_LIMIT, and an error event carries code model-input-full when the model cannot read all of the input. A message that a recording was sent with keeps its transcript in later turns while the transcript is as it was sent. In that chat, the tools and attached Things give a part that changed as {id, notAvailable}, and an Action stops at an answer that holds one. ' +
       'Version 1.29.1: a credential with a read limit or an audience reaches only the chats inside it, and one that changes only what it created changes only those; a chat that it started stays open to it. In a chat that it started, a credential with a read limit reads its own messages, and the owner’s too when that chat is granted to it. A receipt in an earlier message names a Thing only when the credential may read that Thing. Version 1.29.0: a turn reads the messages of the owner and those of the credential that asks (a token by its id, an app by its client id), with their files and tool receipts, and its tools find the same messages. continueFromRequestId answers 409 when somebody else asked for that reply. Version 1.28.1: Lopu follows the scopes of the credential. For a personal access token or a connected app, each tool needs the permission of the direct route that does the same: things.read to read, search and list, things.create, things.update and things.delete to save, change and delete, and things.comment to comment. The read limits, audience and name rules of the token apply as on api.things. lopu.chat alone carries the conversation and the network tools. Action runs, app installs, reminders, notifications and files need the owner’s full session, so attachmentIds answers 403, and personal instructions are used only for that session. thingIds needs things.read. The credential is checked again before every tool. A requestId that starts with note: is reserved and answers 400. ' +
       'Version 1.27.0 streams { type: "accepted", chatId, userMessageId, requestId } as the first line, the moment the user turn is persisted and before attachments load or any model starts thinking, so a client binds a newly created conversation and its saved message even when a high-effort model is silent for minutes or the turn is stopped before replying. `meta` (provider, model, billing) still precedes the reply; a client that predates `accepted` ignores it and treats `meta` as acceptance. Claude replies also carry up to 64,000 output tokens (32,000 through Claude Code; Opus 4 and 4.1 32,000) so thinking cannot exhaust the reply budget before any text, and on the Messages API models that think by default stream a readable thinking summary as `thinking` events; a reply whose whole budget went to thinking says so instead of reporting a provider failure. ' +
       'Version 1.26.0 streams Claude subscription turns (Claude Code with the admin OAuth credential or a Secure Vault Claude login) as the model works instead of after each run: `thinking` events carry its reasoning as it is produced, so `meta` arrives with the first reasoning; a tool opens with `tool_use_start` as soon as its name is complete, `tool_input_delta` partials concatenate to exactly the tool input JSON (text-protocol tools never include the surrounding envelope), and each tool closes when its call is complete rather than at the end of the run. Reasoning is never persisted with the reply or replayed into the next hop, and a call cut off by the token limit still never executes. ' +
@@ -6073,13 +6074,13 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'mongodb-endpoint',
-    contractVersion: '1.2.0', featureVersion: '1.2.0',
+    contractVersion: '1.2.1', featureVersion: '1.2.1',
     group: 'mongodb',
     title: 'MongoDB data endpoint',
     endpoint: '/api/v1/mongodb/endpoint',
     summary: 'Read or change the MongoDB endpoint the data plane uses for this browser session.',
     detail:
-      'Thin-frontend mode: the session can point the open data plane (things, feed, search, comments, reactions, schemas, app-data) at any reachable MongoDB. Identity, auth and the protected system kinds always stay on the home Thingtime DB. The override is an httpOnly session cookie (tt_mongo) — or send an x-tt-mongo-url header per request from API clients. Activation probes the endpoint (connect + ping) before accepting it. Responses never include the URL itself, only the credentials-stripped host and db name. In 1.1.0, root data includes dataPlane, the same public home/custom location identity used by Timeline. Send X-Thingtime-Expected-Data-Plane on API reads or writes to fence the selected database before the route runs: malformed identities return 400 and changed selections return 409 DATA_PLANE_CHANGED, with no handler execution. The header is a precondition, never a routing instruction or authorization grant. Explicit home Timeline requests still compare against the session selection before entering their home context. Ordinary source-fenced requests use the same configured fallback as root data; the public precondition, cookie and database selection are forwarded unchanged for upstream enforcement. Actor-fenced commands and vault verification retain their existing local-origin requirement. Browser endpoint changes invalidate mounted account/data views across tabs; Thing permalink caches and History links include the database identity. Reset and endpoint deletion omit the optional precondition so recovery stays available.',
+      'Thin-frontend mode: the session can point the open data plane (things, feed, search, comments, reactions, schemas, app-data) at any reachable MongoDB. Identity, auth and the protected system kinds always stay on the home Thingtime DB. The override is an httpOnly session cookie (tt_mongo) — or send an x-tt-mongo-url header per request from API clients. Activation probes the endpoint (connect + ping) before accepting it. Responses never include the URL itself, only the credentials-stripped host and db name. In 1.1.0, root data includes dataPlane, the same public home/custom location identity used by Timeline. Send X-Thingtime-Expected-Data-Plane on API reads or writes to fence the selected database before the route runs: malformed identities return 400 and changed selections return 409 DATA_PLANE_CHANGED, with no handler execution. The header is a precondition, never a routing instruction or authorization grant. Explicit home Timeline requests still compare against the session selection before entering their home context. Ordinary source-fenced requests use the same configured fallback as root data; the public precondition, cookie and database selection are forwarded unchanged for upstream enforcement. Actor-fenced commands and vault verification retain their existing local-origin requirement. Browser endpoint changes invalidate mounted account/data views across tabs; Thing permalink caches and History links include the database identity. Reset and endpoint deletion omit the optional precondition so recovery stays available. Since 1.2.1 a POST needs Content-Type: application/json; every answer of a request that selects a database is Cache-Control: private, no-store; the URL may set the usual connection options (tls, replicaSet, authSource, SCRAM authMechanism, read and write concerns, timeouts), while options that name files, proxies or a cloud identity are refused and the pool size is set by Thingtime; and a selected database that cannot be reached or read answers 424 SELECTED_DATABASE_FAILED.',
     auth: {
       mode: 'optional',
 			description: 'Works logged out for { url } and { reset }. Selecting a saved endpoint ({ savedId }) requires a signed-in session.'
@@ -6130,13 +6131,13 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'mongodb-endpoints',
-    contractVersion: '1.1.0', featureVersion: '1.1.0',
+    contractVersion: '1.1.1', featureVersion: '1.1.1',
     group: 'mongodb',
     title: 'Saved MongoDB endpoints',
     endpoint: '/api/v1/mongodb/endpoints',
     summary: 'Manage the signed-in user’s saved data-plane MongoDB endpoints.',
     detail:
-      'Saved endpoints persist as separate protected, owner-bound encrypted account-config-entry Things on the home DB, with the Thingtime default always available. Saved URLs may embed credentials, so responses only ever return the sanitized host and db name. Activate a saved endpoint via POST /api/v1/mongodb/endpoint with { savedId }.',
+      'Saved endpoints persist as separate protected, owner-bound encrypted account-config-entry Things on the home DB, with the Thingtime default always available. Saved URLs may embed credentials, so responses only ever return the sanitized host and db name. Activate a saved endpoint via POST /api/v1/mongodb/endpoint with { savedId }. A POST needs Content-Type: application/json.',
     auth: {
       mode: 'session-or-bearer',
       description: 'Session cookie or Bearer token. Endpoints belong to the signed-in account.'
