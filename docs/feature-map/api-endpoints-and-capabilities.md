@@ -289,10 +289,12 @@ The Builder endpoint docs (`things`, `things-update`, `webpages-resolve`,
 `builder-workspaces`) carry the shared `BUILDER_FAST_PAGES_NOTE` from
 `app/docs/apiDocs.ts`; see [fast Builder pages](../builder-performance.md).
 `api.things` 1.73.0, `api.things-update` 1.33.0 and `api.webpages-resolve`
-1.22.0 carry `BUILDER_LISTS_NOTE` (keyed/windowed `ttEach`, `$ui`
-scroll/focus/batch/toast, component-block `props`); clients negotiate them
-through `LIST_WINDOW_REQUIREMENTS` / `usesListWindows` in
-`app/schemas/authoredControls.ts`. Agent-readable docs (`/llms.txt`,
+1.22.0 introduced `BUILDER_LISTS_NOTE` (keyed/windowed `ttEach`, `$ui`
+scroll/focus/batch/toast, component-block `props`). Later list features live in
+the same note: 1.38.0 adds `$ui set-members` and range selection, 1.49.0 adds
+`data-tt-keep-scroll`. The current `api.webpages-resolve` is 1.51.0. Clients
+negotiate the original list windows through `LIST_WINDOW_REQUIREMENTS` /
+`usesListWindows` in `app/schemas/authoredControls.ts`. Agent-readable docs (`/llms.txt`,
 `/docs/builder/<section>.md`, `/docs/template-schema.json`) are page-shell
 routes, not API endpoints; they are listed in the `/api/docs` entry. See
 [Builder lists, scrolling and state](../builder-lists-and-scrolling.md).
