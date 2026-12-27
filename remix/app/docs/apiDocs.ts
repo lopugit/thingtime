@@ -30,7 +30,8 @@ export const BUILDER_PITFALLS_NOTE =
   'autoFocus, autoPlay, disabled, inert and draggable stay saved but are off while you edit in the Builder, so check them in View or on the live page.';
 
 /** Builder list, scrolling and state additions (webpages-resolve 1.22.0,
- * things 1.73.0, things-update 1.33.0). */
+ * things 1.73.0, things-update 1.33.0; data-tt-keep-scroll in
+ * webpages-resolve 1.49.0). */
 export const BUILDER_LISTS_NOTE =
   'Builder lists, scrolling and state (docs/builder-lists-and-scrolling.md, /docs/builder/fast-lists, /docs/builder/scrolling, /docs/builder/state-and-transitions, JSON Schema /docs/template-schema.json): ' +
   'ttEach keyField/key (default id; false disables) keys and memoises rows; max/maxArg with offset/offsetArg/pageArg draw one page and bind list { total, count, offset, pageSize, page, totalPages, startIndex, endIndex, from, to, hasMore, hasPrevious, nextOffset, previousOffset, nextPage, previousPage, showingAll } plus total, remaining and position; ' +
