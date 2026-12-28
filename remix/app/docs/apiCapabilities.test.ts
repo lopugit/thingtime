@@ -20,7 +20,7 @@ import { EXPANDED_WEBPAGE_AUTHORING_REQUIREMENTS } from '../schemas/cssDeclarati
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { BUILDER_FAST_PAGES_NOTE, apiEndpointDocs, apiRouteCapabilityId, createApiCapabilitiesManifest } from './apiDocs';
+import { BUILDER_FAST_PAGES_NOTE, BUILDER_PITFALLS_NOTE, apiEndpointDocs, apiRouteCapabilityId, createApiCapabilitiesManifest } from './apiDocs';
 import { renderApiDocsMarkdown } from './apiDocsMarkdown';
 import { builderGuideSections } from './builderGuide';
 import { routeModules } from '../../server/routes/api/[...]';
@@ -1449,6 +1449,7 @@ test('every Builder authoring endpoint carries the fast-pages guidance', () => {
   }
   for (const phrase of ['{query.key}', 'retainOnInputChange', 'where/search/sort', 'docs/builder-performance.md']) assert.ok(BUILDER_FAST_PAGES_NOTE.includes(phrase), phrase);
   assert.ok(renderApiDocsMarkdown().includes(`**Building Builder pages:** ${BUILDER_FAST_PAGES_NOTE}`));
+  assert.ok(renderApiDocsMarkdown().includes(`**Builder pitfalls & best practices:** ${BUILDER_PITFALLS_NOTE}`));
   assert.ok(builderGuideSections.some((section) => section.id === 'fast-pages'), '/docs/builder/fast-pages exists');
 });
 
