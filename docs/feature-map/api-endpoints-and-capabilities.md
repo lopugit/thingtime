@@ -83,7 +83,7 @@ reads/writes exclude its protected relational kinds. The shared browser client
 negotiates the feature before pin work. See [parent-path pins](../thing-browser-pins.md)
 and run `test:things` plus the disposable real API/browser pin acceptance.
 
-`api.chatgpt-mcp` 2.2.1 and `chatgpt.ui` 1.1.1 fix the shared result card's
+`api.chatgpt-mcp` 2.4.0 and `chatgpt.ui` 1.1.1 fix the shared result card's
 MCP Apps bridge. `pluginLimitlessCore.ts` initializes the parent host before
 standard `tools/call`, bounds and correlates requests, and retains displayed
 results on failure. `plugin.ts` advertises the versioned review resource while
