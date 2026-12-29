@@ -4,7 +4,9 @@ import { USER_STORAGE_ACCOUNTING_VERSION } from '../schemas/registry';
 import { GET_LAYER_FEATURE, GET_LAYER_SUFFIX, GET_LAYER_VERSION } from '../api/utils/http/getLayerContract';
 import { CREDENTIAL_IMPORT_API_PATH, CREDENTIAL_IMPORT_FEATURE, CREDENTIAL_IMPORT_OPERATIONS, CREDENTIAL_IMPORT_VERSION } from '../credentials/importContract';
 
-/** Shared guidance on every endpoint that builds or runs Builder pages. */
+/** Shared guidance on every endpoint that builds or runs Builder pages.
+ * Covers the fast-page rules plus the keyed and windowed lists that landed in
+ * webpages-resolve 1.22.0 (keyField, maxArg/pageArg, before/after, transitions). */
 export const BUILDER_FAST_PAGES_NOTE =
   'Fast Builder pages (docs/builder-performance.md, /docs/builder/fast-pages): Webpage and Component Things should keep typing, selects, filters and sorting instant on a phone. ' +
   'Read exact page-state keys ({query.key}, valueArg "query.key"; never query whole), keep controls and each long list in separate Components, ' +
