@@ -76,6 +76,7 @@ export const llmsText = (origin: string): string =>
 		'- Element refs: $ui focus, blur, scroll, media (play/pause/seek/mute), dialog (open/close) and download (text the page already has).',
 		'- Remembered state: persist: "local" | "session" on a page-state $ui step (persistScope: "suite" shares it across an app suite); the address wins key by key, and remembered keys it does not mention still apply. With item: "{itemKey}" it remembers that card.',
 		'- Styles: tt-style rules with maxWidth/minWidth, container queries, colorScheme, reducedMotion and scoped keyframes.',
+		'- Map labels: on tt-mapbox with markerOverlap "group", markerOverlapLabels "place" keeps every name visible by moving it to a free place around its marker (api.webpages-resolve 1.50.0); a compact form drawn under [data-label-form="compact"] is used when the full one finds no free place (1.51.0).',
 		`- More: ${origin}/docs/builder/arguments.md, ${origin}/docs/builder/composition.md, ${origin}/docs/builder/expressions.md, ${origin}/docs/builder/effects.md, ${origin}/docs/builder/element-controls.md, ${origin}/docs/builder/persisted-state.md, ${origin}/docs/builder/post-designs.md, ${origin}/docs/builder/react-equivalents.md`,
 		''
 	].join('\n');
