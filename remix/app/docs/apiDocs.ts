@@ -30,7 +30,7 @@ export const BUILDER_PITFALLS_NOTE =
   'autoFocus, autoPlay, disabled, inert and draggable stay saved but are off while you edit in the Builder, so check them in View or on the live page.';
 
 /** Builder list, scrolling and state additions (webpages-resolve 1.22.0,
- * things 1.73.0, things-update 1.33.0). */
+ * things 1.73.0, things-update 1.33.0; markerOverlapLabels place in webpages-resolve 1.50.0, compact form in 1.51.0). */
 export const BUILDER_LISTS_NOTE =
   'Builder lists, scrolling and state (docs/builder-lists-and-scrolling.md, /docs/builder/fast-lists, /docs/builder/scrolling, /docs/builder/state-and-transitions, JSON Schema /docs/template-schema.json): ' +
   'ttEach keyField/key (default id; false disables) keys and memoises rows; max/maxArg with offset/offsetArg/pageArg draw one page and bind list { total, count, offset, pageSize, page, totalPages, startIndex, endIndex, from, to, hasMore, hasPrevious, nextOffset, previousOffset, nextPage, previousPage, showingAll } plus total, remaining and position; ' +
@@ -38,7 +38,7 @@ export const BUILDER_LISTS_NOTE =
   'Rows are selected with $ui toggle-member and set-members on scope page, with range: true in data-tt-modifier-action-inputs for Shift (webpages-resolve 1.38.0). ' +
   '$ui adds scroll/scrollTo { target: id | "top" | "bottom", behavior, block, offset }, focus { target }, batch { steps } (up to 32), item: "{itemKey}" per-row state and query merge: true. ' +
   '<a href="#id"> scrolls in-page without navigating; data-tt-reveal works on template nodes, element blocks and component blocks; component blocks keep props { id, data-tt-reveal, data-tt-reveal-block, data-tt-reveal-behavior }. ' +
-  'data-tt-keep-scroll: "<name>" on a scrolling template node or element block puts its scroll position back when it is drawn again (webpages-resolve 1.49.0). ' +
+  'data-tt-keep-scroll: "<name>" on a scrolling template node or element block puts its scroll position back when it is drawn again (webpages-resolve 1.49.0). tt-mapbox markerOverlapLabels: "place" moves a label that would cover a marker, grid or control to a free place around its marker (1.50.0); when the full form has none it tries a compact form, and while drawn in it the marker has data-label-form="compact" (1.51.0). ' +
   'Composition discovery, copying and media rewriting traverse before/after and every row a window can show.';
 
 /** Builder React-parity additions (webpages-resolve 1.23.0, things 1.74.0,
