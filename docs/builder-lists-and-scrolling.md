@@ -10,19 +10,13 @@ Where else this lives:
 | --- | --- |
 | Authors in Thingtime | `/docs/builder/fast-lists`, `/docs/builder/scrolling`, `/docs/builder/state-and-transitions` (also in docs search and Lopu's prompt) |
 | Agents, plain HTTP GET | `/llms.txt`, `/docs/builder.md`, `/docs/builder/<section>.md`, `/docs/template-schema.json` (JSON Schema) |
-| API clients | `/api/docs` preamble and the `api.webpages-resolve` 1.22.0, `api.things` 1.73.0, `api.things-update` 1.33.0 notes |
+| API clients | `/api/docs` preamble and the `api.webpages-resolve` (1.22.0 core, current 1.51.0), `api.things` 1.73.0, `api.things-update` 1.33.0 notes |
 | Agents in this repo | `AI_ALL.md` → *Fast Builder pages* |
 | Performance rules | [builder-performance.md](builder-performance.md) |
 | Child templates, expressions, effects, element controls, remembered state | `/docs/builder/composition`, `/docs/builder/expressions`, `/docs/builder/effects`, `/docs/builder/element-controls`, `/docs/builder/persisted-state`, `/docs/builder/react-equivalents` |
 | What is still missing | [builder-react-parity.md](builder-react-parity.md) |
 
-Versions: the Builder runtime in `api.webpages-resolve` 1.22.0 renders
-everything here. Saving a template that uses it negotiates `api.things`
-1.73.0 / `api.things-update` 1.33.0 (`LIST_WINDOW_REQUIREMENTS`,
-`usesListWindows` in `app/schemas/authoredControls.ts`). Older runtimes ignore
-the new keys and draw every item, so nothing that worked before changes.
-`data-tt-keep-scroll` needs `api.webpages-resolve` 1.49.0 (template schema
-1.25.0); an older runtime starts the list at the top.
+Versions: the core keyed and windowed lists, virtualization, `$ui` scroll/focus/batch, query merge, in-page links and `data-tt-reveal` ship in `api.webpages-resolve` 1.22.0 (current runtime is 1.51.0). Saving a template that uses the 1.22.0 features negotiates `api.things` 1.73.0 / `api.things-update` 1.33.0 (`LIST_WINDOW_REQUIREMENTS`, `usesListWindows` in `app/schemas/authoredControls.ts`). Older runtimes ignore the new keys and draw every item, so nothing that worked before changes. Selection range (`set-members`, `range: true`) needs 1.38.0. `data-tt-keep-scroll` needs `api.webpages-resolve` 1.49.0 (template schema 1.25.0); an older runtime starts the list at the top.
 
 ## Keyed, memoised rows
 
