@@ -14,6 +14,11 @@ import { TEMPLATE_SCHEMA_PATH, templateSchema } from './templateSchema';
 //
 // The /docs/builder pages a browser renders are also served with their text
 // already in the HTML to clients that do not run JavaScript.
+//
+// The four BUILDER_*_NOTE constants in apiDocs.ts (FAST_PAGES, LISTS, PARITY,
+// PITFALLS) are the single source of truth for the guidance that also appears
+// in the summaries below and on API endpoints. Edit those constants; do not
+// duplicate the wording here.
 
 export const AGENT_DOC_PATH = /^\/(?:llms\.txt|llms-full\.txt|docs\/builder(?:\/[a-z0-9-]+)?\.md|docs\/template-schema\.json)$/;
 
@@ -95,9 +100,9 @@ export const agentDoc = (pathname: string, origin: string): AgentDoc | null => {
 	return section ? { body: builderSectionMarkdown(section, origin), type: 'text/markdown; charset=utf-8' } : null;
 };
 
-// ── Readable HTML for /docs/builder pages ───────────────────────────────────
+// ── Readable HTML for /docs/builder pages ─────────────────────────────────────
 
-const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!);
+const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (character) => ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": '&#39;' })[character]!);
 
 /**
  * The text of a /docs/builder page as plain HTML, for clients that do not run
