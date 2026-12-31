@@ -53,6 +53,7 @@ export const llmsText = (origin: string): string =>
 		'- persist: put it on filter steps only, never on pg/lim (a remembered key stays in step with every later change). Apply presets by patching every filter key ("" for keys an older preset lacks) and resetting pg; the URL wins key by key and unmentioned remembered keys still apply; show "Showing {list.from}–{list.to} of {list.total}" and a Reset.',
 		'- Lists: one keyed ttEach with keyField, max, maxArg "query.lim" and pageArg "query.pg"; a before pager with { op: "query", scope: "page", merge: true, params: { pg } }; an after pager with a $ui batch of that query and { op: "scroll", target: "<heading id>" }; text inputs in their own Component.',
 		'- Builder edit mode: autoFocus, autoPlay, disabled, inert and draggable stay saved but are off while you edit in the Builder; check them in View or on the live page.',
+		'- Later runtime (already in the schema and lists note): tt-effect also on focus, blur and scroll (1.32.0); ttSnap drags a sheet or drawer between named sizes (1.45.0); data-tt-keep-scroll on a scrolling list returns it to its position when its view is shown again (1.49.0).',
 		`- Full section with copy-paste examples: ${origin}/docs/builder/pitfalls.md`,
 		'',
 		'## Building fast pages (summary)',
