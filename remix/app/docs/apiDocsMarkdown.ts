@@ -22,7 +22,7 @@ const renderEndpoint = (doc: ApiEndpointDoc, origin: string): string => {
 
   if (doc.steps.length) {
     lines.push('**Steps:**\n');
-    for (const step of doc.steps) lines.push(`1. ${step}`);
+    doc.steps.forEach((step, i) => lines.push(`${i + 1}. ${step}`));
     lines.push('');
   }
 
