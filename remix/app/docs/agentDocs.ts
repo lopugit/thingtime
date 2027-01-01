@@ -76,6 +76,8 @@ export const llmsText = (origin: string): string =>
 		'- Element refs: $ui focus, blur, scroll, media (play/pause/seek/mute), dialog (open/close) and download (text the page already has).',
 		'- Remembered state: persist: "local" | "session" on a page-state $ui step (persistScope: "suite" shares it across an app suite); the address wins key by key, and remembered keys it does not mention still apply. With item: "{itemKey}" it remembers that card.',
 		'- Styles: tt-style rules with maxWidth/minWidth, container queries, colorScheme, reducedMotion and scoped keyframes.',
+		'- Drag between sizes: ttSnap on an element fixed to one side (a bottom sheet or a side drawer) lets a visitor drag between named sizes; the $ui steps of the new size run once (api.webpages-resolve 1.45.0).',
+		'- Map labels: with markerOverlapLabels "place", a label that finds no free place can have a compact form; while it is drawn in that form its marker (or the root of a fixed marker) has data-label-form="compact" beside data-label, and page rules under the attribute say what the form shows (api.webpages-resolve 1.51.0, template schema 1.27.0).',
 		`- More: ${origin}/docs/builder/arguments.md, ${origin}/docs/builder/composition.md, ${origin}/docs/builder/expressions.md, ${origin}/docs/builder/effects.md, ${origin}/docs/builder/element-controls.md, ${origin}/docs/builder/persisted-state.md, ${origin}/docs/builder/post-designs.md, ${origin}/docs/builder/react-equivalents.md`,
 		''
 	].join('\n');
