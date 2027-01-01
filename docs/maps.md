@@ -702,8 +702,12 @@ results that may be saved, with a credit shown. Choose one with `provider`.
   name in that text) and `provider`. A page may save such a result. Save the
   attribution with it and show it beside the result.
 - A Mapbox answer keeps its fields and gains `provider: "mapbox"`. An `optimize`
-  with `costSource: "straight"` asks no provider: its answer is unchanged and
-  has no `provider`.
+  with `costSource: "straight"` asks no provider. Its times and distances are
+  this server's own arithmetic, so since 1.12.0 its answer says
+  `cachePolicy: "storable"` (it said `"transient"`) and may be saved. It keeps
+  the notice "Times and distances are straight-line estimates, not road
+  directions." and has no `provider` and no `attribution`. This is the route
+  ordering that is free and may be saved.
 - `permanent` and `expectedId` are for Mapbox. `permanent: true` with another
   provider answers 400, because those results may be saved as they are.
 - An unknown `provider`, or one that does not offer the operation, answers 400

@@ -434,7 +434,8 @@ async function constrainedOptimize(ownerId: string, input: any, stops: MapStop[]
 		},
 		violations: schedule.filter(visit => visit.lateMinutes > 0).map(visit => ({ type: 'window' as const, stopId: visit.id, lateMinutes: visit.lateMinutes })),
 		...dayPlan, ...(budgetReached ? { budgetReached } : {}), costSource, solver: 'thingtime-route-order' as const,
-		...(provider ? sourceOf(provider) : { cachePolicy: 'transient' as const, notice: 'Times and distances are straight-line estimates, not road directions.' })
+		// Straight-line figures are this server's own arithmetic, from no provider, so nothing forbids saving them.
+		...(provider ? sourceOf(provider) : { cachePolicy: 'storable' as const, notice: 'Times and distances are straight-line estimates, not road directions.' })
 	};
 }
 

@@ -18864,6 +18864,9 @@ separate from deterministic discovery/lease tests.
   `lines` with `provider: 'openrouteservice'` answer 200 with real data and the
   provider's credit; a wrong key answers 409 without the provider's words.
   Check that no log line holds a query, an address, a coordinate or a key.
+  Send `optimize` with `costSource: 'straight'` and no `vaultId`: the answer
+  says `cachePolicy: 'storable'`, keeps the straight-line notice and has no
+  `provider` and no `attribution`.
 - Suggest with `country: 'au'`: every result is in Australia.
 - Suggest a common street name with `proximity: {lat,lng}`: nearby results rank
   first. Without either input, results are as before.

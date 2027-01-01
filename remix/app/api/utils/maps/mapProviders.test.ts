@@ -58,10 +58,19 @@ test('an unknown provider, or one without the operation, is a 400 with a plain s
 		await assert.rejects(mapboxLines('owner-1', { provider, paths }, unsent, unread), refused(400, new RegExp(`^${provider} does not offer road lines\\. Use mapbox or openrouteservice\\.$`)));
 		await assert.rejects(mapboxGeocode('owner-1', { provider, query: 'Sampletown', permanent: true, expectedId: 'x' }, unsent, unread), refused(400, /^permanent is for mapbox results\./));
 	}
-	// Straight-line costs need no provider, so the field is not read.
-	const straight = await mapboxOptimize('owner-1', { provider: 'photon', costSource: 'straight', stops }, unsent, unread) as any;
-	assert.equal(straight.provider, undefined);
-	assert.equal(straight.cachePolicy, 'transient');
+});
+
+test('a straight-line route asks no provider, reads no credential and may be saved', async () => {
+	const stops = [{ id: 'a', coordinates: [0, 0] }, { id: 'b', coordinates: [1, 0] }, { id: 'c', coordinates: [2, 0] }];
+	// The figures are this server's own arithmetic, so the provider field is not read, not even a wrong one.
+	for (const provider of [undefined, 'photon', 'openrouteservice', 'nope']) {
+		const answer = await mapboxOptimize('owner-1', { provider, costSource: 'straight', roundtrip: false, stops }, unsent, unread) as any;
+		assert.equal(answer.cachePolicy, 'storable');
+		assert.equal(answer.notice, 'Times and distances are straight-line estimates, not road directions.');
+		assert.equal(answer.costSource, 'straight');
+		for (const field of ['provider', 'attribution', 'attributionLinks']) assert.equal(field in answer, false, field);
+		assert.deepEqual(answer.orderedStopIds, ['a', 'b', 'c']);
+	}
 });
 
 test('a provider with a key reads it from the Vault, and a provider without one reads nothing', async () => {

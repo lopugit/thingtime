@@ -20,7 +20,8 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   road lines. Their answers say `cachePolicy: "storable"` and carry the
   `attribution` to show. Every suggestion now has `match.houseNumber`. Without
   `provider` a request goes to Mapbox and gets the answer it got before, plus
-  `provider: "mapbox"`. No live request has been sent to Geoapify or
+  `provider: "mapbox"`. A route with `costSource: "straight"` now also says
+  `cachePolicy: "storable"`. No live request has been sent to Geoapify or
   openrouteservice yet (`api.maps` 1.12.0; see `docs/maps.md`). **Claude (AI)**
 - 2027-01-02: **A paid plan can include your own domain.** An account gets
   `<username>.u.thingtime.com` and every name below it, and edits the DNS records
