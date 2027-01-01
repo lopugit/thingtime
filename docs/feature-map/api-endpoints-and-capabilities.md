@@ -1660,6 +1660,8 @@ A new read that a client draws controls from returns `drawnThings` or
 older client. Tests: see [sharing and audiences](sharing-and-audiences.md#tests).
 
 `api.webpages-resolve` 1.46.0 reads several pages with `ids=`. `readPage` in the
+
+`api.webpages-resolve` 1.50.0 and 1.51.0 (current on main): with `markerOverlapLabels: "place"`, names that would cover markers move to a free place; 1.51.0 adds a compact form for a name that finds no free place, marked with `data-label-form="compact"` on the marker (template schema 1.27.0). The response is unchanged; older runtimes ignore the attribute. See the endpoint notes in `apiDocs.ts` and `/docs/builder`.
 route answers one page for both forms, so an access rule belongs there or below
 it, never in the `ids` branch. `enforceRateLimit` takes the number of ids as
 `cost`. Test: `webpages/webpagesTogether.integration.test.ts`.
