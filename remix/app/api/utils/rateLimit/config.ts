@@ -372,6 +372,10 @@ export const RATE_LIMIT_DEFAULTS: RateLimitConfig = {
   // Provider calls for the editable route planner. Suggestions need headroom
   // for ordinary typing; optimized routes are costlier and have a smaller cap.
   'maps.suggest': { limit: 120, windowMs: 60_000, enabled: true },
+  // `suggest` with provider photon: a public server that allows occasional searches only.
+  'maps.photon': { limit: 30, windowMs: 60_000, enabled: true },
+  // `suggest` with provider geoapify: the caller's own key, as with Mapbox. The server also spaces these requests.
+  'maps.geoapify': { limit: 120, windowMs: 60_000, enabled: true },
   'maps.optimize': { limit: 20, windowMs: 60_000, enabled: true },
   // A page asks for its lines again after each change to a saved order, so more
   // often than it optimizes; each path still costs provider requests.

@@ -88,7 +88,8 @@ test('complete-address lookups preserve street and allowlisted match quality wit
 	}) as typeof fetch, reveal);
 	assert.deepEqual(result.suggestions![0], {
 		id: 'address-1', label: '12 Example Road', address: '12 Example Road, Example Town', coordinates: [144.96, -37.81],
-		featureType: 'address', accuracy: 'rooftop', matchCode: { confidence: 'exact', address_number: 'matched', street: 'matched', country: 'inferred' }
+		featureType: 'address', accuracy: 'rooftop', matchCode: { confidence: 'exact', address_number: 'matched', street: 'matched', country: 'inferred' },
+		match: { houseNumber: 'matched' }
 	});
 	assert.equal(result.cachePolicy, 'transient');
 	assert.doesNotMatch(JSON.stringify(result), /DO_NOT_PROJECT|unknown-value/);

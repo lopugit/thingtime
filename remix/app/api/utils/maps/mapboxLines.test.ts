@@ -51,7 +51,7 @@ test('lines answers one road line for each path, with its id unchanged and in re
 			{ id: ' 0 ', geometry: { type: 'LineString', coordinates: row(2, 2) }, distanceMeters: 10_000, durationSeconds: 1000 },
 			{ id: 'B', geometry: { type: 'LineString', coordinates: row(4, 3) }, distanceMeters: 30_000, durationSeconds: 3000 }
 		],
-		cachePolicy: 'transient', notice: NOTICE
+		cachePolicy: 'transient', notice: NOTICE, provider: 'mapbox'
 	});
 	assert.deepEqual(seen.map(request => request.profile), ['driving', 'driving', 'driving']);
 	seen.length = 0;
