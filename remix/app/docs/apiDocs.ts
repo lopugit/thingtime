@@ -51,7 +51,8 @@ export const BUILDER_PARITY_NOTE =
   '$ui adds blur { target? }, media { target, action: play | pause | toggle | restart | seek | mute | unmute | toggleMute, time }, dialog { target, action: open | close | toggle } (tt-dialog takes id and trigger: false) and download { filename, text, type: text/plain | text/csv | text/tab-separated-values | text/markdown | text/calendar | application/json }. ' +
   'Page-state changes take persist: "local" | "session" (persistScope: "suite" shares across an app suite; persist: false forgets) and survive reloads for signed-out visitors; the address always wins and sign-out clears signed-in copies. With item: "{itemKey}" (webpages-resolve 1.36.0) the same two options remember that card\'s own state; a source result with listComplete: true (every item there is) lets a later load forget deleted items. ' +
   'tt-style rules take minWidth, containerMinWidth/containerMaxWidth (with container: true on the tt-style), colorScheme dark | light and reducedMotion; keyframes { name: { from|to|N%: declarations } } are scoped to the instance and animation names are rewritten. ' +
-  'Discovery, copying and media rewriting traverse template definitions, slots and fallbacks; Action references inside a child template must be literal (a caller-chosen control belongs in a slot).';
+  'Discovery, copying and media rewriting traverse template definitions, slots and fallbacks; Action references inside a child template must be literal (a caller-chosen control belongs in a slot). ' +
+  'ttSnap on an element fixed to one side (edge bottom|top|left|right, at a stop name, stops of name/size/run) lets a visitor drag between named sizes; reduced motion jumps (webpages-resolve 1.45.0).';
 
 export type ApiHttpMethod = 'GET' | 'HEAD' | 'OPTIONS' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
