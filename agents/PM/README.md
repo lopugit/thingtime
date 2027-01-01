@@ -116,6 +116,20 @@ Requested by the owner on 16 December 2026. The verbatim request is in
   subagents get assigned for specific subtasks please". About an hour before,
   the owner had written "Please switch all chats to fable usage only please";
   this later request takes its place (the project manager's reading).
+  On 1 January 2027 the owner confirmed this rule for the new usage week
+  (verbatim): "You can update project manager instructions and other chat
+  instructions to reuse the model optimisation system instead of just using
+  Fable 5.2 because we're in a new usage window and have no resets anymore so
+  complete model optimisation and usage optimisation via intelligent model
+  routing and reasoning levels is preferred now". The temporary rules of 25
+  and 26 December 2026 ("Fable first", "only Fable" and "use up the weekly
+  allowance as soon as possible") were for the last days of that usage week.
+  They have ended. The project manager reads "no resets anymore" to mean
+  that an allowance must now last until its weekly reset, so the pace rule
+  in Step 3 applies again. No chat, builder or helper is put on Fable only
+  to use up an allowance. A chat that was switched to Fable under those
+  rules gets its model and effort from the steps below the next time a
+  project manager continues it.
   - Who decides. Every project manager picks the model and the effort level
     for each task and each chat when it starts, continues or answers that
     chat, and changes them with `set_session_model` and `set_session_effort`.
@@ -178,6 +192,60 @@ Requested by the owner on 16 December 2026. The verbatim request is in
   - Step 4, when an attempt fails. Go up one step and do not repeat a failed
     level twice: Sonnet medium, Sonnet high, Opus high, Opus xhigh, Fable
     high, Fable xhigh. Go back down for the next task.
+  - Ask two models once, when the table does not settle it. Requested by the
+    owner on 1 January 2027 (verbatim): "Also add instructions that agent's
+    should use multiple models like Opus 5.6 High and Fable 5.2 High for
+    example just to ask a question once and then evaluate the response to
+    guide which model and reasoning difficulty they should use for sub tasks
+    and sub agents".
+    - When. Step 1 leaves two rows in doubt (for example Opus 5.6 high or
+      Fable 5.2 high for a design, Sonnet 5.6 medium or Opus 5.6 high for a
+      change), and the wrong choice would cost more than one question: as a
+      guide, three or more sub tasks of one kind, or more than about an hour
+      of agent work. Do not ask for mechanical or routine work, for work the
+      table already settles, or while a usage window is at or above 80
+      percent.
+    - How. Write one question that is a real, small part of the task and
+      has an answer you can check: "find the cause of this failing test",
+      "plan this change and name the files", "review this diff". Send the
+      same words and the same files to read to the two candidates in one
+      message, as read-only subagents. Set `model` and `effort` on each
+      Agent call; this rule is the instruction to set them. Each candidate
+      answers once. Nobody edits files in a probe.
+    - Judge by evidence, not by how an answer reads. Was it correct against
+      the code, the tests or the source? What did it miss? How many tokens
+      and how much time did it take? The chat that asked does the judging.
+      For security, sign-in, permissions, migrations and user data, a test
+      run or a third reader decides, never the two answers alone, and the
+      floor in Step 3 still holds.
+    - Decide. Both correct: use the cheaper model for that kind of sub task,
+      and try its next lower effort. Only the stronger one correct: use the
+      stronger one for that kind of sub task and the cheaper one for the
+      rest. Both wrong: the question or the brief is unclear; fix it before
+      going up a step. Keep the better answer and use it in the work, so the
+      probe is not wasted.
+    - Once. One probe for each kind of work in a task. Do not ask again for
+      the same kind of work, and do not probe to confirm a choice already
+      made. A later failed attempt follows Step 4.
+    - Record it. Write the result in the sub task on the Agent board, and as
+      one line under "Probe results" in the shared state file: the date, the
+      kind of work, the two models and efforts, which was right, and the
+      choice. Read that list before asking. A result for the same kind of
+      work that is less than a month old is used as it is.
+    - No ready-made skill does this (checked 1 January 2027). pstack's
+      `arena` gives one whole artifact to several candidates and joins the
+      results. It is for a large design the owner asks to "arena", and it
+      costs far more than one question. `npx skills find` lists third-party
+      routing skills (the first is `fal-ai-community/skills@model-routing`,
+      752 installs); none was read or installed, and install counts are not
+      a reason to trust one.
+    - What Claude Code has by itself (a helper read
+      `code.claude.com/docs/en/model-config` and `.../sub-agents` on
+      1 January 2027): a `model` and an `effort` on each subagent call and
+      in each agent definition, and the alias `opusplan`, which uses Opus in
+      plan mode and Sonnet to carry the plan out. Those pages describe no
+      way to send one prompt to two models and compare the answers, so the
+      steps above are done by hand with two Agent calls.
   - Record it. A sub task on the Agent overview board names its model and
     effort. The run-log line and the report to the owner list each change:
     the chat or task, from what to what, and the reason in a few words.

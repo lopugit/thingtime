@@ -157,8 +157,9 @@ The Lead Dev may push to a pull request's branch to get it merged.
   force-push another chat's branch.
 - After pushing, tell the authoring chat what changed and why, in one
   message, so that its next push does not undo it.
-- Hard or large fixes go to Opus subagents as sub tasks on the Agent
-  board, as the shared file says.
+- Hard or large fixes go to subagents as sub tasks on the Agent board.
+  Their model and effort follow "Model and effort for each task" in
+  `agents/PM/README.md`, as the shared file says.
 
 ## When a pull request is ready
 
