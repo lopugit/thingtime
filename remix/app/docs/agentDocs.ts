@@ -53,6 +53,8 @@ export const llmsText = (origin: string): string =>
 		'- persist: put it on filter steps only, never on pg/lim (a remembered key stays in step with every later change). Apply presets by patching every filter key ("" for keys an older preset lacks) and resetting pg; the URL wins key by key and unmentioned remembered keys still apply; show "Showing {list.from}–{list.to} of {list.total}" and a Reset.',
 		'- Lists: one keyed ttEach with keyField, max, maxArg "query.lim" and pageArg "query.pg"; a before pager with { op: "query", scope: "page", merge: true, params: { pg } }; an after pager with a $ui batch of that query and { op: "scroll", target: "<heading id>" }; text inputs in their own Component.',
 		'- Builder edit mode: autoFocus, autoPlay, disabled, inert and draggable stay saved but are off while you edit in the Builder; check them in View or on the live page.',
+		'- Lists that keep their place: put "data-tt-keep-scroll": "<name>" on the scrolling element (template node or element block) so it returns to its scroll position when drawn again (api.webpages-resolve 1.49.0). Put the filter value in the name if each filter should start at the top. It does nothing in Builder Edit.',
+		'- Sheets and drawers: ttSnap lets a sheet or drawer drag between named stops (api.webpages-resolve 1.45.0).',
 		`- Full section with copy-paste examples: ${origin}/docs/builder/pitfalls.md`,
 		'',
 		'## Building fast pages (summary)',
