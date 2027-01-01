@@ -292,10 +292,14 @@ The Builder endpoint docs (`things`, `things-update`, `webpages-resolve`,
 1.22.0 carry `BUILDER_LISTS_NOTE` (keyed/windowed `ttEach`, `$ui`
 scroll/focus/batch/toast, component-block `props`); clients negotiate them
 through `LIST_WINDOW_REQUIREMENTS` / `usesListWindows` in
-`app/schemas/authoredControls.ts`. Agent-readable docs (`/llms.txt`,
+`app/schemas/authoredControls.ts`. The same endpoints also carry
+`BUILDER_PARITY_NOTE` (composition, expressions, effects and persisted state)
+and `BUILDER_PITFALLS_NOTE` (common authoring pitfalls). Agent-readable docs (`/llms.txt`,
 `/docs/builder/<section>.md`, `/docs/template-schema.json`) are page-shell
 routes, not API endpoints; they are listed in the `/api/docs` entry. See
-[Builder lists, scrolling and state](../builder-lists-and-scrolling.md).
+[Builder lists, scrolling and state](../builder-lists-and-scrolling.md) and
+[Builder composition, effects and state](../builder-react-parity.md).
+Common pitfalls live in the Builder guide at /docs/builder/pitfalls.
 Run `node scripts/live-source-navigation.browser.mjs` from `remix/` for the
 synthetic desktop/mobile query, cache, focus and target-identity regression;
 the Agent overview checklist in `TESTING.md` covers saved-page acceptance.
