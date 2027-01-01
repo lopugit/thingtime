@@ -22,6 +22,21 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   `provider` a request goes to Mapbox and gets the answer it got before, plus
   `provider: "mapbox"`. No live request has been sent to Geoapify or
   openrouteservice yet (`api.maps` 1.12.0; see `docs/maps.md`). **Claude (AI)**
+- 2027-01-02: **A paid plan can include your own domain.** An account gets
+  `<username>.u.thingtime.com` and every name below it, and edits the DNS records
+  in Settings → Account → Your domain (A, AAAA, CNAME, TXT, MX, SRV, CAA). The
+  plan quota `dnsRecords` sets how many: Free 0, Plus 10, Pro 50, Pay as you go
+  unlimited. Set-up, rules and risks are in [`docs/domains.md`](../docs/domains.md)
+  (`api.domains` 1.0.0; `api.tiers`, `api.admin-tiers` and
+  `api.admin-subscriptions` 1.4.0). — Claude (AI)
+- 2027-01-02: **Thingtime trusts a fixed list of hosts, never a wildcard.**
+  `app/utils/thingtimeHosts.ts` names them. Sites people run under
+  `u.thingtime.com` are refused for passkeys, sign-in between deployments, emailed
+  links, the status panel and peers, and their API requests run without the
+  visitor's cookies. The `tt_hints` cookie for all of `thingtime.com` is gone: each
+  deployment answers "Continue as" for its own sign-in, and production no longer
+  suggests accounts from other deployments (`api.auth-account-hints` and
+  `api.auth-account-hints-resolve` 1.1.0). — Claude (AI)
 - 2026-12-26: **A placed map name can have a smaller form for where the full one
   does not fit.** With `markerOverlapLabels: "place"`, a name that finds no free
   place is tried in its compact form before it lies on another name. The page

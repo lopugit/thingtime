@@ -386,8 +386,9 @@ test('both capability manifests advertise the bounded upload v2 contract', () =>
 	// 1.2.0: optional tier item-count allowances (Lopu files/Things/pages per message, recalled files, reminder links)
 	for (const feature of ['api.tiers', 'api.admin-tiers', 'api.admin-subscriptions']) {
 		// 1.3.0: Builder, component, page, Action and API feature limits
-		assert.equal(manifest.features[feature].version, '1.3.0');
-		assert.equal(createApiCapabilitiesManifest().features[feature], '1.3.0');
+		// 1.4.0: DNS records on the account's own domain
+		assert.equal(manifest.features[feature].version, '1.4.0');
+		assert.equal(createApiCapabilitiesManifest().features[feature], '1.4.0');
 		assert.equal(capabilitySatisfies(manifest.features[feature].version, '1.1.0'), true, `${feature} stays compatible with speed-test clients`);
 	}
 	assert.equal(createApiCapabilitiesManifest().features['api.admin-migrations-run'], '1.7.0');
@@ -403,11 +404,11 @@ test('capabilities advertise every executable API route, including undocumented 
 	}
 });
 
-test('account-hint privacy contracts publish their patch-level capability updates', () => {
+test('account-hint privacy contracts publish the version that stopped sharing a cookie', () => {
 	const manifest = createApiCapabilitiesManifest();
 
-	assert.equal(manifest.features['api.auth-account-hints'], '1.0.1');
-	assert.equal(manifest.features['api.auth-account-hints-resolve'], '1.0.1');
+	assert.equal(manifest.features['api.auth-account-hints'], '1.1.0');
+	assert.equal(manifest.features['api.auth-account-hints-resolve'], '1.1.0');
 });
 
 test('capabilities publish the native Apple notification device contract', () => {

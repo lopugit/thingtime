@@ -258,6 +258,9 @@ export const RATE_LIMIT_DEFAULTS: RateLimitConfig = {
   'auth.passkeyManage': { limit: 30, windowMs: 60_000, enabled: true },
   // sign-in alias changes (create/delete/passkey name): session-authed, per user
   'auth.signInAliases': { limit: 30, windowMs: 60_000, enabled: true },
+  // own-domain DNS records: every call reaches the DNS provider, whose limit
+  // (1,200 per five minutes) is shared by all accounts
+  domains: { limit: 30, windowMs: 60_000, enabled: true },
   // cross-deployment auto-login suggestions: resolves at most a handful of
   // roster/session docs per call, unauthenticated, so bound per IP
   'auth.accountHints': { limit: 60, windowMs: 60_000, enabled: true },

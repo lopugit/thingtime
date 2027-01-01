@@ -2263,13 +2263,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'admin-subscriptions',
-    contractVersion: '1.3.0',
-    featureVersion: '1.3.0',
+    contractVersion: '1.4.0',
+    featureVersion: '1.4.0',
     group: 'admin',
     title: 'Subscription tiers & quota overrides',
     endpoint: '/api/v1/admin/subscriptions',
     summary: 'Assign an exact live tier revision or custom quota overrides to a user or app (admin only).',
     detail:
+      'Version 1.4.0 adds the optional quota dnsRecords: how many DNS records the account may keep on its own <username>.u.thingtime.com domain (Free 0, Plus 10, Pro 50, null is Unlimited, as on Pay as you go; 0 is no domain). ' +
       'Version 1.3 accepts per-account overrides for every Builder, component, page, Action, API, export/import, draft and version-history feature limit; null is unlimited. See docs/tier-feature-limits.md. ' +
       'Version 1.2.0 accepts per-account overrides for lopuFilesPerMessage, lopuThingsPerMessage, lopuPagesPerMessage, lopuRecalledFiles and reminderRelatedThings (non-negative integers up to 1,000,000, or null for Unlimited); omitted fields inherit the assigned tier revision. Every assignment stores the stable tier id, immutable versionId/version, name, metering flag, and quota ' +
       'snapshot. Publishing a replacement can therefore archive the old revision without changing existing ' +
@@ -2344,13 +2345,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'admin-tiers',
-    contractVersion: '1.3.0',
-    featureVersion: '1.3.0',
+    contractVersion: '1.4.0',
+    featureVersion: '1.4.0',
     group: 'admin',
     title: 'Manage subscription tiers',
     endpoint: '/api/v1/admin/tiers',
     summary: 'Create, edit, publish, and archive versioned subscription-tier revisions (admin only).',
     detail:
+      'Version 1.4.0 adds the optional quota dnsRecords: how many DNS records the account may keep on its own <username>.u.thingtime.com domain (Free 0, Plus 10, Pro 50, null is Unlimited, as on Pay as you go; 0 is no domain). ' +
       'Version 1.3 accepts the same feature limits in a tier revision. A field left out keeps the built-in tier value, which is unlimited on every tier. See docs/tier-feature-limits.md. ' +
       'Version 1.2.0 accepts the optional allowance quotas lopuFilesPerMessage, lopuThingsPerMessage, lopuPagesPerMessage, lopuRecalledFiles and reminderRelatedThings (non-negative integers up to 1,000,000, or null for Unlimited) on tier revisions; metered tiers keep every allowance Unlimited. GET returns every protected subscription-tier Thing grouped into live, drafts, and archived. New tiers ' +
       'start as draft v1. Only drafts can be edited; create-version clones a live or archived revision into the ' +
@@ -2429,13 +2431,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'tiers',
-    contractVersion: '1.3.0',
-    featureVersion: '1.3.0',
+    contractVersion: '1.4.0',
+    featureVersion: '1.4.0',
     group: 'subscriptions',
     title: 'Live subscription tiers',
     endpoint: '/api/v1/tiers',
     summary: 'List the live, selectable tier-card revisions with pricing and inclusions.',
     detail:
+      'Version 1.4.0 adds the optional quota dnsRecords: how many DNS records the account may keep on its own <username>.u.thingtime.com domain (Free 0, Plus 10, Pro 50, null is Unlimited, as on Pay as you go; 0 is no domain). ' +
       'Version 1.3.0 adds optional feature limits for components, pages, Actions, API requests, exports and imports, drafts and version history to quotas (null means Unlimited, as on every built-in tier). Version 1.2.0 adds optional item-count allowances to quotas: lopuFilesPerMessage, lopuThingsPerMessage, lopuPagesPerMessage, lopuRecalledFiles and reminderRelatedThings (null means Unlimited). Every built-in tier is Unlimited; revisions without a field inherit the built-in value. Public read-only catalog. Each item includes a stable id, immutable versionId/version, name, tagline, ' +
       'optional banner image, daily/weekly/monthly/yearly minor-unit prices, six computed-or-custom discounts, ' +
       'Editor.js inclusions, and quota defaults including speedTestsPerHour (null means unlimited). Defaults: Free 4/hour, Plus 20/hour, Pro and Pay as you go unlimited. Historical revisions without the field inherit the built-in tier allowance; custom tiers inherit Free unless configured. Draft and archived revisions are excluded.',
@@ -2587,16 +2590,16 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'auth-account-hints',
-    contractVersion: '1.0.1',
+    contractVersion: '1.1.0',
     group: 'auth',
     title: 'Cross-deployment account hints',
     endpoint: '/api/v1/auth/account-hints', cloudflare: { methods: ['GET'] },
     summary: 'Accounts this browser is signed into on other Thingtime deployments, for the auto-login popup.',
     detail:
-      'Every sign-in writes a { rosterId, origin } pointer into the Domain=.thingtime.com tt_hints cookie, ' +
-      'so production, dev, and preview deployments share it. This endpoint resolves those pointers LIVE ' +
-      'through the same roster + session chokepoints as the account switcher: a hint exists exactly while ' +
-      'its session on the other deployment is live, and dead pointers are pruned (the cookie is rewritten). ' +
+      'Version 1.1.0 no longer uses a cookie shared across thingtime.com. Returns the accounts this browser is signed in to on this ' +
+      'origin (alreadyHere: true) and, in `unresolved`, the built-in Thingtime origins to ask for more. Ask each one\'s ' +
+      '/account-hints/resolve: a deployment names accounts only for its own live sessions. `unresolved` is empty on production and ' +
+      'on hosts outside Thingtime. A browser that still holds the retired tt_hints cookie gets a Set-Cookie that removes it. ' +
       'Responses carry only public profile hints (username, display name, avatar) — never emails, session ' +
       'ids, or tokens — and picking a suggestion still requires that account\'s password or passkey. ' +
       'Same-origin only: no CORS headers, so no cross-site page can read a browser\'s suggestions. Every response is ' +
@@ -2604,7 +2607,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     auth: { mode: 'none', description: 'Cookie-driven; works signed out (that is its point).' },
     methods: ['GET'],
     steps: [
-      'GET with credentials (the browser sends tt_hints automatically).',
+      'GET with credentials.',
+      'Ask /account-hints/resolve on each origin in `unresolved`, and merge the answers.',
       'Render hints as "continue as" suggestions; each lists the deployments (origins) it was seen on.',
       'On pick, prefill the username for password login or call the passkey login ceremony.',
       'Entries with alreadyHere:true are already in this origin\'s switcher — skip them in the popup.'
@@ -2613,7 +2617,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     responseExamples: [
       {
         status: 200,
-        description: 'One live account found on another deployment.',
+        description: 'Signed in here with one account.',
         headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' },
         body: {
           ok: true,
@@ -2621,30 +2625,31 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
             {
               user: { id: '64f000000000000000000002', username: 'nik', displayName: 'Nik', avatarUrl: null },
               origins: [{ origin: 'https://thingtime.com', lastSeenAt: '2026-08-19T03:12:00.000Z' }],
-              alreadyHere: false
+              alreadyHere: true
             }
-          ]
+          ],
+          unresolved: []
         }
       },
-      { status: 200, description: 'No hints (cookie empty or every session ended).', body: { ok: true, hints: [] } }
+      { status: 200, description: 'Signed out on a preview: two origins to ask.', body: { ok: true, hints: [], unresolved: ['https://thingtime.com', 'https://dev.thingtime.com'] } }
     ]
   }),
   endpoint({
     id: 'auth-account-hints-resolve',
-    contractVersion: '1.0.1',
+    contractVersion: '1.1.0',
     group: 'auth',
     title: 'Resolve own-origin hints (federated)',
     endpoint: '/api/v1/auth/account-hints/resolve',
-    summary: 'This deployment vouches for the hint pointers ITS origin wrote — the federated half of auto-login.',
+    summary: 'This deployment names the accounts signed in on ITS origin — the federated half of auto-login.',
     detail:
-      'Cross-origin, credentialed, CORS-restricted to the Thingtime family (and localhost dev). Another ' +
-      'deployment\'s page calls this when its own /account-hints reported pointers it could not resolve ' +
-      '(different database): the shared tt_hints cookie arrives on the same-site fetch, and THIS deployment ' +
-      'resolves only the pointers its own origin wrote, through the same live roster/session chokepoints. ' +
+      'Cross-origin, credentialed, CORS-restricted to the listed Thingtime hosts (and localhost dev); a person\'s own ' +
+      '*.u.thingtime.com site is refused. Another deployment\'s page calls this on a same-site fetch, so this origin\'s own sign-in ' +
+      'cookies arrive, and THIS deployment names the accounts of that live sign-in. Version 1.1.0 needs a live session here; the ' +
+      'shared pointer cookie it used before is gone. ' +
       'Each environment answers only for its own sessions — the user\'s browser assembles the full picture; ' +
-      'no deployment ever holds another\'s session state. Read-only: never prunes, never sets cookies. Every response is ' +
+      'no deployment ever holds another\'s session state. Read-only: never sets cookies. Every response is ' +
       'Cache-Control: private, no-store and Vary: Origin, Cookie.',
-    auth: { mode: 'none', description: 'Cookie-driven; answers only for pointers this origin minted.' },
+    auth: { mode: 'none', description: 'Cookie-driven; answers only for a live session on this origin.' },
     methods: ['GET'],
     steps: [
       'GET /api/v1/auth/account-hints on your own origin first.',
@@ -3140,6 +3145,51 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       },
       { status: 409, description: 'Sign-in name already used.', body: { ok: false, error: 'ada-dev is already taken' } },
       { status: 401, description: 'Not signed in.', body: { ok: false, error: 'Unauthorized' } }
+    ]
+  }),
+  endpoint({
+    id: 'domains',
+    contractVersion: '1.0.0',
+    featureVersion: '1.0.0',
+    group: 'auth',
+    title: 'Your domain',
+    endpoint: '/api/v1/domains',
+    summary: 'The account\'s own domain, `<username>.u.thingtime.com`, and the DNS records on it and on every name below it.',
+    detail:
+      'GET returns the domain, whether this server has a DNS provider (`available`), how many records the plan includes (`allowance`: null is unlimited, 0 is none) and the records. ' +
+      'POST { operation: "save", type, name, value, ttl } adds a record, the same with `id` replaces one, and { operation: "delete", id } removes one. Every response returns the fresh list. ' +
+      'Types are A, AAAA, CNAME, TXT, MX, SRV and CAA. `name` is relative to the domain: "api" is api.<username>.u.thingtime.com, "" or "@" is the domain itself, and "*" may be the first part. ' +
+      'Values use zone-file notation: MX "10 mail.example.com", SRV "10 5 25565 play.example.com", CAA \'0 issue "letsencrypt.org"\'. ttl is 1 (automatic, the default) or 60 to 86400 seconds. ' +
+      'The first record gives the domain to the account. It stays with the account when the username changes, and dots and underscores in a username become hyphens. ' +
+      'The plan quota `dnsRecords` sets the allowance. An account whose plan stops including a domain keeps its records and can still delete them. ' +
+      'Records are DNS only: the server they point to answers directly and needs its own certificate. A page on such a domain is a separate website: its requests to this API run without the visitor\'s Thingtime cookies. ' +
+      'Responses are private/no-store; POST takes an application/json body (415 otherwise), is same-origin only, and both methods are rate limited.',
+    auth: { mode: 'session', description: 'Full signed-in account; scoped tokens, temporary guests and service accounts are refused.' },
+    methods: ['GET', 'POST'],
+    steps: [
+      'GET with credentials. Show the plan page when allowance is 0.',
+      'POST { operation: "save", type: "A", name: "api", value: "203.0.113.10" } to point api.<username>.u.thingtime.com at a server.',
+      'POST the same with `id` to change that record, or { operation: "delete", id } to remove it.'
+    ],
+    requestExamples: [
+      { name: 'Read the domain', description: 'The domain and its records.', method: 'GET' },
+      { name: 'Add a record', description: 'Point a name at a server.', method: 'POST', body: { operation: 'save', type: 'A', name: 'api', value: '203.0.113.10' } },
+      { name: 'Delete a record', description: 'Take a name down.', method: 'POST', body: { operation: 'delete', id: '372e67954025e0ba6aaa6d586b9e0b59' } }
+    ],
+    responseExamples: [
+      {
+        status: 200,
+        description: 'One record on a plan with ten.',
+        body: {
+          ok: true,
+          domain: 'ada.u.thingtime.com',
+          available: true,
+          allowance: 10,
+          records: [{ id: '372e67954025e0ba6aaa6d586b9e0b59', type: 'A', name: 'api', host: 'api.ada.u.thingtime.com', value: '203.0.113.10', ttl: 1 }]
+        }
+      },
+      { status: 403, description: 'The plan has no domain, or all its records are used.', body: { ok: false, error: 'Your plan does not include a domain.' } },
+      { status: 503, description: 'No DNS provider on this server.', body: { ok: false, error: 'Domains are not set up on this Thingtime server yet.' } }
     ]
   }),
   endpoint({

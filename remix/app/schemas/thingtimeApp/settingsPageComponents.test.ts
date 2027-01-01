@@ -118,10 +118,10 @@ test('Settings items: ids are unique across categories, and the deep-link anchor
 
 test('Settings hairlines: only between two adjacent shown sections, as the native list draws them', () => {
 	const all = Object.fromEntries(Object.values(SETTINGS_PAGE_ITEMS).flat().map((item) => [item.id, true]));
-	// Account: Account, Invitations, then the anchored credits (wrapped, so no line either side), then Plan.
-	assert.deepEqual(settingsHairlines('account', all), { account: false, invitations: true, lopuCredits: false, plan: false });
-	// Signed out: Account and Plan become neighbours.
-	assert.deepEqual(settingsHairlines('account', { ...all, invitations: false, lopuCredits: false }), { account: false, plan: true });
+	// Account: Account, Invitations, then the anchored credits (wrapped, so no line either side), then Plan and Your domain.
+	assert.deepEqual(settingsHairlines('account', all), { account: false, invitations: true, lopuCredits: false, plan: false, domain: true });
+	// Signed out: Account and Plan become neighbours too.
+	assert.deepEqual(settingsHairlines('account', { ...all, invitations: false, lopuCredits: false }), { account: false, plan: true, domain: true });
 	// Connections: the confirmations part is its own box, so neither side gets a line.
 	assert.deepEqual(settingsHairlines('connections', all), { apps: false, protections: false, deployments: false });
 	assert.deepEqual(settingsHairlines('connections', { ...all, protections: false }), { apps: false, deployments: true });

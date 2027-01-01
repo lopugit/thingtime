@@ -1,13 +1,13 @@
 import { json } from '~/api/http';
 
-import { resolveOwnOriginHints } from '~/api/utils/auth/accountHints';
+import { resolveAccountHints } from '~/api/utils/auth/accountHints';
 import { privateAccountHintsHeaders } from '~/api/utils/auth/accountHintsHeaders';
+import { isThingtimeHost } from '~/utils/thingtimeHosts';
 import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
 
-// Thingtime-family pages (plus localhost dev, which is same-site across ports)
-// may read this cross-origin WITH credentials. Anything else gets no CORS
-// headers, so its JS cannot read the response — and non-family fetches are
-// cross-site anyway, so the tt_hints cookie never even arrives.
+// Thingtime's own pages (plus localhost dev, which is same-site across ports)
+// may read this cross-origin WITH credentials. Anything else, including a
+// person's own *.u.thingtime.com page, gets no CORS headers.
 const corsHeadersFor = (request: Request): Record<string, string> => {
 	const origin = request.headers.get('Origin');
 	if (!origin) return { Vary: 'Origin' };
@@ -18,8 +18,7 @@ const corsHeadersFor = (request: Request): Record<string, string> => {
 		return { Vary: 'Origin' };
 	}
 	const allowed =
-		hostname === 'thingtime.com' ||
-		hostname.endsWith('.thingtime.com') ||
+		isThingtimeHost(hostname) ||
 		hostname === 'localhost' ||
 		hostname === '127.0.0.1';
 	if (!allowed) return { Vary: 'Origin' };
@@ -30,13 +29,10 @@ const corsHeadersFor = (request: Request): Record<string, string> => {
 	};
 };
 
-// GET /api/v1/auth/account-hints/resolve — the federated half of the
-// auto-login suggestions: another Thingtime deployment's page (same site, so
-// the shared tt_hints cookie flows) asks THIS deployment to vouch for the
-// pointers its own origin wrote. Each environment answers only for its own
-// sessions — the user's browser assembles the full cross-environment picture,
-// no central session store anywhere. Read-only: never prunes, never sets
-// cookies.
+// GET /api/v1/auth/account-hints/resolve — another Thingtime deployment's page
+// (same site, so this origin's own cookies arrive) asks THIS deployment which
+// accounts the browser is signed in to here. Each environment answers only for
+// its own sessions; the user's browser assembles the full picture. Read-only.
 export const loader = async ({ request }: { request: Request }) => {
 	const cors = corsHeadersFor(request);
 	const limit = await enforceRateLimit(request, 'auth.hintsResolve', null);
@@ -45,6 +41,6 @@ export const loader = async ({ request }: { request: Request }) => {
 		return json({ ok: false, error: 'Too many requests — take a breather 🌸' }, { ...init, headers: privateAccountHintsHeaders(init.headers, cors) });
 	}
 
-	const hints = await resolveOwnOriginHints(request);
+	const hints = await resolveAccountHints(request, false);
 	return json({ ok: true, hints }, { headers: privateAccountHintsHeaders(cors) });
 };

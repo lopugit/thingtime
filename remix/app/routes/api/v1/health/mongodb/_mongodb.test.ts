@@ -13,7 +13,7 @@ test('remote MongoDB failure returns the complete status shape without forwardin
 
   try {
     const response = await loader({
-      request: new Request('https://local.thingtime.test/api/v1/health/mongodb?targetOrigin=https%3A%2F%2Fremote.thingtime.com', {
+      request: new Request('https://local.thingtime.test/api/v1/health/mongodb?targetOrigin=https%3A%2F%2Fdev.thingtime.com', {
         headers: { cookie: 'local-session=private' }
       })
     });
@@ -33,8 +33,8 @@ test('remote MongoDB failure returns the complete status shape without forwardin
     assert.equal(typeof body.checkedAt, 'string');
     assert.equal(typeof body.error, 'string');
     assert.deepEqual(requests.map(({ url }) => url), [
-      'https://remote.thingtime.com/api/v1/health/mongodb',
-      'https://remote.thingtime.com/api/v1/mongodb/status-data'
+      'https://dev.thingtime.com/api/v1/health/mongodb',
+      'https://dev.thingtime.com/api/v1/mongodb/status-data'
     ]);
     for (const request of requests) {
       assert.equal(request.headers.get('accept'), 'application/json');

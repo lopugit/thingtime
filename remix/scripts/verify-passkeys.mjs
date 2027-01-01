@@ -191,13 +191,13 @@ const main = async () => {
 	console.log(`verify-passkeys against ${BASE}\n`);
 
 	// ── register a throwaway user (real API, shared signup path) ──
-	console.log('registration + hints cookie');
+	console.log('registration');
 	const owner = newJar();
 	const reg = await api(owner, 'POST', '/api/v1/auth/register', { username, password, email: `${username}@example.com` });
 	check('register 200', reg.status === 200 && reg.json?.ok === true, `status ${reg.status} ${JSON.stringify(reg.json)}`);
 	check('register sets tt_auth', owner.cookies.has('tt_auth'));
 	check('register sets tt_accounts roster pointer', owner.cookies.has('tt_accounts'));
-	check('register sets tt_hints cross-deployment pointer', owner.cookies.has('tt_hints'));
+	check('register sets no cookie shared across thingtime.com', !owner.cookies.has('tt_hints'));
 
 	// ── passkey management guards ──
 	console.log('\npasskey registration ceremony');
@@ -285,7 +285,6 @@ const main = async () => {
 	check('login verifies assertion', loggedIn.json?.ok === true && loggedIn.json.user?.username === username, JSON.stringify(loggedIn.json));
 	check('login sets tt_auth', visitor.cookies.has('tt_auth'));
 	check('login merges switcher roster', visitor.cookies.has('tt_accounts'));
-	check('login writes cross-deployment hint', visitor.cookies.has('tt_hints'));
 	check('login reports which passkey', loggedIn.json?.passkeyId === passkeyId);
 
 	// auth/me returns { user } (no ok field)
@@ -352,41 +351,13 @@ const main = async () => {
 	const ownEntry = ownHints.json?.hints?.find((h) => h.user?.username === username);
 	check('signed-in-here account marked alreadyHere', ownEntry?.alreadyHere === true, JSON.stringify(ownHints.json?.hints));
 
-	// A "different deployment" = same hint cookie, none of the origin's other
-	// cookies. The pointer must resolve to a live suggestion.
-	const elsewhere = newJar();
-	elsewhere.cookies.set('tt_hints', owner.cookies.get('tt_hints'));
-	const farHints = await api(elsewhere, 'GET', '/api/v1/auth/account-hints');
+	const farHints = await api(owner, 'GET', '/api/v1/auth/account-hints/resolve');
 	const farEntry = farHints.json?.hints?.find((h) => h.user?.username === username);
-	check('hint resolves without a local session', farEntry !== undefined && farEntry.alreadyHere === false, JSON.stringify(farHints.json));
+	check('resolve vouches for the signed-in account', farEntry !== undefined && farEntry.alreadyHere === false, JSON.stringify(farHints.json));
 	check('hint carries origin + lastSeenAt', typeof farEntry?.origins?.[0]?.origin === 'string' && typeof farEntry?.origins?.[0]?.lastSeenAt === 'string');
 	check('hint is a slim projection (no email)', farEntry && !('email' in farEntry.user));
-
-	// Per-environment authority: a pointer written by ANOTHER deployment that
-	// doesn't resolve here (different database) must be KEPT, while this
-	// origin's own dead pointers are pruned — visiting one environment must
-	// never destroy another environment's hints.
-	const mixedJar = newJar();
-	const nowSec = Math.floor(Date.now() / 1000);
-	const mixedPointers = [
-		{ r: 'ghost-foreign-roster', o: 'https://dev.thingtime.com', t: nowSec },
-		{ r: 'ghost-local-roster', o: ORIGIN, t: nowSec }
-	];
-	mixedJar.cookies.set('tt_hints', `j:${Buffer.from(JSON.stringify(mixedPointers)).toString('base64url')}`);
-	const mixed = await api(mixedJar, 'GET', '/api/v1/auth/account-hints');
-	check('unverifiable pointers render no hints', mixed.json?.ok === true && mixed.json.hints?.length === 0);
-	const rewritten = mixedJar.cookies.get('tt_hints') || '';
-	let keptPointers = null;
-	try {
-		keptPointers = JSON.parse(Buffer.from(decodeURIComponent(rewritten).slice(2), 'base64url').toString('utf8'));
-	} catch {
-		keptPointers = null;
-	}
-	check(
-		'own-origin dead pointer pruned, foreign pointer kept',
-		Array.isArray(keptPointers) && keptPointers.length === 1 && keptPointers[0]?.o === 'https://dev.thingtime.com',
-		JSON.stringify(keptPointers)
-	);
+	const strangerHints = await api(newJar(), 'GET', '/api/v1/auth/account-hints/resolve');
+	check('no session, no hints', strangerHints.json?.ok === true && strangerHints.json.hints?.length === 0);
 
 	// ── revocation ──
 	console.log('\nrevocation + deletion');
@@ -411,12 +382,12 @@ const main = async () => {
 	const finalList = await api(owner, 'GET', '/api/v1/auth/passkeys');
 	check('list empty after delete', finalList.json?.ok === true && finalList.json.passkeys?.length === 0);
 
-	// ── hint death: logging out elsewhere removes the suggestion ──
+	// ── hint death: logging out removes the suggestion ──
 	console.log('\nhint liveness');
 	await api(owner, 'POST', '/api/v1/auth/logout', { all: true });
-	const deadHints = await api(elsewhere, 'GET', '/api/v1/auth/account-hints');
+	const deadHints = await api(owner, 'GET', '/api/v1/auth/account-hints/resolve');
 	const deadEntry = deadHints.json?.hints?.find((h) => h.user?.username === username);
-	check('logged-out-elsewhere hint disappears', deadEntry === undefined, JSON.stringify(deadHints.json));
+	check('logged-out hint disappears', deadEntry === undefined, JSON.stringify(deadHints.json));
 
 	// visitor's passkey-minted session is its own roster/session — still alive
 	const visitorStill = await api(visitor, 'GET', '/api/v1/auth/me');

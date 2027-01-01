@@ -197,7 +197,7 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
   assert.equal(manifest.features['api.admin-migrations-run']?.version, '1.7.0');
   assert.equal(manifest.features['api.admin-migrations-remediate']?.version, '1.1.0');
   assert.equal(manifest.operations.some((operation) => operation.feature === 'api.admin-migrations-remediate' && operation.path === '/api/v1/admin/migrations/remediate' && operation.methods.includes('GET') && operation.methods.includes('POST')), true);
-  assert.equal(manifest.features['api.admin-subscriptions']?.version, '1.3.0');
+  assert.equal(manifest.features['api.admin-subscriptions']?.version, '1.4.0');
 	assert.equal(manifest.features['api.admin-ci-dispatch']?.version, '2.2.0');
   assert.equal(manifest.features['api.admin-ci-control']?.version, '1.0.2');
   assert.equal(manifest.features['api.admin-ci-credentials']?.version, '3.1.0');
@@ -1021,6 +1021,14 @@ test('agent token request endpoints publish independent contracts', () => {
     for (const method of methods) assert.ok(operation.methods.includes(method), `${feature} ${method}`);
   }
   assert.equal(manifest.features['api.tokens']?.version, '1.5.0');
+});
+
+test('the domain settings publish the contract their client requires', () => {
+  const runtime = thingtimeCapabilityManifest('https://domains.example');
+  assert.equal(runtime.features['api.domains']?.version, '1.0.0');
+  const operation = runtime.operations.find(entry => entry.feature === 'api.domains' && entry.path === '/api/v1/domains');
+  assert.deepEqual([...(operation?.methods ?? [])].filter(method => ['GET', 'POST'].includes(method)).sort(), ['GET', 'POST']);
+  assert.ok(apiV1RouteKeys.includes('v1/domains'));
 });
 
 test('sign-in aliases publish one contract the Settings client requires', () => {

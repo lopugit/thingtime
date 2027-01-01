@@ -4,6 +4,7 @@ import { Badge, Box, Button, Flex, Heading, SimpleGrid, Text } from '@chakra-ui/
 import {
   TIER_DISCOUNT_COMPARISONS,
   currencyMinorUnitFactor,
+  domainAllowanceLabel,
   speedTestsPerHour,
   tierAllowanceSummary,
   speedTestAllowanceLabel,
@@ -159,6 +160,7 @@ export const TierCard = ({
         ) : null}
 
         {showStatus ? <Text fontSize="sm">Account speed tests: {speedTestAllowanceLabel(speedTestsPerHour(tier.id, tier.quotas))}</Text> : null}
+        {showStatus ? <Text fontSize="sm">{domainAllowanceLabel(tier.id, tier.quotas)}</Text> : null}
         {showStatus ? tierAllowanceSummary(tier.id, tier.quotas).map((line) => <Text key={line} fontSize="sm" overflowWrap="anywhere">{line}</Text>) : null}
 
         <Box mt="auto" pt={1}>

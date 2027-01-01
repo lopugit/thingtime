@@ -3528,6 +3528,26 @@ is fixed, and cite the checklist you ran in the PR description.
       metadata. No database host, database name, connection string, or secret
       may appear in either public response.
 
+## Your domain and sites people run under u.thingtime.com
+
+- [ ] Settings → Account → Your domain. On Free it names the domain and links to
+      the plans. Without the `Cloudflare DNS` credential it says domains are not
+      set up. Check both at 360px.
+- [ ] On a plan with records, add an A, a CNAME, an SRV and a TXT record. Each
+      row shows the full name and value. An invalid value keeps the form open
+      with the reason. Edit one, delete one, reload: the list is the same.
+- [ ] Set the account's `dnsRecords` override to 0 and reload: the records stay
+      listed, Delete works, Add and Edit are gone.
+- [ ] `dig +short api.<username>.u.thingtime.com` shows the saved address and
+      never a Cloudflare one.
+- [ ] Send a signed-in cookie with `Origin: https://x.u.thingtime.com` to
+      `/api/v1/auth/me`: the answer is `{ "user": null }`. The same call with
+      Thingtime's own origin is signed in.
+- [ ] After sign-in no `Set-Cookie` has a `Domain`. A browser that still holds
+      `tt_hints` loses it on the next page load.
+- [ ] On `dev.thingtime.com` signed out, with a live sign-in on
+      `thingtime.com`, the "Continue as" card shows that account.
+
 ## Sign-in aliases and passkey environments
 
 - [ ] Settings → Security → Sign-in aliases starts collapsed. Expand it, add
@@ -3596,7 +3616,7 @@ is fixed, and cite the checklist you ran in the PR description.
       cross-environment fail-closed, single-use + replay-revokes-session, and
       the full FedCM accounts→assertion→session loop.
 - [ ] On a `*.thingtime.com` page, DevTools → Network shows at most
-      `MAX_FEDERATED_ORIGINS` (4) `/account-hints/resolve` fan-out fetches,
+      two `/account-hints/resolve` fetches (none on production),
       only for origins the local endpoint reported `unresolved`, and the
       popup/login strip merges accounts without duplicate users.
 - [ ] On a NON-thingtime origin (immutable `*.vercel.app` preview) while

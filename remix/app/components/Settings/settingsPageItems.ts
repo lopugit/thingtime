@@ -41,7 +41,8 @@ export const SETTINGS_PAGE_ITEMS: Record<SettingsTab, SettingsPageItem[]> = {
 				"What Lopu's turns on Thingtime's own models cost you, in credits (1 credit = 1 USD of list price). Turns on your own Secure Vault providers are free here.",
 			anchor: 'lopu-credits'
 		},
-		{ id: 'plan', eyebrow: 'Plan & features', description: 'Compare account plans, storage, and available features.' }
+		{ id: 'plan', eyebrow: 'Plan & features', description: 'Compare account plans, storage, and available features.' },
+		{ id: 'domain', eyebrow: 'Your domain', description: 'A web address that stays yours. Point it, and any name under it, at your own servers.' }
 	],
 	characters: [{ id: 'characters', eyebrow: 'Characters', description: 'Private identities for you and your agents.', open: true }],
 	email: [part('email', 'Email', false)],

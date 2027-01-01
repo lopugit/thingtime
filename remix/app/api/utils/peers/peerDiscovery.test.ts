@@ -41,6 +41,7 @@ test('peer origins are canonical and only accept configured Thingtime deployment
 	assert.equal(normalizePeerOrigin('https://localhost/'), null);
 	assert.equal(normalizePeerOrigin('https://evil.example/'), null);
 	assert.equal(normalizePeerOrigin('https://thingtime.com/path'), null);
+	assert.equal(normalizePeerOrigin('https://ada.u.thingtime.com'), null, 'a user\'s own server is never a peer');
 });
 
 test('peer request signatures bind the raw body, method and route with a bounded timestamp', () => {

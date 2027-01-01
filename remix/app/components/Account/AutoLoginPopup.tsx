@@ -21,7 +21,7 @@ import type { AccountHint } from '~/hooks/usePasskeys';
 // this only with a valid origin in localStorage `tt-sso-hub`.
 
 // The auto-login popup: when this browser is signed out HERE but has live
-// Thingtime sessions on OTHER deployments (tt_hints → /api/v1/auth/
+// Thingtime sessions on OTHER deployments (/api/v1/auth/
 // account-hints), offer those accounts. Picking one routes to /login with the
 // username prefilled (password re-entry is deliberate — a hint is a
 // suggestion, never a credential); the 🔑 button runs the passkey ceremony in
