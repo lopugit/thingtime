@@ -332,6 +332,11 @@ The usage rules are in `agents/PM/README.md` and apply to every role.
   risky review, Sonnet 5.6 for well-specified and routine work, then
   adjusted to the usage figures. Each delegated piece is a sub task on the
   Agent board with its model and effort.
+- No chat or helper runs on one model only to use up an allowance. When the
+  table leaves two models in doubt for a large piece of work, ask both the
+  same small question once, as read-only subagents, check the answers
+  against the code or the tests, and use the result to choose the model and
+  effort of the sub tasks ("Ask two models once" in the same section).
 - When any usage window reaches 80 percent, work that draws on it pauses at
   the next safe point. The last 20 percent is for emergency fixes.
 - The project manager reads the usage and tells chats when to pause and when
