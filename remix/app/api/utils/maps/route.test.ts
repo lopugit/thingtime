@@ -345,7 +345,9 @@ test('prefer and strict requests without the 1.6.0 fields answer byte for byte a
 	for (const [input, expected] of cases) {
 		const { status, text } = await optimize({ stops, ...input });
 		assert.equal(status, 200);
-		assert.equal(createHash('sha256').update(text).digest('hex').slice(0, 16), expected, `${JSON.stringify(input)} now answers ${text}`);
+		// Since 1.12.0 a straight-line answer says it may be saved. Nothing else differs, so the 1.5.0 hashes stay.
+		assert.equal(text.split('"cachePolicy":"storable"').length, 2);
+		assert.equal(createHash('sha256').update(text.replace('"cachePolicy":"storable"', '"cachePolicy":"transient"')).digest('hex').slice(0, 16), expected, `${JSON.stringify(input)} now answers ${text}`);
 	}
 });
 
