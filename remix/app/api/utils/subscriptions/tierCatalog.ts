@@ -21,6 +21,8 @@ export type TierQuotas = Partial<Record<FeatureLimitField, number | null>> & {
   maxPats: number | null;
   // Absent only on immutable revisions predating network-test entitlements.
   speedTestsPerHour?: number | null;
+  // DNS records on the account's own domain (api/utils/domains); 0 = no domain.
+  dnsRecords?: number | null;
   // Per-message/feature allowances (null = Unlimited). Absent on revisions
   // that predate them; those inherit the built-in tier value (Unlimited).
   lopuFilesPerMessage?: number | null;
@@ -222,6 +224,7 @@ export const SUBSCRIPTION_TIER_CATALOG: SubscriptionTierDescriptor[] = [
     maxApps: MAX_APPS_PER_USER,
     maxPats: 200,
     speedTestsPerHour: 4,
+    dnsRecords: 0,
     ...UNLIMITED_ALLOWANCES,
     ...TIER_FEATURE_LIMITS.free
   }),
@@ -231,6 +234,7 @@ export const SUBSCRIPTION_TIER_CATALOG: SubscriptionTierDescriptor[] = [
     maxApps: 50,
     maxPats: 500,
     speedTestsPerHour: 20,
+    dnsRecords: 10,
     ...UNLIMITED_ALLOWANCES,
     ...TIER_FEATURE_LIMITS.plus
   }),
@@ -240,6 +244,7 @@ export const SUBSCRIPTION_TIER_CATALOG: SubscriptionTierDescriptor[] = [
     maxApps: 100,
     maxPats: 1000,
     speedTestsPerHour: null,
+    dnsRecords: 50,
     ...UNLIMITED_ALLOWANCES,
     ...TIER_FEATURE_LIMITS.pro
   }),
@@ -249,6 +254,7 @@ export const SUBSCRIPTION_TIER_CATALOG: SubscriptionTierDescriptor[] = [
     maxApps: null,
     maxPats: null,
     speedTestsPerHour: null,
+    dnsRecords: null,
     ...UNLIMITED_ALLOWANCES,
     ...TIER_FEATURE_LIMITS.payg
   })
@@ -268,7 +274,7 @@ export type QuotaOverrides = Partial<TierQuotas>;
 
 export const REQUIRED_TIER_QUOTA_FIELDS = ['appStorageBytes', 'userStorageBytes', 'maxApps', 'maxPats'] as const;
 // Optional entitlements added after the first catalog revisions.
-export const OPTIONAL_TIER_QUOTA_FIELDS = ['speedTestsPerHour', ...TIER_ALLOWANCE_FIELDS] as const;
+export const OPTIONAL_TIER_QUOTA_FIELDS = ['speedTestsPerHour', 'dnsRecords', ...TIER_ALLOWANCE_FIELDS] as const;
 // The quotas listed one by one in the admin editors.
 export const ACCOUNT_QUOTA_FIELDS = [...REQUIRED_TIER_QUOTA_FIELDS, ...OPTIONAL_TIER_QUOTA_FIELDS] as const;
 export const QUOTA_OVERRIDE_FIELDS: readonly (keyof TierQuotas)[] = [...ACCOUNT_QUOTA_FIELDS, ...FEATURE_LIMIT_FIELDS];
@@ -279,6 +285,7 @@ export const QUOTA_OVERRIDE_BOUNDS: Record<keyof TierQuotas, { min: number; max:
   maxApps: { min: 0, max: 100000 },
   maxPats: { min: 0, max: 1000000 },
   speedTestsPerHour: { min: 0, max: 1000 },
+  dnsRecords: { min: 0, max: 1_000_000 },
   lopuFilesPerMessage: { min: 0, max: 1_000_000 },
   lopuThingsPerMessage: { min: 0, max: 1_000_000 },
   lopuPagesPerMessage: { min: 0, max: 1_000_000 },
@@ -397,3 +404,8 @@ export const tierAllowanceRefusal = (field: TierAllowanceField, allowance: numbe
   `Your plan allows ${allowance.toLocaleString('en')} ${TIER_ALLOWANCE_META[field].noun} here (${TIER_ALLOWANCE_META[field].label.toLowerCase()}); this has ${requested.toLocaleString('en')}.`;
 
 export const speedTestAllowanceLabel = (allowance: number | null): string => (allowance === null ? 'Unlimited' : `${allowance} tests / hour`);
+
+export const domainAllowanceLabel = (tierId: string, quotas: Partial<TierQuotas>): string => {
+  const records = optionalTierQuota(tierId, quotas, 'dnsRecords');
+  return records === 0 ? 'Own domain: not included' : `Own domain: ${records === null ? 'unlimited' : records.toLocaleString('en')} DNS ${records === 1 ? 'record' : 'records'}`;
+};

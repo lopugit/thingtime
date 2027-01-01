@@ -145,11 +145,10 @@ export const usePasskeyAutofill = (enabled: boolean, onSuccess: (resp: any) => v
 const HINTS_CACHE_KEY = 'tt-account-hints';
 const MAX_FEDERATED_ORIGINS = 4;
 
-// The federated fan-out: for pointers the local deployment couldn't vouch for
-// (a different-database environment), ask each origin's own
-// /account-hints/resolve — same-site credentialed fetch, so the shared
-// tt_hints cookie arrives and each environment answers only for its own
-// sessions. The user's browser assembles the full picture.
+// The federated fan-out: ask each other built-in origin's own
+// /account-hints/resolve — same-site credentialed fetch, so that origin's
+// cookies arrive and each environment answers only for its own sessions. The
+// user's browser assembles the full picture.
 const fetchFederatedHints = async (origins: string[]): Promise<AccountHint[]> => {
 	const targets = origins.slice(0, MAX_FEDERATED_ORIGINS);
 	const settled = await Promise.all(

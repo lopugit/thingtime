@@ -2,6 +2,7 @@ import { observeScheduledPeerEvent } from '../automation/scheduledRunContext';
 import { createHash, createHmac, createPrivateKey, createPublicKey, sign, timingSafeEqual, verify } from 'node:crypto';
 
 import { getDeploymentDataEnvironment, type DeploymentDataEnvironment } from '../deployment/dataEnvironment';
+import { isForeignSubdomain } from '../../../utils/thingtimeHosts';
 import { getDeploymentPeersCollection } from '../mongodb/collections';
 
 export const PEER_DISCOVERY_PROTOCOL_VERSION = 2;
@@ -70,6 +71,8 @@ const peerPublicKeyFromWire = (value: unknown) => {
 export const getPeerSigningIdentity = () => peerIdentityFromPrivateKey(process.env.THINGTIME_PEER_SIGNING_PRIVATE_KEY?.trim() || '');
 
 const allowedPeerHost = (hostname: string) => {
+	// A user's own server under thingtime.com is never a peer, whatever is configured.
+	if (isForeignSubdomain(hostname)) return false;
 	const configured = (process.env.THINGTIME_PEER_ALLOWED_HOST_SUFFIXES || 'thingtime.com,vercel.app')
 		.split(',')
 		.map((value) => value.trim().toLowerCase())

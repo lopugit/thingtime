@@ -20,6 +20,7 @@ import { signJwt, signPurposeToken, verifyPurposeToken } from './jwt';
 import { getDeploymentDataEnvironment } from '../deployment/dataEnvironment';
 import { providerNameForAaguid } from './passkeyAaguids';
 import { resolvePublicOrigin } from './publicOrigin';
+import { isThingtimeHost } from '~/utils/thingtimeHosts';
 import { listSignInAliases, passkeyUserNameFor, signInAliasesAvailable, type PublicSignInAlias } from './signInAliases';
 import { createSession } from './sessions';
 import { emitLoginNotification } from '../notifications/notifications';
@@ -103,8 +104,9 @@ export type PublicPasskey = {
 // nitro port, which the browser's clientDataJSON would never match.
 export const deriveWebAuthnParams = (request: Request): { rpID: string; origin: string } => {
 	const url = resolvePublicOrigin(request);
-	const hostname = url.hostname;
-	const rpID = hostname === 'thingtime.com' || hostname.endsWith('.thingtime.com') ? 'thingtime.com' : hostname;
+	// A name a user owns never gets Thingtime's rpID: its server could otherwise
+	// pass a visitor's real passkey on to Thingtime.
+	const rpID = isThingtimeHost(url.hostname) ? 'thingtime.com' : url.hostname;
 	return { rpID, origin: url.origin };
 };
 

@@ -23,6 +23,7 @@ import { BACKUP_WORKSPACE_PATH, BACKUP_WORKSPACE_REQUIREMENTS, type BackupWorksp
 import type { BackupJobView } from '~/backups/workflow';
 import { BACKUP_DESTINATIONS_PATH, BACKUP_DESTINATIONS_REQUIREMENTS, type BackupDestinationsResult } from '~/backups/destinations';
 import { MARKER_OVERLAP_REQUIREMENTS, usesMarkerOverlap, AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, MAP_POINTS_SOURCE_REQUIREMENTS, PAGE_COLLECTION_REQUIREMENTS, FOLDER_SEARCH_REQUIREMENTS, usesFolderSearch, LIST_WINDOW_REQUIREMENTS, usesListWindows, BUILDER_PARITY_REQUIREMENTS, usesBuilderParity, EFFECT_POINTER_REQUIREMENTS, usesEffectPointerTriggers, EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS, usesExpandedTemplateBlocks, PASSIVE_SOURCE_REQUIREMENTS, SOURCE_INPUT_REFERENCE_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings, usesMapPointsSource, usesPageCollections, usesPassiveSource, usesSourceInputReferences } from '~/schemas/authoredControls';
+import { DOMAINS_FEATURE, DOMAINS_PATH, DOMAINS_VERSION, type DomainChange } from '~/api/utils/domains/dnsRecords';
 import { SIGN_IN_ALIASES_BASE_VERSION, SIGN_IN_ALIASES_FEATURE, SIGN_IN_ALIASES_PATH, SIGN_IN_ALIASES_VERSION } from '~/api/utils/auth/signInAliasNames';
 import { CONNECTOR_PROTECTIONS_FEATURE, CONNECTOR_PROTECTIONS_PATH, CONNECTOR_PROTECTIONS_VERSION, type ConnectorConfirmationPatch } from '~/api/utils/chatgpt/connectorProtections';
 import { isBuilderThing } from '~/schemas/builderThing';
@@ -519,6 +520,19 @@ export function useApi() {
         )
       }
     },
+    // The session account's own domain and its DNS records.
+    domains: {
+      get: useCallback(async (options?: { signal?: AbortSignal }) => {
+        await requireThingtimeCapability(DOMAINS_FEATURE, DOMAINS_VERSION);
+        options?.signal?.throwIfAborted();
+        return getJson(DOMAINS_PATH, options);
+      }, [getJson]),
+      change: useCallback(async (body: DomainChange, options?: { signal?: AbortSignal }) => {
+        await requireThingtimeCapability(DOMAINS_FEATURE, DOMAINS_VERSION);
+        options?.signal?.throwIfAborted();
+        return asyncFetcher.submit(body, { action: DOMAINS_PATH, encType: 'application/json', signal: options?.signal, errorContext: 'change your DNS records' });
+      }, [asyncFetcher])
+    },
     settings: {
       connectorProtections: useCallback(async (expectedActor: string, signal?: AbortSignal) => {
         await requireThingtimeCapability(CONNECTOR_PROTECTIONS_FEATURE, CONNECTOR_PROTECTIONS_VERSION);
@@ -811,6 +825,7 @@ export function useApi() {
           // Per-account item-count allowance overrides arrived in 1.2.0.
           if (args.overrides && TIER_ALLOWANCE_FIELDS.some((field) => field in args.overrides!)) await requireThingtimeCapability('api.admin-subscriptions', '1.2.0');
           if (args.overrides && FEATURE_LIMIT_FIELDS.some((field) => field in args.overrides!)) await requireThingtimeCapability('api.admin-subscriptions', '1.3.0');
+          if (args.overrides && 'dnsRecords' in args.overrides) await requireThingtimeCapability('api.admin-subscriptions', '1.4.0');
           return asyncFetcher.submit(args, { action: '/api/v1/admin/subscriptions' });
         },
         [asyncFetcher]
@@ -826,6 +841,7 @@ export function useApi() {
           const quotas = args.tier?.quotas;
           if (quotas && typeof quotas === 'object' && TIER_ALLOWANCE_FIELDS.some((field) => field in quotas)) await requireThingtimeCapability('api.admin-tiers', '1.2.0');
           if (quotas && typeof quotas === 'object' && FEATURE_LIMIT_FIELDS.some((field) => field in quotas)) await requireThingtimeCapability('api.admin-tiers', '1.3.0');
+          if (quotas && typeof quotas === 'object' && 'dnsRecords' in quotas) await requireThingtimeCapability('api.admin-tiers', '1.4.0');
           return asyncFetcher.submit(args, { action: '/api/v1/admin/tiers' });
         },
         [asyncFetcher]

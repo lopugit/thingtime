@@ -38,7 +38,7 @@ test('callbacks reject invalid schemes, paths, state, expiry and unsafe return p
 });
 test('saved Thingtime passkeys are not offered directly on unrelated preview hosts', () => {
 	for (const host of ['thingtime.com', 'dev.thingtime.com', 'pr-1.previews.dev.thingtime.com', 'localhost']) assert.equal(isFirstPartyPasskeyHost(host), true);
-	for (const host of ['thingtime.vercel.app', 'thingtime.com.evil.test']) assert.equal(isFirstPartyPasskeyHost(host), false);
+	for (const host of ['thingtime.vercel.app', 'thingtime.com.evil.test', 'ada.u.thingtime.com', 'unlisted.thingtime.com']) assert.equal(isFirstPartyPasskeyHost(host), false);
 });
 
 test('sign-in return state never persists auth or invitation query/fragment tokens', () => {

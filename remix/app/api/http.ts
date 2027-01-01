@@ -19,8 +19,8 @@ export const json = (data: unknown, init: JsonInit = {}) => {
  * cannot be passed to Undici's private-state clone constructor. This preserves
  * the one original body stream; it neither buffers nor transfers server-only
  * WeakMap authorization, which callers must bind explicitly when permitted. */
-export function requestWithSignal(request: Request, signal: AbortSignal): Request {
-  const init: RequestInit & { duplex?: 'half' } = { method: request.method, headers: request.headers, signal };
+export function requestWithSignal(request: Request, signal: AbortSignal, headers: Headers = request.headers): Request {
+  const init: RequestInit & { duplex?: 'half' } = { method: request.method, headers, signal };
   if (!['GET', 'HEAD'].includes(request.method) && request.body !== null) {
     init.body = request.body;
     init.duplex = 'half';

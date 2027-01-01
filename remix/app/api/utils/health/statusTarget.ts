@@ -1,3 +1,4 @@
+import { isThingtimeHost } from '../../../utils/thingtimeHosts';
 import { PublicError, safeErrorText } from '../errors/safeError';
 
 export type BasicServiceHealthStatus = {
@@ -97,7 +98,7 @@ const isAllowedStatusOrigin = (origin: string, requestOrigin: string) => {
     const url = new URL(origin);
     const host = url.hostname.toLowerCase();
 
-    if (host === 'thingtime.com' || host.endsWith('.thingtime.com')) {
+    if (isThingtimeHost(host)) {
       return url.protocol === 'https:';
     }
 

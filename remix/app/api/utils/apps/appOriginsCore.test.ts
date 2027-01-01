@@ -63,6 +63,9 @@ test('wildcard entries: public eTLDs never take a wildcard', () => {
 
 test('wildcard entries: domains the developer owns allow any shape', () => {
   assert.equal(normalizeAppOriginEntry('https://*.thingtime.com'), 'https://*.thingtime.com');
+  // Every name directly under u.thingtime.com is another person's server.
+  for (const entry of ['https://*.u.thingtime.com', 'https://*-game.u.thingtime.com']) assert.equal(normalizeAppOriginEntry(entry), null);
+  assert.equal(normalizeAppOriginEntry('https://*.ada.u.thingtime.com'), 'https://*.ada.u.thingtime.com');
   // A registrable domain UNDER a private suffix is owned by one tenant, so
   // subdomain wildcards beneath it are fine too.
   assert.equal(

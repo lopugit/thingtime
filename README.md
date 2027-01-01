@@ -663,6 +663,14 @@ and Nitro 18582 via the canonical PM2 ecosystem config. Its comparison is at
 http://localhost:18580/settings#plan-features. No public Funnel mapping was
 verified: the local Tailscale launcher currently points to a missing app binary.
 
+## Your domain (`<username>.u.thingtime.com`)
+
+Plans with the `dnsRecords` quota give an account its own domain with editable
+DNS records. It needs one Cloudflare API token, saved in the admin vault as the
+platform credential `Cloudflare DNS`. Without it the feature stays off. A fork
+also changes the host list in `remix/app/utils/thingtimeHosts.ts`. See
+[docs/domains.md](docs/domains.md).
+
 ## Embed Thingtime on any website
 
 Thingtime now builds as a single minified browser file with shared state,

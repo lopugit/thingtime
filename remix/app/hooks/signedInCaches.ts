@@ -12,8 +12,8 @@ export const clearSignedInCaches = (): void => {
   forgetCachedThreads();
   void clearCiDashboardCache();
   // owner-tier activity counts, names of private Things, private memories,
-  // passkeys and extra sign-in names
-  for (const prefix of ['tt-activity-', 'tt-quickswitch-', 'tt-onthisday-', 'tt-passkeys', 'tt-sign-in-aliases']) clearLocalCachePrefix(prefix);
+  // passkeys, extra sign-in names and DNS records
+  for (const prefix of ['tt-activity-', 'tt-quickswitch-', 'tt-onthisday-', 'tt-passkeys', 'tt-sign-in-aliases', 'tt-domains']) clearLocalCachePrefix(prefix);
   // older /thing/:id copies; the two kept keys are view choices
   clearLocalCachePrefix('tt-thing-', ['tt-thing-data-view', 'tt-thing-nested-indent']);
   // conversations, messages, model catalog and window state of Lopu

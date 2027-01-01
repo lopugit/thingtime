@@ -14,7 +14,9 @@ import {
   subscriptionTierById,
   speedTestsPerHour,
   speedTestAllowanceLabel,
-  sanitizeTierQuotas
+  sanitizeTierQuotas,
+  domainAllowanceLabel,
+  optionalTierQuota
 } from './tierCatalog.ts';
 
 test('speed-test comparison and enforcement agree for current and historical tiers', () => {
@@ -137,4 +139,21 @@ test('currencyMinorUnitFactor follows zero-, two-, and three-decimal currencies'
   assert.equal(currencyMinorUnitFactor('JPY'), 1);
   assert.equal(currencyMinorUnitFactor('USD'), 100);
   assert.equal(currencyMinorUnitFactor('KWD'), 1000);
+});
+
+test('the domain allowance falls back to the built-in tier and refuses a broken value', () => {
+  for (const [id, expected, label] of [
+    ['free', 0, 'Own domain: not included'],
+    ['plus', 10, 'Own domain: 10 DNS records'],
+    ['pro', 50, 'Own domain: 50 DNS records'],
+    ['payg', null, 'Own domain: unlimited DNS records'],
+    ['custom', 0, 'Own domain: not included']
+  ] as const) {
+    assert.equal(optionalTierQuota(id, {}, 'dnsRecords'), expected, id);
+    assert.equal(domainAllowanceLabel(id, {}), label);
+  }
+  assert.equal(optionalTierQuota('pro', { dnsRecords: 1 }, 'dnsRecords'), 1);
+  assert.equal(optionalTierQuota('pro', { dnsRecords: NaN }, 'dnsRecords'), 0);
+  assert.deepEqual(sanitizeQuotaOverrides({ dnsRecords: -1 }), { ok: true, overrides: { dnsRecords: 0 } });
+  assert.deepEqual(sanitizeQuotaOverrides({ dnsRecords: 25 }), { ok: true, overrides: { dnsRecords: 25 } });
 });

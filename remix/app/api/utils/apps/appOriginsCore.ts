@@ -29,6 +29,7 @@
 //         the developer controls, so any shape including a bare '*.' label
 //         is fine (classic subdomain wildcard).
 
+import { USER_DOMAIN } from '../../../utils/thingtimeHosts';
 import { getPublicSuffix, parse } from 'tldts';
 
 export const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
@@ -85,6 +86,7 @@ export const normalizeAppOriginEntry = (value: unknown): string | null => {
 
   // Public Suffix List check on the literal part after the star's label.
   const literalSuffix = labels.slice(1).join('.');
+  if (literalSuffix === USER_DOMAIN) return null; // each label there is another person's server
   const suffixInfo = parse(`wildcard-probe.${literalSuffix}`, { allowPrivateDomains: true });
   const publicSuffix = getPublicSuffix(literalSuffix, { allowPrivateDomains: true });
   if (!publicSuffix) return null; // IPs / unparseable hosts never take wildcards

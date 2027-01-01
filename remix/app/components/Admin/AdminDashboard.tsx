@@ -233,13 +233,14 @@ const StorageUsage = ({ storage }: { storage: AdminStorageProjection | null | un
 	);
 };
 
-const QUOTA_FIELDS = ['appStorageBytes', 'userStorageBytes', 'maxApps', 'maxPats', 'speedTestsPerHour', ...TIER_ALLOWANCE_FIELDS] as const;
+const QUOTA_FIELDS = ['appStorageBytes', 'userStorageBytes', 'maxApps', 'maxPats', 'speedTestsPerHour', 'dnsRecords', ...TIER_ALLOWANCE_FIELDS] as const;
 const QUOTA_QUERY_LABELS: Record<(typeof QUOTA_FIELDS)[number], string> = {
   appStorageBytes: 'app storage',
   userStorageBytes: 'user storage',
   maxApps: 'max apps',
   maxPats: 'max access tokens',
   speedTestsPerHour: 'speed tests per hour',
+  dnsRecords: 'DNS records on own domain',
   ...(Object.fromEntries(TIER_ALLOWANCE_FIELDS.map((field) => [field, TIER_ALLOWANCE_META[field].label.toLowerCase()])) as Record<(typeof TIER_ALLOWANCE_FIELDS)[number], string>)
 };
 
