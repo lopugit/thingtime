@@ -13,6 +13,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2027-01-02: **The maps API can take lookups and routes from providers whose
+  results may be saved.** `suggest`, `optimize` and `lines` take an optional
+  `provider`: `photon` (OpenStreetMap search, no key) and `geoapify` (address
+  search, own key) for `suggest`, `openrouteservice` (own key) for road costs and
+  road lines. Their answers say `cachePolicy: "storable"` and carry the
+  `attribution` to show. Every suggestion now has `match.houseNumber`. Without
+  `provider` a request goes to Mapbox and gets the answer it got before, plus
+  `provider: "mapbox"`. No live request has been sent to Geoapify or
+  openrouteservice yet (`api.maps` 1.12.0; see `docs/maps.md`). **Claude (AI)**
 - 2026-12-26: **A placed map name can have a smaller form for where the full one
   does not fit.** With `markerOverlapLabels: "place"`, a name that finds no free
   place is tried in its compact form before it lies on another name. The page

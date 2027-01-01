@@ -63,6 +63,9 @@ Action and arguments; saving these intrinsic blocks negotiates `api.things`
 Negotiate origin-scoped `api.maps` before `POST /api/v1/maps`.
 Every operation uses the current full-account session and an owned `vaultId`.
 Never put an API token in a saved page, Action, query string or source file.
+Since 1.12.0 `suggest`, `optimize` and `lines` take an optional `provider`; see
+[Providers whose results may be saved](#providers-whose-results-may-be-saved-apimaps-1120).
+Without it, every request goes to Mapbox and gets the answer it got before.
 
 - `browser-config`: returns only a public Mapbox `pk` token for the SDK.
   Secret `sk` tokens are refused. The map retains this only in component memory.
@@ -99,8 +102,8 @@ Never put an API token in a saved page, Action, query string or source file.
   already in order, and `profile`. Returns one road line for each path; see
   [Road lines](#road-lines-for-paths-in-order-apimaps-1110).
 
-Provider destinations are fixed to Mapbox HTTPS endpoints; redirects, arbitrary
-URLs and caller-supplied headers are refused. Failures never expose tokens or
+Provider destinations are fixed HTTPS origins in the code, one for each
+provider; redirects, arbitrary URLs and caller-supplied headers are refused. Failures never expose tokens or
 upstream bodies. Responses are private/no-store. Browser programs must avoid
 source-result persistence for temporary geocodes and optimization output.
 
@@ -657,13 +660,112 @@ under its entitlement and conditions. Google Places results displayed on a map
 require Google Maps, so do not mix that provider's results into this Mapbox map.
 Keep SDK attribution and navigation safety guidance visible.
 
+Results from `photon`, `geoapify` and `openrouteservice` may be saved: their
+answers say `cachePolicy: "storable"` and carry the `attribution` to keep and
+show with them. See
+[Providers whose results may be saved](#providers-whose-results-may-be-saved-apimaps-1120).
+The map tiles still come from Mapbox, so its SDK attribution stays.
+
 Sources: [Mapbox Optimization v1](https://docs.mapbox.com/api/navigation/optimization-v1/),
 [Matrix](https://docs.mapbox.com/api/navigation/matrix/),
 [Directions](https://docs.mapbox.com/api/navigation/directions/),
 [Product Terms](https://www.mapbox.com/legal/service-terms),
 [Geocoding API](https://docs.mapbox.com/api/search/geocoding/),
 [Geocoding storage](https://docs.mapbox.com/help/dive-deeper/understand-temporary-vs-permanent-geocoding/),
-[Google Places policy](https://developers.google.com/maps/documentation/places/web-service/policies).
+[Google Places policy](https://developers.google.com/maps/documentation/places/web-service/policies),
+[Photon](https://photon.komoot.io/),
+[OpenStreetMap copyright](https://www.openstreetmap.org/copyright),
+[Geoapify Geocoding API](https://apidocs.geoapify.com/docs/geocoding/),
+[Geoapify terms](https://www.geoapify.com/terms-and-conditions/),
+[Geoapify pricing and attribution](https://www.geoapify.com/pricing/),
+[openrouteservice limits](https://giscience.github.io/openrouteservice/hosted-api-restrictions),
+[openrouteservice terms](https://account.heigit.org/info/tos).
+
+## Providers whose results may be saved (`api.maps` 1.12.0)
+
+Mapbox results are for display: a geocode may be saved only through Permanent
+Geocoding, and a route or a road line not at all. Three more providers give
+results that may be saved, with a credit shown. Choose one with `provider`.
+
+| `provider` | Operations | Key | Rate bucket |
+| --- | --- | --- | --- |
+| `mapbox` (default) | `suggest`, `optimize`, `lines`, `browser-config` | Mapbox token in the Vault | as before |
+| `photon` | `suggest` | none | `maps.photon`, 30 a minute for each account |
+| `geoapify` | `suggest` | Geoapify key in the Vault | `maps.geoapify`, 120 a minute for each account |
+| `openrouteservice` | `optimize` (road costs and day lines), `lines` | openrouteservice key in the Vault | `maps.optimize`, `maps.lines` |
+
+- `vaultId` names the Vault entry that holds the key of the chosen provider.
+  `photon` reads no Vault entry.
+- An answer from `photon`, `geoapify` or `openrouteservice` has
+  `cachePolicy: "storable"`, no `notice`, `attribution` (the text to show
+  wherever the result is shown), `attributionLinks` (`label` and `href` for each
+  name in that text) and `provider`. A page may save such a result. Save the
+  attribution with it and show it beside the result.
+- A Mapbox answer keeps its fields and gains `provider: "mapbox"`. An `optimize`
+  with `costSource: "straight"` asks no provider: its answer is unchanged and
+  has no `provider`.
+- `permanent` and `expectedId` are for Mapbox. `permanent: true` with another
+  provider answers 400, because those results may be saved as they are.
+- An unknown `provider`, or one that does not offer the operation, answers 400
+  with a sentence such as `photon does not offer road lines. Use mapbox or
+  openrouteservice.` No credential is read and no provider is asked.
+- Every suggestion, from every provider, has `match.houseNumber`:
+  `"matched"` when the house number in the query is the house number of the
+  result; `"missing"` when the query has a house number and the result has
+  another one or none; `"none-asked"` when the query has no house number. A
+  `"missing"` result is a street or a place near the address, so a page should
+  show it as "not the exact address" and never save it as the address. The
+  query's number is read where English addresses put it, before the street name
+  (`12 Example Road`, `3/12 Example Road`, `Level 2, 12 Example Road`).
+- Suggestions from `photon` and `geoapify` use Mapbox's `featureType` words
+  (`address`, `street`, `place`, ...) and `accuracy` of `address`, `street` or
+  `place`. `geoapify` suggestions also carry `matchCode.match_type`, in
+  Geoapify's own words (`full_match`, `match_by_street`, ...).
+
+### The providers
+
+- **`photon`** is OpenStreetMap search on the public server
+  `photon.komoot.io`, which is free, has no account and asks for fair use. This
+  server therefore sends one request at a time, with an identifying User-Agent
+  and a 10-second timeout, and asks a list of `queries` one a second. Use it for
+  type-ahead and single lookups, not for geocoding a large list. It takes one
+  `country` code or none; a list of countries answers 400. Data: OpenStreetMap,
+  under the ODbL. Credit: `© OpenStreetMap contributors`.
+- **`geoapify`** is address search with the owner's own Geoapify key:
+  `autocomplete: true` (the default) asks its Address Autocomplete endpoint,
+  `autocomplete: false` its Forward Geocoding endpoint. `country` may be a
+  list. This server sends one request at a time and keeps them a fifth of a
+  second apart, which is the free plan's 5 requests a second. Credit:
+  `Powered by Geoapify | © OpenStreetMap contributors`, with "Geoapify" linked
+  to `https://www.geoapify.com/`. Its terms ask for the OpenStreetMap credit
+  always, and for the Geoapify credit on the free plan.
+- **`openrouteservice`** gives travel-time tables and road lines with the
+  owner's own key. It receives coordinates only, never an address. A table is
+  asked in requests of at most 3,500 cells and a line in requests of at most 50
+  points, which this server joins; neither is a limit on the number of stops.
+  Profiles: `driving`, `walking`, `cycling`. It has no live traffic, so
+  `driving-traffic` answers 400. Credit:
+  `© openrouteservice by HeiGIT | Data from OpenStreetMap`. Its terms license
+  results under CC BY-SA 4.0 and forbid sending personal data.
+
+Up to 12 plain stops with `provider: "openrouteservice"` go through the route
+solver (`solver: "thingtime-route-order"`), not Mapbox Optimization v1.
+
+Privacy: the address or the coordinates of a request go to the chosen provider
+and to no other. This server does not log a query, an address, a coordinate or
+a key, and an error names the provider and never the request or the provider's
+own words. Do not send personal data to a provider whose terms forbid it.
+
+What is verified: `test:maps` covers every provider with invented answers in
+the shapes of their documentation. Photon's answer shape was confirmed by one
+read of a public landmark. No request has been sent to Geoapify or to
+openrouteservice, because no key exists yet: check one real lookup, one table
+and one line with a key before a page depends on them.
+
+To add a provider, add a file in `remix/app/api/utils/maps/providers/` that
+exports a `MapProvider` (`types.ts`) and list it in `providers/index.ts`. Fix
+its origin in the code, take its key from the Vault, and give it a rate bucket
+when its limits are tighter than the operation's.
 
 ## Verification
 

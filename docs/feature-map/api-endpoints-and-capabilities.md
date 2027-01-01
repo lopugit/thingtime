@@ -1285,6 +1285,23 @@ stop and the next one starts there. In `routeDays.ts` such days are `chained`:
 all of them, and `wedge()` cuts a day in two for a stop too far away for a day
 there and back. Without the field that code does not run.
 
+`api.maps` 1.12.0 adds an optional `provider` to `suggest`, `optimize` and `lines`.
+`api/utils/maps/providers/` holds one file for each source behind the `MapProvider`
+interface (`types.ts`): `mapbox.ts` (the requests that were in `maps/mapbox.ts`),
+`photon.ts` and `geoapify.ts` (`suggest`), `openrouteservice.ts` (`costs`, `lines`);
+`index.ts` lists them and `providerFor()` answers 400 for an unknown provider or
+one without that work. `shared.ts` has the one fetch (`providerJson`: fixed origin,
+timeout, no redirect, errors without provider words), `joinedLines()` (was
+`roadLines()`) and `oneAtATime()`. `maps/mapbox.ts` keeps the operations and is
+provider-neutral: `keyFor()` reads the chosen provider's key from the Vault,
+`sourceOf()` adds `provider` and, for a provider whose results may be saved,
+`cachePolicy: "storable"`, `attribution` and `attributionLinks`; `matched()` adds
+`match.houseNumber` to every suggestion. `route.ts` puts `suggest` from `photon`
+and `geoapify` in the buckets `maps.photon` and `maps.geoapify`
+(`rateLimit/config.ts`). No new permission: the route still needs a full account.
+Tests: `mapProviders.test.ts` in `test:maps`, with invented answers only. To add a
+provider see [Maps](../maps.md#providers-whose-results-may-be-saved-apimaps-1120).
+
 `api.maps` 1.11.1 goes on past an empty day that is too short for the drive home,
 instead of ending the plan there: `startAfter()` in `routeDays.ts` has the rule, and
 `planAll()` plans a level again with `passes` on when stops were left out.

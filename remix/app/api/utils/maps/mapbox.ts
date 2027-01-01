@@ -2,7 +2,7 @@ import { revealUserVaultValue } from '../lopu/userVault';
 import { freeHeapBytes, sharedNow } from '../serverWorkGuard';
 import { providerFor } from './providers';
 import { mapbox, mapboxJson } from './providers/mapbox';
-import { coordinate, fail, MapsError, type MapProvider, type ProviderCall, type ProviderSuggestion, type RoadLine } from './providers/types';
+import { coordinate, fail, MapsError, type MapProvider, type MapProviderId, type ProviderCall, type ProviderSuggestion, type RoadLine } from './providers/types';
 import { costBytes, type RouteWork } from './routeCalculation';
 import { workingTime, type RouteDayRules, type RouteHours } from './routeDays';
 import { findRouteConflict, firstFrom, type RouteConflict, type RouteProblem, type RouteStop } from './routeOrder';
@@ -60,7 +60,14 @@ function searchBias(input: any): { country?: string; proximity?: MapCoordinate }
 	return { country: codes.length ? codes.join(',').toLowerCase() : undefined, proximity: near as MapCoordinate | undefined };
 }
 
-export async function mapboxGeocode(ownerId: string, input: any, transport: typeof fetch = fetch, reveal = revealUserVaultValue, signal?: AbortSignal) {
+type Suggestions = ReturnType<typeof matched>;
+/** One type for both forms of the answer, so a caller reads `suggestions` or `results` without a cast. */
+type GeocodeAnswer = {
+	ok: true; suggestions?: Suggestions; results?: { id: string; suggestions: Suggestions }[];
+	cachePolicy: 'storable' | 'transient' | 'permanent-geocoding-only'; provider: MapProviderId; attribution?: string; attributionLinks?: MapProvider['attributionLinks'];
+};
+
+export async function mapboxGeocode(ownerId: string, input: any, transport: typeof fetch = fetch, reveal = revealUserVaultValue, signal?: AbortSignal): Promise<GeocodeAnswer> {
 	const provider = providerFor(input?.provider, 'suggest');
 	if (input?.autocomplete !== undefined && typeof input.autocomplete !== 'boolean') return fail(400, 'Autocomplete must be true or false.');
 	const { country, proximity } = searchBias(input);
@@ -85,7 +92,7 @@ export async function mapboxGeocode(ownerId: string, input: any, transport: type
 			if (permanent && suggestions[0]?.id !== entry.expectedId) return fail(409, 'A selected address changed. Search again before saving.');
 			return { id: entry.id, suggestions };
 		});
-		return { ok: true as const, results, ...source };
+		return { ok: true, results, ...source };
 	}
 	const query = typeof input?.query === 'string' ? input.query.trim() : '';
 	if (!query) return fail(400, 'Enter an address.');
@@ -93,7 +100,7 @@ export async function mapboxGeocode(ownerId: string, input: any, transport: type
 	const key = await keyFor(provider, ownerId, input?.vaultId, reveal);
 	const suggestions = matched(query, (await provider.suggest!([query], { ...options, batch: false }, { key, transport, signal }))[0]);
 	if (permanent && suggestions[0]?.id !== input.expectedId) return fail(409, 'The selected address changed. Search again before saving.');
-	return { ok: true as const, suggestions, ...source };
+	return { ok: true, suggestions, ...source };
 }
 
 let pausedAt = 0;

@@ -7,7 +7,11 @@ import { fail, type MapProvider } from './types';
 /** Every source of map data. The first is the one a request without `provider` gets. */
 export const MAP_PROVIDERS: readonly MapProvider[] = [mapbox, photon, geoapify, openrouteservice];
 
-const either = (providers: readonly MapProvider[]) => new Intl.ListFormat('en', { type: 'disjunction' }).format(providers.map(({ id }) => id));
+/** "a or b", "a, b, or c". */
+const either = (providers: readonly MapProvider[]) => {
+	const ids = providers.map(({ id }) => id);
+	return ids.length > 2 ? `${ids.slice(0, -1).join(', ')}, or ${ids.at(-1)}` : ids.join(' or ');
+};
 const WORK = { suggest: 'address search', costs: 'road travel times', lines: 'road lines' } as const;
 
 /** The provider a request names, for one kind of work. Without `provider` it is Mapbox, as before the field existed. */

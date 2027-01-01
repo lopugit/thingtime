@@ -17,8 +17,8 @@ const post = (path: string, body: unknown, call: ProviderCall) => providerJson(H
 
 export const openrouteservice: MapProvider = {
 	id: 'openrouteservice', name: 'openrouteservice', needsKey: true, keyPattern: /^[A-Za-z0-9._~+/=-]{16,512}$/, storable: true,
-	attribution: '© openrouteservice.org by HeiGIT | Map data © OpenStreetMap contributors',
-	attributionLinks: [{ label: 'openrouteservice.org', href: 'https://openrouteservice.org/' }, OPENSTREETMAP_CREDIT], concurrency: PROVIDER_CONCURRENCY,
+	attribution: '© openrouteservice by HeiGIT | Data from OpenStreetMap',
+	attributionLinks: [{ label: 'openrouteservice', href: 'https://openrouteservice.org/' }, OPENSTREETMAP_CREDIT], concurrency: PROVIDER_CONCURRENCY,
 
 	async costs(places, profile, call) {
 		const path = `/v2/matrix/${profileOf(profile)}`;

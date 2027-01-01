@@ -18827,6 +18827,23 @@ separate from deterministic discovery/lease tests.
 - Type an address, choose one explicit suggestion, then save using permanent
   geocoding with the exact selected ID. A changed match must refuse saving;
   temporary search results must not survive reload in Things or localStorage.
+- [ ] Providers whose results may be saved (`test:maps`, `mapProviders.test.ts`;
+  `api.maps` 1.12.0). Send `suggest` without `provider`, and `optimize` and
+  `lines` without it: each answer is the one it was, plus `provider: 'mapbox'`.
+  Send `suggest` with `provider: 'photon'` and no `vaultId` for a public
+  landmark: the answer has `cachePolicy: 'storable'`, `attribution`,
+  `attributionLinks` and `provider: 'photon'`, and no `notice`. Type a house
+  number that the result lacks: that suggestion says
+  `match.houseNumber: 'missing'`; without a number in the query it says
+  `'none-asked'`. Send `provider: 'nope'`, `suggest` with `openrouteservice`,
+  and `lines` with `photon`: each is a 400 that names the providers to use, with
+  no Vault read and no provider request. `permanent: true` with `photon` is a 400.
+  With a Geoapify key and an openrouteservice key saved in the Vault (none
+  existed when this was written, so these were never run live): one `suggest`
+  with `provider: 'geoapify'`, one `optimize` with `costSource: 'road'` and one
+  `lines` with `provider: 'openrouteservice'` answer 200 with real data and the
+  provider's credit; a wrong key answers 409 without the provider's words.
+  Check that no log line holds a query, an address, a coordinate or a key.
 - Suggest with `country: 'au'`: every result is in Australia.
 - Suggest a common street name with `proximity: {lat,lng}`: nearby results rank
   first. Without either input, results are as before.

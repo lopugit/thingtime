@@ -7171,6 +7171,15 @@ entitlement and its storage conditions. No new Vercel provider-key variable is
 needed. Standard Mapbox navigation output cannot be cached. See
 [editable maps and routing](docs/maps.md) for operation contracts and verification.
 
+Since `api.maps` 1.12.0 a saved app can ask for results that may be saved, with
+`provider` on a request: `photon` (OpenStreetMap address search, no key),
+`geoapify` (address search) and `openrouteservice` (travel times and road
+lines). For the last two, create your own key with that provider, save it as an
+entry in your private Thingtime Vault and pass that entry's ID
+(`<owned-vault-entry-id>`) as `vaultId`. No Vercel variable is needed. Show the
+`attribution` that each answer carries. See
+[providers whose results may be saved](docs/maps.md#providers-whose-results-may-be-saved-apimaps-1120).
+
 Saved markers may use generic base/actual-zoom visual scaling and explicit
 association keys while retaining every original member/action and route geometry.
 Reusable `tt-rich-text` fields submit native Editor.js JSON plus optional paired

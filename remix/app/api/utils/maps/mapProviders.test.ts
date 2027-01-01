@@ -24,7 +24,7 @@ const refused = (status: number, message?: RegExp) => (error: any) => {
 	if (message) assert.match(error.message, message);
 	return true;
 };
-const STORABLE = { photon: '© OpenStreetMap contributors', geoapify: 'Powered by Geoapify | © OpenStreetMap contributors', openrouteservice: '© openrouteservice.org by HeiGIT | Map data © OpenStreetMap contributors' };
+const STORABLE = { photon: '© OpenStreetMap contributors', geoapify: 'Powered by Geoapify | © OpenStreetMap contributors', openrouteservice: '© openrouteservice by HeiGIT | Data from OpenStreetMap' };
 const OSM_LINK = { label: 'OpenStreetMap', href: 'https://www.openstreetmap.org/copyright' };
 const call = (transport: typeof fetch, key = '', signal?: AbortSignal) => ({ key, transport, signal });
 const options = { batch: false, autocomplete: true, permanent: false, limit: 8 };
@@ -345,7 +345,7 @@ test('openrouteservice joins a road line from requests of 50 points, and with ea
 	assert.deepEqual(answer, {
 		ok: true, operation: 'lines',
 		lines: [{ id: 'island', error: 'openrouteservice could not process these locations.' }, { id: 'road', geometry: { type: 'LineString', coordinates: row(3) }, distanceMeters: 2000, durationSeconds: 200 }],
-		cachePolicy: 'storable', attribution: STORABLE.openrouteservice, attributionLinks: [{ label: 'openrouteservice.org', href: 'https://openrouteservice.org/' }, OSM_LINK], provider: 'openrouteservice'
+		cachePolicy: 'storable', attribution: STORABLE.openrouteservice, attributionLinks: [{ label: 'openrouteservice', href: 'https://openrouteservice.org/' }, OSM_LINK], provider: 'openrouteservice'
 	});
 });
 
