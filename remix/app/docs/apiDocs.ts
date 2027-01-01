@@ -12,7 +12,7 @@ export const BUILDER_FAST_PAGES_NOTE =
   'bind a source input to page state only when the server must answer and list view-only inputs in retainOnInputChange, ' +
   'debounce typed input that reaches a source, and keep list rows and source results light (one photo per card, lazy thumbnail-sized images, only the fields the page draws). ' +
   'ttEach rows are keyed (keyField, default id) and memoised, so unchanged cards are not redrawn; page with maxArg + pageArg/offsetArg and a before/after pager instead of copying cards into ttMap branches, ' +
-  'and every page-state change (fields, selects, profile and pager buttons) runs as a React transition. Syntax: /docs/builder/fast-lists, /docs/builder/scrolling, /docs/template-schema.json; agent index /llms.txt.';
+  'and every page-state change (fields, selects, profile and pager buttons) runs as a React transition. Use virtualize for long lists and data-tt-keep-scroll to put a list back at its scroll position when its view is shown again (webpages-resolve 1.49.0). Syntax: /docs/builder/fast-lists, /docs/builder/scrolling, /docs/template-schema.json; agent index /llms.txt.';
 
 /** Common Builder pitfalls for agents (/docs/builder/pitfalls; select and
  * row-scope runtime fixes in webpages-resolve 1.25.0, defaultValue and
