@@ -13,6 +13,7 @@ test('existing section bookmarks select the section’s category', () => {
 	assert.equal(resolveSettingsTab(null, '#ai-waterfalls'), 'ai-waterfalls');
 	assert.equal(resolveSettingsTab(null, '#secure-vault'), 'security');
 	assert.equal(resolveSettingsTab(null, '#sign-in-aliases'), 'security');
+	assert.equal(resolveSettingsTab(null, '#domains'), 'account');
 	assert.equal(resolveSettingsTab(null, '#account-passkeys'), 'security');
 	assert.equal(resolveSettingsTab(null, '#lopu'), 'lopu');
 	assert.equal(resolveSettingsTab(null, '#lopu-instructions'), 'lopu');

@@ -4,9 +4,8 @@ type CookieOptions = {
   sameSite?: 'lax' | 'strict' | 'none';
   path?: string;
   maxAge?: number;
-  // Registrable-domain cookies (e.g. `.thingtime.com`) are shared across every
-  // deployment on that domain — used by the account-hints cookie so previews
-  // can suggest accounts signed in on other Thingtime deployments.
+  // Only to remove a retired cookie. Never set a cookie for all of
+  // thingtime.com: browsers send it to people's own *.u.thingtime.com servers.
   domain?: string;
 };
 

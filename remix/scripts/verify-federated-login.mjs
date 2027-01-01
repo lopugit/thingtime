@@ -111,28 +111,12 @@ const main = async () => {
 		email: `${username}@example.com`
 	});
 	check('register on B', reg.status === 200 && reg.json?.ok === true, `status ${reg.status} ${JSON.stringify(reg.json)}`);
-	check('B wrote a tt_hints pointer', owner.cookies.has('tt_hints'));
+	check('sign-in writes no cookie shared across thingtime.com', !owner.cookies.has('tt_hints'));
 
-	// A cannot resolve B's pointer (different database) — it must KEEP it and
-	// report B's origin as unresolved for the client to federate.
-	const hintsOnA = await api(BASE_A, newJarWith('tt_hints', owner.cookies.get('tt_hints')), 'GET', '/api/v1/auth/account-hints');
-	check('A resolves nothing locally', hintsOnA.json?.ok === true && hintsOnA.json.hints?.length === 0);
-	check(
-		'A reports B as unresolved (federation handle)',
-		Array.isArray(hintsOnA.json?.unresolved) && hintsOnA.json.unresolved.includes(ORIGIN_B),
-		JSON.stringify(hintsOnA.json?.unresolved)
-	);
-	check('A did not prune B’s pointer', !hintsOnA.res.headers.getSetCookie().some((c) => c.startsWith('tt_hints=')));
-
-	// The federated resolve: B vouches for its own pointer, cross-origin.
-	const resolveOnB = await api(
-		BASE_B,
-		newJarWith('tt_hints', owner.cookies.get('tt_hints')),
-		'GET',
-		'/api/v1/auth/account-hints/resolve',
-		undefined,
-		{ Origin: ORIGIN_A }
-	);
+	// B answers a Thingtime page for its own sign-in, cross-origin.
+	const resolveOnB = await api(BASE_B, owner, 'GET', '/api/v1/auth/account-hints/resolve', undefined, { Origin: ORIGIN_A });
+	const strangerOnB = await api(BASE_B, newJar(), 'GET', '/api/v1/auth/account-hints/resolve', undefined, { Origin: ORIGIN_A });
+	check('B names nobody without a session', strangerOnB.json?.ok === true && strangerOnB.json.hints?.length === 0);
 	check(
 		'B vouches for its own session',
 		resolveOnB.json?.ok === true && resolveOnB.json.hints?.some((h) => h.user?.username === username),
@@ -145,10 +129,10 @@ const main = async () => {
 	);
 	check('resolve is read-only (no Set-Cookie)', resolveOnB.res.headers.getSetCookie().length === 0);
 
-	const evilResolve = await api(BASE_B, newJarWith('tt_hints', owner.cookies.get('tt_hints')), 'GET', '/api/v1/auth/account-hints/resolve', undefined, {
-		Origin: 'https://evil.example'
-	});
-	check('CORS denies non-family origins', !evilResolve.res.headers.get('access-control-allow-origin'));
+	for (const origin of ['https://evil.example', 'https://ada.u.thingtime.com']) {
+		const evilResolve = await api(BASE_B, owner, 'GET', '/api/v1/auth/account-hints/resolve', undefined, { Origin: origin });
+		check(`CORS denies ${origin}`, !evilResolve.res.headers.get('access-control-allow-origin'));
+	}
 
 	// ── session handoff ──
 	console.log('\ncross-origin session handoff');
@@ -271,12 +255,6 @@ const main = async () => {
 		process.exit(1);
 	}
 };
-
-function newJarWith(name, value) {
-	const jar = newJar();
-	if (value) jar.cookies.set(name, value);
-	return jar;
-}
 
 main().catch((err) => {
 	console.error('verify-federated-login crashed:', err);

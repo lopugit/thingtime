@@ -47,7 +47,7 @@ test('logout deletes what the account read and keeps choices and drafts', async 
   setCachedThread('a', 'thread', [reply('one')]);
   const gone = ['tt-threads:a', 'tt-connections-posts:a:all', 'tt-thing-v2-a', 'tt-thing-old', 'tt-saved-a', 'tt-notif-history-a',
     'tt-page-source:a', 'tt-component-family-a', 'tt-schema-things-a', 'tt-user-badges:a', 'tt-messenger-msgs:a:1', 'tt-explore-a',
-    'tt-activity-a', 'tt-quickswitch-a', 'tt-onthisday-a', 'tt-passkeys:a', 'tt-sign-in-aliases:a', 'tt-lopu-chats-a'];
+    'tt-activity-a', 'tt-quickswitch-a', 'tt-onthisday-a', 'tt-passkeys:a', 'tt-sign-in-aliases:a', 'tt-domains:a', 'tt-lopu-chats-a'];
   const kept = ['tt-thing-data-view', 'tt-thing-nested-indent', 'tt-theme-vars', 'tt-things-v2-a', 'tt-account-draft:o:a', 'tt-account-hints'];
   for (const key of [...gone, ...kept]) stored.set(key, '{}');
   clearSignedInCaches();

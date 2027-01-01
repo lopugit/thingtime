@@ -1,6 +1,5 @@
 import { getRostersCollection } from '../mongodb/collections';
 
-import { appendAccountHintPointer } from './accountHintsCookie';
 import { clearAccountsCookie, parseAccountsCookie, serializeAccountsCookie } from './accountsCookie';
 import { authCookie, clearAuthCookie, serializeAuthCookie } from './authCookie';
 import { resolveSessionUser, resolveTokenUser } from './getCurrentUser';
@@ -92,15 +91,6 @@ const findLiveRosterDoc = async (rosterId: string): Promise<RosterDoc | null> =>
   if (!doc) return null;
   if (doc.expiresAt && new Date(doc.expiresAt).getTime() < Date.now()) return null;
   return doc as unknown as RosterDoc;
-};
-
-// Entries of a live roster doc by id, for the cross-deployment account-hints
-// resolver (accountHints.ts). Read-only: each entry still has to pass
-// resolveSessionUser before anything about it is surfaced, so this exposes
-// nothing the switcher's own resolution path wouldn't.
-export const getLiveRosterEntries = async (rosterId: string): Promise<RosterEntry[]> => {
-  const doc = await findLiveRosterDoc(rosterId);
-  return doc ? doc.entries : [];
 };
 
 // Resolve the full roster for a request: the OWNED roster doc's entries plus
@@ -299,7 +289,7 @@ export const mergeAccountSession = async (
   request: Request,
   next: { userId: string; jti: string }
 ): Promise<string[]> => {
-  const { cookies, rosterId } = await mutateRoster(request, async (roster) => {
+  const { cookies } = await mutateRoster(request, async (roster) => {
     const replaced = roster.accounts.filter((account) => account.userId === next.userId);
     await Promise.all(replaced.map((account) => revokeSession(account.jti)));
     return [
@@ -307,10 +297,6 @@ export const mergeAccountSession = async (
       { userId: next.userId, jti: next.jti, addedAt: new Date() }
     ];
   });
-  // Every sign-in path (login, register, passkey, assume, temporary) rides
-  // this merge, so the cross-deployment hint pointer updates here: one place,
-  // never forgotten. See accountHintsCookie.ts for the trust model.
-  if (rosterId) cookies.push(await appendAccountHintPointer(request, rosterId));
   return cookies;
 };
 

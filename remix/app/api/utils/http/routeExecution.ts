@@ -19,6 +19,7 @@ import { StorageMutationError } from '../storage/storageCore';
 import { scheduleUserStorageRecovery } from '../storage/userStorageRecovery';
 import { withProgramRequest } from '../timeline/mutationContext';
 import { ACTION_REQUEST_HEADER } from '~/schemas/browserActions';
+import { withoutSiblingSiteCookies } from './siblingSiteRequests';
 
 export type ApiRouteModule = {
   loader?: (args: { request: Request; params?: Record<string, string> }) => Promise<unknown> | unknown;
@@ -99,7 +100,8 @@ export type ExecuteApiRouteInput = {
 // These routes run due work themselves; piggybacking on them would only repeat it.
 const DUE_WORK_ROUTES = new Set(['v1/automation/due-work', 'v1/lopu/recordings/run']);
 
-export async function executeApiRoute({ request, path, method, loadModule, signal, startBackgroundTask, runsDueWork }: ExecuteApiRouteInput): Promise<Response> {
+export async function executeApiRoute({ request: received, path, method, loadModule, signal, startBackgroundTask, runsDueWork }: ExecuteApiRouteInput): Promise<Response> {
+  const request = withoutSiblingSiteCookies(received);
   const { getApiDocByPath } = await import('../../../docs/apiDocs');
   // Loading the engine installs the handler behind `announceDueWork`.
   const dueWork = runsDueWork ? await import('../automation/dueWork').catch(() => null) : null;

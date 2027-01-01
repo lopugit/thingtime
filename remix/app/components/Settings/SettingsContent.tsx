@@ -28,6 +28,7 @@ import { LinkedDeployments } from './LinkedDeployments';
 import { NotificationSettingsSection } from './NotificationSettings';
 import { useSubspacePreferenceRows } from '~/components/Subspaces/SubspacePreferencesSection';
 import { PasskeysManager } from './PasskeysManager';
+import { DomainSettings } from './DomainSettings';
 import { SignInAliasesSettings } from './SignInAliasesSettings';
 import { PasswordManagerSettings } from './PasswordManagerSettings';
 import { TokenMinter } from './TokenMinter';
@@ -702,6 +703,8 @@ export const SettingsContent = ({
 		// balance chip and the locked state deep-link it.
 		lopuCredits: { has: signedIn, body: user && <LopuCreditsPanel key={user.id} admin={user.isAdmin} /> },
 		plan: { has: true, body: <TierFeatureComparison /> },
+		// <username>.u.thingtime.com and its DNS records.
+		domain: { has: signedIn && user?.accountKind !== 'service', body: user && <DomainSettings key={user.id} userId={user.id} /> },
 		privacy: rowsEntry('privacy', signedIn, {
 			summary: `${hideEmailOnProfile ? 'Email hidden' : 'Email visible to you'} · ${viewReportingOption(viewReporting).summary}`,
 			rows: [

@@ -46,6 +46,7 @@ const FIELD_LABELS: Record<AccountQuotaField, { label: string; unit: 'bytes' | '
   maxApps: { label: 'Max registered apps', unit: 'count' },
   maxPats: { label: 'Max personal access tokens', unit: 'count' },
   speedTestsPerHour: { label: 'Speed tests per hour', unit: 'count' },
+  dnsRecords: { label: 'DNS records on own domain (0 = no domain)', unit: 'count' },
   ...(Object.fromEntries(TIER_ALLOWANCE_FIELDS.map((field) => [field, { label: TIER_ALLOWANCE_META[field].label, unit: 'count' as const }])) as Record<TierAllowanceField, { label: string; unit: 'count' }>)
 };
 
@@ -60,6 +61,7 @@ const emptyOverrides = (): OverrideState => ({
   maxApps: { mode: 'inherit', value: '' },
   maxPats: { mode: 'inherit', value: '' },
   speedTestsPerHour: { mode: 'inherit', value: '' },
+  dnsRecords: { mode: 'inherit', value: '' },
   ...(Object.fromEntries(TIER_ALLOWANCE_FIELDS.map((field) => [field, { mode: 'inherit' as OverrideMode, value: '' }])) as Record<TierAllowanceField, { mode: OverrideMode; value: string }>)
 });
 
@@ -151,7 +153,7 @@ export const SubscriptionEditorModal = ({
     catalog.find((entry) => entry.id === tier) ??
     catalog[0] ??
     SUBSCRIPTION_TIER_CATALOG[0];
-  const visibleFields: AccountQuotaField[] = subjectType === 'app' ? ['appStorageBytes'] : ['userStorageBytes', 'maxApps', 'maxPats', 'speedTestsPerHour', ...TIER_ALLOWANCE_FIELDS];
+  const visibleFields: AccountQuotaField[] = subjectType === 'app' ? ['appStorageBytes'] : ['userStorageBytes', 'maxApps', 'maxPats', 'speedTestsPerHour', 'dnsRecords', ...TIER_ALLOWANCE_FIELDS];
 
   const save = async () => {
     if (loadError) return;

@@ -4270,6 +4270,25 @@ const passkeyAppLinkThingSchema: ThingtimeSchema = {
 	example: { appKey: 'origin:https://thingtime.com', appName: 'thingtime.com', usageCount: 4 }
 };
 
+// The name an account holds under u.thingtime.com. The DNS provider holds the
+// records. uniqueKeys ('userDomain:<label>' and 'userDomainOwner:<account>',
+// BinData) give a label one owner and an account one label.
+const userDomainThingSchema: ThingtimeSchema = {
+	id: 'user-domain',
+	version: 1,
+	kind: 'crystal',
+	collection: null,
+	title: 'Own domain',
+	summary: 'The `<label>.u.thingtime.com` domain an account holds.',
+	detail:
+		'Written by POST /api/v1/domains with the account\'s first DNS record. The label comes from the username and ' +
+		'stays with the account when the username changes. The DNS records are at the DNS provider, not in Thingtime. ' +
+		'The generic things CRUD refuses this kind end to end.',
+	createdVia: 'POST /api/v1/domains',
+	fields: [{ name: 'label', type: 'string', required: true, description: 'The part before .u.thingtime.com.' }],
+	example: { label: 'ada' }
+};
+
 // A private extra sign-in name: the account `lopu` with alias `dev` also signs
 // in as `lopu-dev`. Accumulating per user → relational, one thing per alias.
 // The full sign-in name's global uniqueness and the login lookup ride
@@ -4484,6 +4503,8 @@ export const PROTECTED_THINGTIME = [
   'passkey-app-link',
   // an alias decides which account a sign-in name reaches (auth/signInAliases.ts)
   'sign-in-alias',
+  // a label decides which account edits the DNS of a domain (domains/domains.ts)
+  'user-domain',
   // a name decides which Thing an address opens (things/urlNames.ts)
   'url-name',
   // Embed SDK things (api/utils/things/embeddedThings.ts) are owned by
@@ -4865,6 +4886,7 @@ export const thingtimeSchemas: ThingtimeSchema[] = [
   passkeyThingSchema,
   passkeyAppLinkThingSchema,
   signInAliasThingSchema,
+  userDomainThingSchema,
   urlNameThingSchema,
   notificationMuteThingSchema,
   // messenger kinds (dedicated endpoints only — no generic sanitizers)

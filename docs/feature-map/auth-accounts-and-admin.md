@@ -77,6 +77,7 @@ scope regressions; see `TESTING.md` for activity-disabled logout/relogin checks.
 | Register | `POST /api/v1/auth/register` `{ username, password, email, displayName? }` | sets the auth cookie + roster cookies; `emailVerified` starts false; new usernames cannot contain `-` |
 | Login | `POST /api/v1/login` `{ username, password }` or `{ challenge, code }` | second form finishes email 2FA; `username` may be a sign-in alias (`<username>-<alias>`) |
 | Sign-in aliases | `GET/POST /api/v1/auth/sign-in-aliases` `{ operation: create \| rename \| delete \| passkey-name }` | Settings → Security → Sign-in aliases; same-origin JSON only |
+| Your domain | `GET/POST /api/v1/domains` `{ operation: save \| delete }` | Settings → Account → Your domain; DNS records on `<username>.u.thingtime.com`; same-origin JSON only |
 | Current user | `GET /api/v1/auth/me` | |
 | Sign one roster account out | `POST /api/v1/auth/accounts/remove` `{ userId }` | revokes its session; no account deletion API exists |
 | Logout | `POST /api/v1/auth/logout` | |
@@ -134,7 +135,26 @@ tries the exact username first (`resolveLoginAccount` in `loginUser.ts`).
   Aliases are private: they never enter public profiles, search or snapshots
   (`backups/accountInventory.ts` excludes the kind).
 
+## Your domain and Thingtime's own hosts
+
+[`docs/domains.md`](../domains.md) has the set-up, the rules and the risks.
+
+- Server: `api/utils/domains/{dnsRecords,domains}.ts`, one protected
+  `user-domain` Thing per account (`storageClass: 'control'`), records in
+  Cloudflare through the platform credential `Cloudflare DNS`.
+- Plan quota: `dnsRecords` in `api/utils/subscriptions/tierCatalog.ts`.
+- UI: `components/Settings/DomainSettings.tsx` over the editable block document
+  `domainBlocks.ts`; display state is `domainScope.ts`.
+- `app/utils/thingtimeHosts.ts` is the only list of hosts that are Thingtime.
+  Never trust a host because it ends in `.thingtime.com`, and never set a cookie
+  for all of `thingtime.com`: people run their own servers under
+  `u.thingtime.com`.
+- Account suggestions ("Continue as") have no shared cookie. Each deployment
+  answers for its own sign-in, and the browser asks the built-in origins.
+
 ## Tests
+
+- `npm --prefix remix run test:domains` (domain rules, hosts, cookies).
 
 - `npm --prefix remix run test:auth-origin`, `test:auth-introspection`,
   `test:passkeys` (includes sign-in aliases), `test:pat-scopes`, `test:account-hints`, `test:invites`,

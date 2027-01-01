@@ -20,6 +20,7 @@ export function resolveSettingsTab(value?: string | null, hash = ''): SettingsTa
 	// /settings#... bookmarks and /settings/lopu#... links.
 	if ((hash === '#lopu-credits' || hash === '#gift-invites') && (!knownTab || value === 'lopu' || value === 'account')) return 'account';
 	if (knownTab) return value as SettingsTab;
+	if (hash === '#domains') return 'account';
 	// Keep existing section bookmarks and links working after introducing tabs.
 	if (hash === '#ai-waterfalls') return 'ai-waterfalls';
 	if (hash === '#password-manager') return 'passwords';

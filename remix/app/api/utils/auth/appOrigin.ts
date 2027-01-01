@@ -8,9 +8,12 @@
 // the hostname the PLATFORM tells us we are (Vercel env, not caller-supplied),
 // then — only when nothing server-side names this deployment, i.e. local dev —
 // a narrow Host allowlist, and finally the canonical production origin.
+import { isThingtimeHost } from '~/utils/thingtimeHosts';
+
 const CANONICAL_ORIGIN = 'https://thingtime.com';
 
-// Host values we accept from the request itself. Deliberately does NOT include
+// Host values we accept from the request itself, besides Thingtime's own hosts
+// (utils/thingtimeHosts). Deliberately does NOT include
 // `*.vercel.app`: that namespace is multi-tenant, anyone can deploy
 // `attacker-xyz.vercel.app`, and trusting it would re-open the exact spoof this
 // module exists to close. Vercel deployments are named by the env branch below
@@ -18,7 +21,7 @@ const CANONICAL_ORIGIN = 'https://thingtime.com';
 // likewise tenant-chosen, so it is only reachable on a non-Vercel runtime — a
 // developer's own machine — where the Host is not attacker-supplied.
 const TRUSTED_FALLBACK_HOST_PATTERN =
-  /^(localhost|127\.0\.0\.1|\[::1\]|(?:[\w-]+\.)*thingtime\.com|(?:[\w-]+\.)+ts\.net)$/i;
+  /^(localhost|127\.0\.0\.1|\[::1\]|(?:[\w-]+\.)+ts\.net)$/i;
 
 const toOrigin = (value: string | undefined): string | undefined => {
   const host = value?.trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
@@ -56,7 +59,7 @@ export const resolveTrustedOrigin = (request: Request): string => {
   if (fromPlatform) return fromPlatform;
 
   const requestUrl = new URL(request.url);
-  if (TRUSTED_FALLBACK_HOST_PATTERN.test(requestUrl.hostname)) {
+  if (isThingtimeHost(requestUrl.hostname) || TRUSTED_FALLBACK_HOST_PATTERN.test(requestUrl.hostname)) {
     return requestUrl.origin;
   }
 

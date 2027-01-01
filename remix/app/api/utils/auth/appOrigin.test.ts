@@ -45,6 +45,8 @@ test('a spoofed Host can never steer an emailed link', () => {
     assert.equal(origin('https://notthingtime.com/x'), 'https://thingtime.com');
     assert.equal(origin('https://thingtime.com.attacker.example/x'), 'https://thingtime.com');
     assert.equal(origin('https://thingtimeXcom/x'), 'https://thingtime.com');
+    // A user's own server must never receive a password-reset link.
+    assert.equal(origin('https://ada.u.thingtime.com/x'), 'https://thingtime.com');
   });
 });
 

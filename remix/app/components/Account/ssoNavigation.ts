@@ -1,11 +1,12 @@
 import { safeAuthReturnPath } from '../../utils/authReturn';
+import { isThingtimeHost } from '../../utils/thingtimeHosts';
 
 export const SSO_RETURN_KEY = 'tt-sso-return';
 const STATE = /^[a-f0-9-]{36}$/i;
 const MAX_AGE = 10 * 60_000;
 
 export const isFirstPartyPasskeyHost = (hostname: string) =>
-	hostname === 'thingtime.com' || hostname.endsWith('.thingtime.com') || hostname === 'localhost' || hostname === '127.0.0.1';
+	isThingtimeHost(hostname) || hostname === 'localhost' || hostname === '127.0.0.1';
 
 export const ssoReturnUrl = (origin: string, state: string, result: { code?: string; cancelled?: boolean }): string | null => {
 	try {
