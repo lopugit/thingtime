@@ -48,10 +48,10 @@
     "semantic_hash": "6f1fab0433f94a579c44789dbc3242c5"
   },
   "Commander/apps/daemon/package.json": {
-    "mtime": 1798873164.653413,
-    "seen": 1798873434.213474,
-    "ast_hash": "c8baee1b3984fd9023e881bc21f100a8",
-    "semantic_hash": "c8baee1b3984fd9023e881bc21f100a8"
+    "mtime": 1798875333.4189055,
+    "seen": 1798876404.784262,
+    "ast_hash": "1e308c5616f71c635a0a1fc6acdcd63b",
+    "semantic_hash": ""
   },
   "Commander/apps/daemon/src/index.ts": {
     "mtime": 1798873164.6542299,
@@ -60,16 +60,16 @@
     "semantic_hash": ""
   },
   "Commander/apps/daemon/src/server.test.ts": {
-    "mtime": 1798873164.6549633,
-    "seen": 1798873434.2134762,
-    "ast_hash": "a1374a196a761960fb0b83f5f43581a8",
-    "semantic_hash": "a1374a196a761960fb0b83f5f43581a8"
+    "mtime": 1798875751.241105,
+    "seen": 1798876404.7843761,
+    "ast_hash": "541254d8a78c9be0bc3c9ab32faab528",
+    "semantic_hash": ""
   },
   "Commander/apps/daemon/src/server.ts": {
-    "mtime": 1798873164.6559658,
-    "seen": 1798873434.2134771,
-    "ast_hash": "0699251bdfd0a1f34d977dd2c55951d9",
-    "semantic_hash": "0699251bdfd0a1f34d977dd2c55951d9"
+    "mtime": 1798874520.6074271,
+    "seen": 1798874803.2011259,
+    "ast_hash": "180482f580e615041acf43c3f94c7184",
+    "semantic_hash": ""
   },
   "Commander/apps/daemon/src/services/applications.test.ts": {
     "mtime": 1798873164.6567264,
@@ -126,10 +126,10 @@
     "semantic_hash": "fbe29327e975be05fd79935cf2295580"
   },
   "Commander/apps/daemon/src/services/httpRoutes.ts": {
-    "mtime": 1798873164.6687453,
-    "seen": 1798873434.213495,
-    "ast_hash": "c9986ed9828437ed8c2df7d82ef90cd3",
-    "semantic_hash": "c9986ed9828437ed8c2df7d82ef90cd3"
+    "mtime": 1798874456.4818668,
+    "seen": 1798874803.201617,
+    "ast_hash": "03172df4ef2c7b1c5945f33346415506",
+    "semantic_hash": ""
   },
   "Commander/apps/daemon/src/services/indexOverlay.test.ts": {
     "mtime": 1798873164.6706874,
@@ -144,9 +144,9 @@
     "semantic_hash": ""
   },
   "Commander/apps/daemon/src/services/indexing.integration.test.ts": {
-    "mtime": 1798873164.6717331,
-    "seen": 1798873434.213502,
-    "ast_hash": "a52ab18f04873ee244836d5d7fdafd6c",
+    "mtime": 1798875342.8733108,
+    "seen": 1798876404.7866828,
+    "ast_hash": "73ec30fb670f6ffc69f1385bc0a70491",
     "semantic_hash": ""
   },
   "Commander/apps/daemon/src/services/indexing.test.ts": {
@@ -210,9 +210,9 @@
     "semantic_hash": ""
   },
   "Commander/apps/daemon/src/services/persistence.ts": {
-    "mtime": 1798873164.6855626,
-    "seen": 1798873434.213514,
-    "ast_hash": "ce7eaf3b841332472056da3f6015b8aa",
+    "mtime": 1798874456.4820836,
+    "seen": 1798874803.2023559,
+    "ast_hash": "008c4c1580a0671c74989c050264e6fb",
     "semantic_hash": ""
   },
   "Commander/apps/daemon/src/services/raycastLocal.test.ts": {
@@ -270,10 +270,10 @@
     "semantic_hash": "c22ab7d26d7e1eb3818cef99711f7a45"
   },
   "Commander/apps/desktop-ui/package.json": {
-    "mtime": 1798873164.6952398,
-    "seen": 1798873434.213522,
-    "ast_hash": "0f5cc3015eb4bb9f7aa5d12472fabdd0",
-    "semantic_hash": "0f5cc3015eb4bb9f7aa5d12472fabdd0"
+    "mtime": 1798875333.419216,
+    "seen": 1798876404.7889102,
+    "ast_hash": "dc69a6cb8e2e48d27e6b153e60505bb1",
+    "semantic_hash": ""
   },
   "Commander/apps/desktop-ui/src/App.tsx": {
     "mtime": 1798873164.6965342,
@@ -420,10 +420,10 @@
     "semantic_hash": "1ec434f60aabf58b17e96af2e070fcef"
   },
   "Commander/apps/desktop-ui/src/components/SearchPreferencesSettings.tsx": {
-    "mtime": 1798873164.7203548,
-    "seen": 1798873434.213543,
-    "ast_hash": "3aaae03456faab7f3b26e75252399afe",
-    "semantic_hash": "3aaae03456faab7f3b26e75252399afe"
+    "mtime": 1798874520.6745772,
+    "seen": 1798874803.204205,
+    "ast_hash": "f2cbb40d658de1c4ddd712f5266ad506",
+    "semantic_hash": ""
   },
   "Commander/apps/desktop-ui/src/components/Settings.test.tsx": {
     "mtime": 1798873164.72064,
@@ -870,9 +870,9 @@
     "semantic_hash": "3288e1e31eb0816e07e10463852324f8"
   },
   "Commander/hosts/macos/Sources/Commander/App/CommanderAppDelegate.swift": {
-    "mtime": 1798873165.156587,
-    "seen": 1798873434.213612,
-    "ast_hash": "c49a16274d36985693fc50c87b258e91",
+    "mtime": 1798874520.0405638,
+    "seen": 1798874803.207503,
+    "ast_hash": "16f3892fb4b446ed852a31a4a55e168e",
     "semantic_hash": ""
   },
   "Commander/hosts/macos/Sources/Commander/App/CommanderApplicationMenu.swift": {
@@ -894,10 +894,10 @@
     "semantic_hash": "eccbec619ae5dd913af481b28cd1884a"
   },
   "Commander/hosts/macos/Sources/Commander/Bridge/CommanderNativeBridge.swift": {
-    "mtime": 1798873165.1593175,
-    "seen": 1798873434.2136152,
-    "ast_hash": "455ecc7b964c806da3a5c5caabbab861",
-    "semantic_hash": "455ecc7b964c806da3a5c5caabbab861"
+    "mtime": 1798874495.1458087,
+    "seen": 1798874803.207613,
+    "ast_hash": "ca3586eb3e820e67337951205bc6a6a1",
+    "semantic_hash": ""
   },
   "Commander/hosts/macos/Sources/Commander/Services/ApplicationResponsivenessService.swift": {
     "mtime": 1798873165.1598086,
@@ -1056,16 +1056,16 @@
     "semantic_hash": "0363dbf177bdd5a313a064e02d705673"
   },
   "Commander/package.json": {
-    "mtime": 1798873165.1919124,
-    "seen": 1798873434.2136478,
-    "ast_hash": "8ad389618fee2769aa4682d460671d40",
-    "semantic_hash": "8ad389618fee2769aa4682d460671d40"
+    "mtime": 1798875333.4183385,
+    "seen": 1798876404.812309,
+    "ast_hash": "0335468177032c3f14e6963fd61576b1",
+    "semantic_hash": ""
   },
   "Commander/packages/filesystem-indexer/package.json": {
-    "mtime": 1798873165.193065,
-    "seen": 1798873434.2136488,
-    "ast_hash": "067d8de153ef9b86afdf972134b0f19a",
-    "semantic_hash": "067d8de153ef9b86afdf972134b0f19a"
+    "mtime": 1798875333.4193416,
+    "seen": 1798876404.8123121,
+    "ast_hash": "801e36ab00e5a72d6346d70d3778caa3",
+    "semantic_hash": ""
   },
   "Commander/packages/filesystem-indexer/src/index.test.ts": {
     "mtime": 1798873165.1949732,
@@ -1116,9 +1116,9 @@
     "semantic_hash": ""
   },
   "Commander/packages/protocol/src/index.ts": {
-    "mtime": 1798873165.2002938,
-    "seen": 1798873434.213661,
-    "ast_hash": "f320a42e2cc2025909056d9d1668d33c",
+    "mtime": 1798874520.7319443,
+    "seen": 1798874803.209589,
+    "ast_hash": "ce1f47a4938b502eb466ae954d67467e",
     "semantic_hash": ""
   },
   "Commander/packages/protocol/tsconfig.json": {
@@ -1128,10 +1128,10 @@
     "semantic_hash": "c22ab7d26d7e1eb3818cef99711f7a45"
   },
   "Commander/packages/raycast-compat/package.json": {
-    "mtime": 1798873165.2009552,
-    "seen": 1798873434.213662,
-    "ast_hash": "837bb98c6ca929c5b86fc781349968de",
-    "semantic_hash": "837bb98c6ca929c5b86fc781349968de"
+    "mtime": 1798875333.4196057,
+    "seen": 1798876404.8134909,
+    "ast_hash": "91cfb6296a9c4d43edca74172fd9ed16",
+    "semantic_hash": ""
   },
   "Commander/packages/raycast-compat/src/index.ts": {
     "mtime": 1798873165.2015219,
@@ -26142,9 +26142,9 @@
     "semantic_hash": ""
   },
   "Commander/README.md": {
-    "mtime": 1798873164.651356,
-    "seen": 1798873434.219371,
-    "ast_hash": "89b0ba3fa3efcdf8d2b22ebc75c8bbeb",
+    "mtime": 1798874621.77624,
+    "seen": 1798874803.426749,
+    "ast_hash": "be5e6cc5883ed2eabff37191c358d164",
     "semantic_hash": ""
   },
   "Commander/THIRD_PARTY_NOTICES.md": {
@@ -28716,9 +28716,9 @@
     "semantic_hash": "5935a79a6033f4540a084131c4badb54"
   },
   "TESTING.md": {
-    "mtime": 1798873237.2698548,
-    "seen": 1798873434.220076,
-    "ast_hash": "b972cd7e0e48959f2e11df83bdc75b28",
+    "mtime": 1798874621.7736123,
+    "seen": 1798874803.442921,
+    "ast_hash": "16c2620adc6df43732d7e119e63c5843",
     "semantic_hash": ""
   },
   "TODO/TODO.md": {
@@ -29808,9 +29808,9 @@
     "semantic_hash": "206103177ef24727b10304e655440e4c"
   },
   "remix/CHANGELOG.md": {
-    "mtime": 1798873251.4857507,
-    "seen": 1798873434.220366,
-    "ast_hash": "3415ec70f2ac5d341f55ae04b06d8d53",
+    "mtime": 1798874621.7758076,
+    "seen": 1798874803.450368,
+    "ast_hash": "2cdffc7994aa5135d3dda5504c152282",
     "semantic_hash": ""
   },
   "remix/README.md": {
@@ -51123,6 +51123,42 @@
     "mtime": 1798873165.241152,
     "seen": 1798873434.220787,
     "ast_hash": "c881e5e5f3b33b93db478d2ce3ed8eea",
+    "semantic_hash": ""
+  },
+  "Commander/apps/daemon/src/services/appNavigation.test.ts": {
+    "mtime": 1798874520.046538,
+    "seen": 1798874803.201129,
+    "ast_hash": "6870b8630f3c202628ee6dc26f209973",
+    "semantic_hash": ""
+  },
+  "Commander/apps/daemon/src/services/appNavigation.ts": {
+    "mtime": 1798874456.4429688,
+    "seen": 1798874803.201131,
+    "ast_hash": "d6b1b627a3159c61b91d177996c3bac5",
+    "semantic_hash": ""
+  },
+  "Commander/apps/daemon/src/services/systemSettings.test.ts": {
+    "mtime": 1798874520.0497394,
+    "seen": 1798874803.202792,
+    "ast_hash": "c8022affbb46efcbc8ea5de041f76714",
+    "semantic_hash": ""
+  },
+  "Commander/apps/daemon/src/services/systemSettings.ts": {
+    "mtime": 1798874520.769489,
+    "seen": 1798874803.202793,
+    "ast_hash": "60bbc7f71fc4a919a6d10b5f88410721",
+    "semantic_hash": ""
+  },
+  "Commander/hosts/macos/Sources/Commander/Services/ApplicationMenus.swift": {
+    "mtime": 1798874594.992251,
+    "seen": 1798874803.207614,
+    "ast_hash": "6e3ad3e8dcd54286a0da7138fc81f3d9",
+    "semantic_hash": ""
+  },
+  "Commander/hosts/macos/Tests/CommanderTests/ApplicationMenusTests.swift": {
+    "mtime": 1798874495.1663017,
+    "seen": 1798874803.208711,
+    "ast_hash": "a6992a1ced37c7dc5f39f08a4ee602c9",
     "semantic_hash": ""
   }
 }
