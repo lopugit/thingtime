@@ -16,12 +16,12 @@ Where else this lives:
 | Child templates, expressions, effects, element controls, remembered state | `/docs/builder/composition`, `/docs/builder/expressions`, `/docs/builder/effects`, `/docs/builder/element-controls`, `/docs/builder/persisted-state`, `/docs/builder/react-equivalents` |
 | What is still missing | [builder-react-parity.md](builder-react-parity.md) |
 
-Versions: the Builder runtime in `api.webpages-resolve` 1.22.0 renders
-everything here. Saving a template that uses it negotiates `api.things`
+Versions: the base Builder list runtime in `api.webpages-resolve` 1.22.0 renders
+the keyed/windowed lists, before/after, virtualize, itemState, $ui scroll/focus/batch and query merge described here. Saving a template that uses them negotiates `api.things`
 1.73.0 / `api.things-update` 1.33.0 (`LIST_WINDOW_REQUIREMENTS`,
 `usesListWindows` in `app/schemas/authoredControls.ts`). Older runtimes ignore
 the new keys and draw every item, so nothing that worked before changes.
-`data-tt-keep-scroll` needs `api.webpages-resolve` 1.49.0 (template schema
+Later additions: range selection with $ui set-members needs 1.38.0; `data-tt-keep-scroll` needs `api.webpages-resolve` 1.49.0 (template schema
 1.25.0); an older runtime starts the list at the top.
 
 ## Keyed, memoised rows
