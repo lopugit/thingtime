@@ -17,6 +17,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   System Settings page and sub-page from macOS, and the menu items of every open
   app through Accessibility. Choosing a result opens the page or chooses the
   menu item. Search Settings → App Menus turns the menus off. — Claude (AI)
+- 2027-01-02: **The Cloudflare token for user domains moved to the integration
+  vault.** Save the token alone in Admin → Platform → Encrypted secrets as
+  `domains-cloudflare-dns`. The AI platform credentials list, where it was meant to
+  go, can be fetched by CI. The zone ID is now in the code. — Claude (AI)
 - 2027-01-02: **Commander finds Time Machine settings.** Its list of System
   Settings pages had no Time Machine entry. It and 13 other missing pages
   (such as Software Update, Storage, Sharing and VPN) now appear in search.

@@ -666,9 +666,10 @@ verified: the local Tailscale launcher currently points to a missing app binary.
 ## Your domain (`<username>.u.thingtime.com`)
 
 Plans with the `dnsRecords` quota give an account its own domain with editable
-DNS records. It needs one Cloudflare API token, saved in the admin vault as the
-platform credential `Cloudflare DNS`. Without it the feature stays off. A fork
-also changes the host list in `remix/app/utils/thingtimeHosts.ts`. See
+DNS records. It needs one Cloudflare API token, saved in Admin → Platform →
+Encrypted secrets as `domains-cloudflare-dns`. Without it the feature stays off.
+A fork also changes the host list in `remix/app/utils/thingtimeHosts.ts` and the
+zone ID in `remix/app/api/utils/domains/domains.ts`. See
 [docs/domains.md](docs/domains.md).
 
 ## Embed Thingtime on any website
