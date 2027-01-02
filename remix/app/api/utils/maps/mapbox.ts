@@ -80,7 +80,18 @@ async function providerJson(path: string, params: Record<string, string>, key: s
 	}
 }
 
-function geocodeSuggestions(data: any) {
+/** The house number a query asks for: a number that starts a part of the address and has a word after it, such as 12 in "3/12 Example St, Sampletown".
+ * shortcut: reads the number where English addresses put it, before the street; a query with the number after the street answers "none-asked". */
+function askedHouseNumber(query: string): string | undefined {
+	for (const part of query.split(',')) {
+		const match = /^\s*(?:\d+[a-z]?\s*\/\s*)?(\d+[a-z]?)(?:\s*-\s*\d+[a-z]?)?\s+\p{L}/iu.exec(part);
+		if (match) return match[1].toLowerCase();
+	}
+}
+
+/** The suggestions in a reply, each with `match`: the house number of the query against the one in the result. */
+function geocodeSuggestions(data: any, query: string) {
+	const asked = askedHouseNumber(query);
 	if (!Array.isArray(data?.features)) return fail(502, 'Mapbox returned an incomplete address result.');
 	return data.features.flatMap((feature: any) => {
 		const coordinates = feature?.geometry?.coordinates;
@@ -91,11 +102,16 @@ function geocodeSuggestions(data: any) {
 		const matchCode: Record<string, string> = {};
 		if (confidences.has(properties?.match_code?.confidence)) matchCode.confidence = properties.match_code.confidence;
 		for (const field of matchFields) if (matchStatuses.has(properties?.match_code?.[field])) matchCode[field] = properties.match_code[field];
+		// The number of an address is in its context, or leads its name.
+		const number = properties?.context?.address?.address_number;
+		const houseNumber: string | undefined = typeof number === 'string' && number ? number
+			: properties?.feature_type === 'address' && typeof properties.name === 'string' ? /^\s*(\d+[a-z]?)\b/i.exec(properties.name)?.[1] : undefined;
 		return coordinate(coordinates) && typeof id === 'string' && id && typeof address === 'string' && address
 			? [{ id, label: typeof properties.name === 'string' ? properties.name : address, address, coordinates,
 				...(featureTypes.has(properties.feature_type) ? { featureType: properties.feature_type as string } : {}),
 				...(accuracies.has(properties.coordinates?.accuracy) ? { accuracy: properties.coordinates.accuracy as string } : {}),
-				...(Object.keys(matchCode).length ? { matchCode } : {}) }]
+				...(Object.keys(matchCode).length ? { matchCode } : {}),
+				match: { houseNumber: !asked ? 'none-asked' as const : houseNumber?.toLowerCase().split(/[^0-9a-z]+/).includes(asked) ? 'matched' as const : 'missing' as const } }]
 			: [];
 	});
 }
@@ -133,7 +149,7 @@ export async function mapboxGeocode(ownerId: string, input: any, transport: type
 			const data = await providerJson('/search/geocode/v6/batch', { permanent: String(permanent) }, key, transport, signal,
 				queries.map(query => ({ q: query, autocomplete, limit: permanent ? 1 : 8, types: ['address', 'street', 'place', 'locality'], country, proximity })));
 			if (!Array.isArray(data?.batch) || data.batch.length !== queries.length) return fail(502, 'Mapbox returned an incomplete address batch.');
-			queries.forEach((query, index) => byQuery.set(query, geocodeSuggestions(data.batch[index])));
+			queries.forEach((query, index) => byQuery.set(query, geocodeSuggestions(data.batch[index], query)));
 		}
 		const results = entries.map(entry => {
 			const suggestions = byQuery.get(entry.query)!;
@@ -147,7 +163,7 @@ export async function mapboxGeocode(ownerId: string, input: any, transport: type
 	if (permanent && (typeof input?.expectedId !== 'string' || !input.expectedId)) return fail(400, 'Choose an address suggestion before saving it.');
 	const key = await keyFor(ownerId, input?.vaultId, reveal);
 	const data = await providerJson('/search/geocode/v6/forward', { q: query, autocomplete: String(autocomplete), permanent: String(permanent), limit: permanent ? '1' : '8', types: 'address,street,place,locality', ...(country ? { country } : {}), ...(proximity ? { proximity: proximity.join(',') } : {}) }, key, transport, signal);
-	const suggestions = geocodeSuggestions(data);
+	const suggestions = geocodeSuggestions(data, query);
 	if (permanent && suggestions[0]?.id !== input.expectedId) return fail(409, 'The selected address changed. Search again before saving.');
 	return { ok: true as const, suggestions, cachePolicy };
 }
@@ -230,6 +246,26 @@ async function roadCosts(places: MapCoordinate[], profile: MapboxProfile, key: s
 	return costs;
 }
 
+/** The caller's travel times and distances, which have a row and a column for every stop, as a table between distinct places.
+ * `firsts` has the first stop at each place: its row and column count for every stop there. */
+async function tableCosts(costs: any, stops: MapStop[], firsts: number[]): Promise<RouteCosts> {
+	for (const name of ['seconds', 'meters'] as const) {
+		const table: unknown = costs?.[name];
+		if (!Array.isArray(table)) return fail(400, `costs.${name} must be a list with one row for every stop.`);
+		if (table.length !== stops.length) return fail(400, `costs.${name} has ${table.length} rows, but this route has ${stops.length} stops.`);
+		await mapWithPauses(table, (row: unknown, from) => {
+			if (!Array.isArray(row) || row.length !== stops.length) return fail(400, `costs.${name}[${from}], the row of stop ${stops[from].id}, must have ${stops.length} numbers: one for every stop.`);
+			const to = row.findIndex(cost => !(typeof cost === 'number' && Number.isFinite(cost) && cost >= 0));
+			if (to >= 0) fail(400, `costs.${name}[${from}][${to}], from stop ${stops[from].id} to stop ${stops[to].id}, must be a number from 0.`);
+		});
+	}
+	// As for roads: this table, the copy for the calculation, and the message that carries it there.
+	createWorkGuard({ holdMs: SERVER_HOLD_MS, freeBytes: freeHeapBytes }).allocate(3 * costBytes(firsts.length));
+	// Staying at a place is free, as in a table of roads. The solver counts on that.
+	const between = (table: number[][]) => mapWithPauses(firsts, from => firsts.map(to => from === to ? 0 : table[from][to]));
+	return { seconds: await between(costs.seconds), meters: await between(costs.meters) };
+}
+
 type RoadLine = { coordinates: MapCoordinate[]; meters: number; seconds: number };
 
 /** One line along the roads through each path, in order. All paths share one set of provider jobs.
@@ -290,7 +326,7 @@ const tenths = (value: number) => Math.round(value * 10) / 10;
 const inMinutes = (seconds: number) => tenths(seconds / 60);
 
 const STOP_CONSTRAINTS = ['priority', 'serviceMinutes', 'bufferMinutes', 'window'] as const;
-const ROUTE_CONSTRAINTS = ['rules', 'departAt', 'priorityMode', 'priorityTolerance', 'costSource', 'fixedStart', 'fixedEnd', 'days'] as const;
+const ROUTE_CONSTRAINTS = ['rules', 'departAt', 'priorityMode', 'priorityTolerance', 'costSource', 'costs', 'fixedStart', 'fixedEnd', 'days'] as const;
 /** In the fields of a stop an empty list of dates sets nothing, like a missing field. */
 const unset = (value: unknown) => absent(value) || (Array.isArray(value) && !value.length);
 const dateField = (stop: any) => (['dates', 'earliestDate', 'latestDate'] as const).find(name => !unset(stop[name]));
@@ -302,6 +338,13 @@ function choice<T extends string>(value: unknown, options: readonly [T, ...T[]],
 function flag(value: unknown, fallback: boolean, label: string): boolean {
 	if (absent(value)) return fallback;
 	return typeof value === 'boolean' ? value : fail(400, `${label} must be true or false.`);
+}
+
+/** Where travel times come from. A table and another source contradict each other, so sending both is refused. */
+function costSourceOf(input: any) {
+	const source = choice(input.costSource, ['road', 'straight', 'table'], 'Cost source');
+	if (absent(input.costs)) return source === 'table' ? fail(400, 'costSource table needs costs: {seconds, meters}.') : source;
+	return absent(input.costSource) || source === 'table' ? 'table' : fail(400, `Send costs or costSource ${source}, not both.`);
 }
 
 /** Whole days since 1970, so dates can be counted. */
@@ -493,7 +536,7 @@ async function routeConstraints(input: any, stops: any[], roundtrip: boolean) {
 	if (dated) refuse(findRouteConflict({ stops: constrained as RouteStop[], rules, fixedStart, fixedEnd, priorityMode }));
 	// Replies to requests without any of the schedule fields stay as they were.
 	const scheduled = priorityMode === 'tiered' || !!days?.each || dated;
-	return { constrained, scheduled, days, tolerance, rules, departAt, fixedStart, fixedEnd, priorityMode, costSource: choice(input.costSource, ['road', 'straight'], 'Cost source') };
+	return { constrained, scheduled, days, tolerance, rules, departAt, fixedStart, fixedEnd, priorityMode, costSource: costSourceOf(input) };
 }
 
 async function constrainedOptimize(ownerId: string, input: any, stops: MapStop[], profile: MapboxProfile, roundtrip: boolean, transport: typeof fetch, reveal: typeof revealUserVaultValue, plan: typeof planRoute, signal?: AbortSignal) {
@@ -504,12 +547,13 @@ async function constrainedOptimize(ownerId: string, input: any, stops: MapStop[]
 	// Stops at one address share a matrix row, so each place is priced once.
 	const placeOf = new Map<string, number>();
 	const places: MapCoordinate[] = [];
+	const firsts: number[] = [];
 	const routeStops = constrained.map((stop, index): RouteStop => {
 		const name = stops[index].coordinates.join();
-		if (!placeOf.has(name)) { placeOf.set(name, places.length); places.push(stops[index].coordinates); }
+		if (!placeOf.has(name)) { placeOf.set(name, places.length); places.push(stops[index].coordinates); firsts.push(index); }
 		return { ...stop, location: placeOf.get(name)! };
 	});
-	const costs = road ? await roadCosts(places, profile, key, transport, signal) : { places, kmh: STRAIGHT_KMH[profile] };
+	const costs = road ? await roadCosts(places, profile, key, transport, signal) : costSource === 'table' ? await tableCosts(input.costs, stops, firsts) : { places, kmh: STRAIGHT_KMH[profile] };
 	// The search sees the stops by ID, not in request order, so sending its answer back finds the same answer.
 	const last = stops.length - 1;
 	const pinned = (index: number) => index === 0 && options.fixedStart ? -1 : index === last && options.fixedEnd ? 1 : 0;
@@ -579,8 +623,8 @@ async function constrainedOptimize(ownerId: string, input: any, stops: MapStop[]
 			waitMinutes: inMinutes(sum(visits.map(visit => visit.wait))), lateMinutes: inMinutes(sum(visits.map(visit => visit.late))), finish: clockText(runs.at(-1)?.finish ?? days!.start), distanceMeters
 		},
 		violations: schedule.filter(visit => visit.lateMinutes > 0).map(visit => ({ type: 'window' as const, stopId: visit.id, lateMinutes: visit.lateMinutes })),
-		...dayPlan, ...(budgetReached ? { budgetReached } : {}), costSource, solver: 'thingtime-route-order' as const, cachePolicy: 'transient' as const,
-		notice: road ? NAVIGATION_NOTICE : 'Times and distances are straight-line estimates, not road directions.'
+		...dayPlan, ...(budgetReached ? { budgetReached } : {}), costSource, solver: 'thingtime-route-order' as const, cachePolicy: road ? 'transient' as const : 'storable' as const,
+		notice: road ? NAVIGATION_NOTICE : costSource === 'table' ? 'Times and distances come from the costs sent with the request. Lines are straight, not roads.' : 'Times and distances are straight-line estimates, not road directions.'
 	};
 }
 

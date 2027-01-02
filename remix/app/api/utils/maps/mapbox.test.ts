@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { syncBuiltinESMExports } from 'node:module';
 import test from 'node:test';
+import v8 from 'node:v8';
 import { mapboxBrowserConfig, mapboxGeocode, mapboxOptimize, MapsError } from './mapbox';
 
 const reveal = async (owner: string, id: string) => {
@@ -88,10 +91,30 @@ test('complete-address lookups preserve street and allowlisted match quality wit
 	}) as typeof fetch, reveal);
 	assert.deepEqual(result.suggestions![0], {
 		id: 'address-1', label: '12 Example Road', address: '12 Example Road, Example Town', coordinates: [144.96, -37.81],
-		featureType: 'address', accuracy: 'rooftop', matchCode: { confidence: 'exact', address_number: 'matched', street: 'matched', country: 'inferred' }
+		featureType: 'address', accuracy: 'rooftop', matchCode: { confidence: 'exact', address_number: 'matched', street: 'matched', country: 'inferred' },
+		match: { houseNumber: 'matched' }
 	});
 	assert.equal(result.cachePolicy, 'transient');
 	assert.doesNotMatch(JSON.stringify(result), /DO_NOT_PROJECT|unknown-value/);
+});
+
+test('match.houseNumber compares the number typed with the number in the result', async () => {
+	const feature = (properties: object) => ({ geometry: { coordinates: [10, 20] }, properties: { mapbox_id: 'address-1', full_address: 'Example', ...properties } });
+	const transport = (properties: object) => (async () => Response.json({ features: [feature(properties)], batch: [{ features: [feature(properties)] }] })) as typeof fetch;
+	const match = async (query: string, properties: object) => {
+		const single = await mapboxGeocode('owner-1', { vaultId: 'vault-1', query }, transport(properties), reveal);
+		const batch = await mapboxGeocode('owner-1', { vaultId: 'vault-1', queries: [{ id: 'row', query }] }, transport(properties), reveal);
+		assert.deepEqual(batch.results![0].suggestions, single.suggestions);
+		return single.suggestions![0].match.houseNumber;
+	};
+	for (const [query, address_number, expected] of [
+		['12 Example Road', '12', 'matched'], ['12a Example Road', '12A', 'matched'], ['3/12 Example Road', '12', 'matched'], ['12-14 Example Road', '12-14', 'matched'],
+		['Level 2, 12 Example Road', '12', 'matched'], ['12 Example Road', '14', 'missing'], ['12 Example Road', '12A', 'missing'], ['12 Example Road', '121', 'missing'], ['12 Example Road', undefined, 'missing'],
+		['Example Road', '12', 'none-asked'], ['Example Road, Sampletown 0000', undefined, 'none-asked'], ['Sampletown', undefined, 'none-asked']
+	] as const) assert.equal(await match(query, { context: { address: { address_number } } }), expected, `${query} against ${address_number}`);
+	// Without the number in the context it leads the name, but only the name of an address.
+	assert.equal(await match('12 Example Road', { feature_type: 'address', name: '12 Example Road' }), 'matched');
+	assert.equal(await match('12 Example Road', { feature_type: 'street', name: '12 Mile Road' }), 'missing');
 });
 
 test('batch geocoding deduplicates provider queries, chunks processing, and retains caller identity/order', async () => {
@@ -317,6 +340,101 @@ test('straight costs need neither a credential nor a provider', async () => {
 	assert.ok(Math.abs(result.legs[0].travelMinutes - 216.8) < 0.11);
 	assert.equal(result.costSource, 'straight');
 	assert.doesNotMatch(result.notice, /Mapbox/);
+});
+
+// Costs that differ by direction, so a table read the wrong way round gives another plan.
+const apart = ([fromLng, fromLat]: number[], [toLng, toLat]: number[]) => Math.abs(fromLng - toLng) * (toLng < fromLng ? 1400 : 1000) + Math.abs(fromLat - toLat) * 700;
+const costsOf = (stops: { coordinates: number[] }[]) => {
+	const table = (scale: number) => stops.map(from => stops.map(to => apart(from.coordinates, to.coordinates) * scale));
+	return { seconds: table(1), meters: table(12) };
+};
+const oneWay = (async (url: URL, init: RequestInit) => {
+	const answer = await (await roads({ matrix: [], directions: [] })(url, init)).json() as any;
+	if (!answer.durations) return Response.json(answer);
+	const points = decodeURIComponent(url.pathname).split('/').at(-1)!.split(';').map(point => point.split(',').map(Number));
+	const pick = (name: string) => (url.searchParams.get(name)?.split(';').map(Number) ?? points.map((_, index) => index)).map(index => points[index]);
+	const table = (scale: number) => pick('sources').map(from => pick('destinations').map(to => apart(from, to) * scale));
+	return Response.json({ code: 'Ok', durations: table(1), distances: table(12) });
+}) as typeof fetch;
+const jobs = (count: number) => Array.from({ length: count }, (_, index) => ({ id: `j${index * 7 % count}`, coordinates: [(index * 37 % 101) / 50, (index * 53 % 89) / 60], ...(index ? { serviceMinutes: 20 } : {}) }));
+/** Fails on any provider request and any read of a credential. */
+const withCosts = (input: object) => mapboxOptimize('owner-1', input, (async () => assert.fail('no provider call')) as typeof fetch, async () => assert.fail('no credential read')) as Promise<any>;
+
+test('costs give the plan that the same costs from a provider give, also with two stops at one address', async () => {
+	const shared = jobs(15);
+	// The first two stops of an address are not next to each other, and the last stop is at the address of the first.
+	shared[9] = { ...shared[9], coordinates: shared[2].coordinates };
+	shared[14] = { ...shared[14], coordinates: shared[0].coordinates };
+	for (const [stops, more] of [[jobs(5), { departAt: '08:00' }], [jobs(30), {}], [shared, {}], [shared, { roundtrip: true, days: { dayStart: '08:00', dayEnd: '12:00' } }]] as const) {
+		const input = { stops, roundtrip: false, ...more };
+		const { costSource, cachePolicy, notice, ...fetched } = await plan(input, oneWay);
+		const answer = await withCosts({ ...input, costs: costsOf(stops) });
+		assert.deepEqual([costSource, cachePolicy], ['road', 'transient']);
+		assert.match(notice, /Mapbox/);
+		// The drawn lines are another matter: roads from a provider, and straight here.
+		const plain = (reply: object) => JSON.parse(JSON.stringify(reply, (key, value) => key === 'geometry' ? undefined : value));
+		assert.deepEqual(plain(answer), plain({ ...fetched, costSource: 'table', cachePolicy: 'storable', notice: 'Times and distances come from the costs sent with the request. Lines are straight, not roads.' }));
+		assert.equal(answer.solver, 'thingtime-route-order');
+		assert.doesNotMatch(JSON.stringify(answer), /mapbox|provider/i);
+	}
+	// Of two stops at one address the first one's row and column count, and staying at a stop is free.
+	const input = { stops: shared, costs: costsOf(shared) };
+	const answer = await withCosts(input);
+	for (const table of Object.values(input.costs)) shared.forEach((_, index) => { table[9][index] = table[index][9] = 1e6; table[index][index] = 1e6; });
+	assert.deepEqual(await withCosts(input), answer);
+});
+
+test('costs need no credential and no provider at any size, with costSource table or without it', async () => {
+	for (const stops of [line(2), line(12), line(13)]) for (const more of [{}, { costSource: 'table' }, { costSource: null }, { vaultId: 'vault-1' }, { profile: 'walking' }]) {
+		const answer = await withCosts({ stops, costs: costsOf(stops), roundtrip: false, ...more });
+		assert.equal(answer.costSource, 'table');
+		assert.equal(answer.durationSeconds, (stops.length - 1) * 1000);
+		assert.equal(answer.distanceMeters, (stops.length - 1) * 12_000);
+		assert.deepEqual(answer.geometry.coordinates, stops.map(stop => stop.coordinates));
+	}
+});
+
+test('a malformed table, or costs with another source, is a 400 that says what is wrong', async () => {
+	const stops = line(3);
+	const { seconds, meters } = costsOf(stops);
+	const cell = (value: unknown) => seconds.map((row, from) => row.map((cost, to) => from === 1 && to === 2 ? value : cost));
+	const cases: [object, RegExp][] = [
+		[{ costs: { meters } }, /^costs\.seconds must be a list with one row for every stop\.$/],
+		[{ costs: { seconds } }, /^costs\.meters must be a list/],
+		[{ costs: 'table' }, /^costs\.seconds must be a list/],
+		[{ costs: [seconds, meters] }, /^costs\.seconds must be a list/],
+		[{ costs: { seconds: seconds.slice(1), meters } }, /^costs\.seconds has 2 rows, but this route has 3 stops\.$/],
+		[{ costs: costsOf(line(4)) }, /^costs\.seconds has 4 rows, but this route has 3 stops\.$/],
+		[{ costs: { seconds, meters: meters.map((row, index) => index ? row : row.slice(1)) } }, /^costs\.meters\[0\], the row of stop s0, must have 3 numbers: one for every stop\.$/],
+		[{ costs: { seconds: [seconds[0], null, seconds[2]], meters } }, /^costs\.seconds\[1\], the row of stop s1, must have 3 numbers/],
+		...[NaN, Infinity, -1, '5', null, undefined].map((value): [object, RegExp] => [{ costs: { seconds: cell(value), meters } }, /^costs\.seconds\[1\]\[2\], from stop s1 to stop s2, must be a number from 0\.$/]),
+		[{ costs: { seconds, meters }, costSource: 'road' }, /^Send costs or costSource road, not both\.$/],
+		[{ costs: { seconds, meters }, costSource: 'straight' }, /^Send costs or costSource straight, not both\.$/],
+		[{ costSource: 'table' }, /^costSource table needs costs/],
+		[{ costSource: 'table', costs: null }, /^costSource table needs costs/]
+	];
+	for (const [input, message] of cases) await assert.rejects(withCosts({ stops, ...input }), (error: any) => {
+		assert.ok(error instanceof MapsError, String(error));
+		assert.equal(error.status, 400);
+		assert.match(error.message, message);
+		return true;
+	});
+});
+
+test('costs count on the memory guard, like a table of roads', async t => {
+	const row = new Array(700).fill(1);
+	const table = new Array(700).fill(row);
+	const heap = v8.getHeapStatistics();
+	t.mock.method(v8, 'getHeapStatistics', () => ({ ...heap, heap_size_limit: heap.used_heap_size + 40 * 1024 * 1024 }));
+	syncBuiltinESMExports();
+	try { await assert.rejects(withCosts({ stops: line(700).map(stop => ({ ...stop, coordinates: [stop.coordinates[0] / 10, 0] })), costs: { seconds: table, meters: table } }), (error: any) => error instanceof MapsError && error.status === 503 && /enough free memory/.test(error.message)); }
+	finally { t.mock.restoreAll(); syncBuiltinESMExports(); }
+});
+
+test('a road answer is byte for byte the 1.11.1 answer', async () => {
+	const digests: string[] = [];
+	for (const input of [{}, { roundtrip: true, days: { dayStart: '08:00', dayEnd: '12:00' } }]) digests.push(createHash('sha256').update(JSON.stringify(await plan({ stops: jobs(13), ...input }, oneWay))).digest('hex').slice(0, 16));
+	assert.deepEqual(digests, ['91b34b1f04eccde3', '154764516a609d65']);
 });
 
 test('route solver provider failures keep the provider error shape and never switch cost source', async () => {

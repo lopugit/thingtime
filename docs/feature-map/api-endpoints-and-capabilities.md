@@ -1285,6 +1285,14 @@ stop and the next one starts there. In `routeDays.ts` such days are `chained`:
 all of them, and `wedge()` cuts a day in two for a stop too far away for a day
 there and back. Without the field that code does not run.
 
+`api.maps` 1.12.0 adds `costs` to `optimize`: the caller's own travel times and
+distances, one row and column for every stop. In `mapbox.ts`, `costSourceOf()` refuses
+`costs` beside another source, and `tableCosts()` checks the tables and turns them into
+the solver's table between distinct coordinates. No key is read and no provider is asked.
+`straight` and `table` answers are `storable`. `geocodeSuggestions()` adds
+`match.houseNumber` to every suggestion. See
+[Maps](../maps.md#your-own-travel-times-and-distances-apimaps-1120).
+
 `api.maps` 1.11.1 goes on past an empty day that is too short for the drive home,
 instead of ending the plan there: `startAfter()` in `routeDays.ts` has the rule, and
 `planAll()` plans a level again with `passes` on when stops were left out.

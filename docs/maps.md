@@ -71,6 +71,10 @@ Never put an API token in a saved page, Action, query string or source file.
   include allowlisted `featureType`, `accuracy`, and `matchCode` metadata when
   supplied by the provider; absence is unknown, never proof of an exact match.
   The saved app decides how to present or select ambiguous candidates.
+  Since 1.12.0 every suggestion has `match.houseNumber`, which compares the house
+  number in the query with the one in the result: `matched`, `missing` (the
+  result has none, or another one) or `none-asked`. It reads a number before the
+  street name, such as 12 in `3/12 Example Road`.
 - `suggest` also takes two optional inputs since 1.4.0. `country` is one
   two-letter ISO 3166-1 code or a list of them, and only returns results from
   those countries. `proximity` is `{lat,lng}` and ranks nearby results first.
@@ -94,7 +98,8 @@ Never put an API token in a saved page, Action, query string or source file.
   constraints use Mapbox Optimization v1; see
   [Route ordering](#route-ordering-with-constraints-apimaps-130) for the rest.
   The result has `orderedStopIds`, GeoJSON `geometry`, `distanceMeters`,
-  `durationSeconds` and `cachePolicy:'transient'`.
+  `durationSeconds` and `cachePolicy`: `transient` for answers from Mapbox, `storable`
+  for `costSource` `straight` and `table`.
 - `lines`: `paths` of `{id,coordinates:[[longitude,latitude],...]}` that are
   already in order, and `profile`. Returns one road line for each path; see
   [Road lines](#road-lines-for-paths-in-order-apimaps-1110).
@@ -118,7 +123,8 @@ empty values count as absent.
 | `rules` | `[{before, after}]` stop IDs; `before` is always visited first. |
 | `departAt` | Route start, `08:00` by default. |
 | `priorityMode` | `prefer` (default) pulls prioritised stops earlier as a soft cost. `strict` finishes each priority level before the next, then the rest. `tiered` (1.6.0) plans level by level; see [priority levels](#priority-levels). |
-| `costSource` | `road` (default) or `straight`. |
+| `costSource` | `road` (default), `straight`, or `table` (1.12.0) with `costs`. |
+| `costs` | Your own travel times and distances (1.12.0); see [below](#your-own-travel-times-and-distances-apimaps-1120). |
 | `fixedStart`, `fixedEnd` | Keep the first or last requested stop in place. `fixedStart` defaults to true, `fixedEnd` to true unless `roundtrip`. |
 
 More than 12 stops, or any of these fields, selects Thingtime's own solver
@@ -159,7 +165,58 @@ fixed end, a window or extra waiting makes another order better.
 `straight` uses great-circle distance × 1.3 at 40 km/h driving, 30 km/h
 driving-traffic, 4.8 km/h walking or 15 km/h cycling. It calls no provider and
 needs no `vaultId`; its line joins the stops directly. A `road` failure is
-returned as an error and never switches to `straight`.
+returned as an error and never switches to `straight`. Since 1.12.0 a `straight`
+answer has `cachePolicy:'storable'`: its numbers are this server's own arithmetic.
+
+### Your own travel times and distances (api.maps 1.12.0)
+
+`costs: {seconds, meters}` gives the solver travel times and distances from any
+source, such as a saved Action that asked a routing service.
+
+```json
+{
+  "operation": "optimize",
+  "costSource": "table",
+  "stops": [
+    { "id": "depot", "coordinates": [10, 20] },
+    { "id": "mill", "coordinates": [10.1, 20] },
+    { "id": "yard", "coordinates": [10.05, 20.05] }
+  ],
+  "costs": {
+    "seconds": [[0, 900, 300], [840, 0, 420], [360, 480, 0]],
+    "meters": [[0, 12000, 4000], [11500, 0, 6000], [4200, 6100, 0]]
+  }
+}
+```
+
+- Both tables have one row and one column for every stop, in the order of `stops`.
+  `seconds[i][j]` is the travel time from `stops[i]` to `stops[j]`, and `meters[i][j]`
+  the distance. The two directions may differ.
+- Two stops with the same coordinates still have a row and a column each, but they
+  count as one place. The row and column of the first of them are used for both, and
+  travel between them is 0.
+- The cost from a stop to itself is not used.
+- Every value must be a finite number from 0, also one that is not used. A missing
+  table, a wrong number of rows or columns, or any other value returns 400 naming the
+  table, the row and the stop: `costs.seconds[1][2], from stop mill to stop yard, must
+  be a number from 0.` That includes `null` for a pair without a route: leave out a
+  stop that cannot be reached, or send a large time.
+- Thingtime's own solver plans every size, also 12 stops or fewer. Mapbox is not asked,
+  no credential is read and no `vaultId` is needed.
+- Road lines are not fetched: `geometry` joins the stops directly, as with `straight`.
+- The answer has `costSource:'table'` and `cachePolicy:'storable'`, and names no
+  provider. The terms of the source of your numbers still apply: a table made from
+  Mapbox Matrix results does not become storable by sending it here.
+- `costSource` may be left out or `table`. `costs` with `road` or `straight`, and
+  `table` without `costs`, return 400. Null counts as absent, so send
+  `costSource:'table'` when a missing table must be refused and not become a `road`
+  request.
+- There is no maximum number of stops. A table too large for the free memory, or a plan
+  that is not ready in [time](#time-budget), returns 503. Over HTTP the host also limits
+  a request to 4.5 MB, which two tables reach at roughly 550 stops.
+
+A client must negotiate `api.maps` 1.12.0 before it sends `costs`: an older server
+refuses `costSource:'table'`, and without it ignores `costs` and plans with Mapbox.
 
 ### Working days (api.maps 1.5.0)
 

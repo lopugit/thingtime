@@ -189,13 +189,15 @@ test('a long chain of rules with a level for every stop gets a plan, never a ref
 	assert.equal(plan.budgetReached, true);
 });
 
-test('the schedule example in the API docs is a real answer', async () => {
+test('the schedule and costs examples in the API docs are real answers', async () => {
 	const { requestExamples, responseExamples } = apiEndpointDocs.find(({ id }) => id === 'maps')!;
-	const sent = requestExamples!.find(({ body }: any) => body?.priorityMode === 'tiered')!;
-	const shown = responseExamples!.find(({ description }) => description?.startsWith('Plan on free days'))!;
-	const response = await mapRoute(request(sent.body), mapOperation, dependencies);
-	// The example leaves parts out, but changes none.
-	(assert as any).partialDeepStrictEqual(await response.json(), shown.body);
+	for (const [asked, answered] of [['Plan jobs on free days', 'Plan on free days'], ['Order stops with your own travel times', 'Ordered route from your own travel times']]) {
+		const sent = requestExamples!.find(({ name }) => name.startsWith(asked))!;
+		const shown = responseExamples!.find(({ description }) => description?.startsWith(answered))!;
+		const response = await mapRoute(request(sent.body), mapOperation, dependencies);
+		// The examples leave parts out, but change none.
+		(assert as any).partialDeepStrictEqual(await response.json(), shown.body);
+	}
 });
 
 test('days.dates needs a free day, and a stop without dates of its own has none', async () => {
@@ -279,7 +281,7 @@ const optimize = async (input: object) => {
 test('without days the reply is exactly the 1.4.0 reply', async () => {
 	const stops = [{ id: 'depot', coordinates: [144.96, -37.81] }, { id: 'keys', coordinates: [144.97, -37.82], serviceMinutes: 5 }, { id: 'job', coordinates: [144.98, -37.8], serviceMinutes: 40, bufferMinutes: 10, window: { start: '09:00', end: '11:00' } }];
 	const { text } = await optimize({ stops, departAt: '08:30' });
-	assert.equal(text, '{"ok":true,"orderedStopIds":["depot","keys","job"],"geometry":{"type":"LineString","coordinates":[[144.96,-37.81],[144.97,-37.82],[144.98,-37.8],[144.96,-37.81]]},"distanceMeters":7653.9,"durationSeconds":688.8,"schedule":[{"id":"depot","arrive":"08:30","start":"08:30","depart":"08:30","waitMinutes":0,"lateMinutes":0,"travelMinutesFromPrevious":0,"distanceMetersFromPrevious":0},{"id":"keys","arrive":"08:33","start":"08:33","depart":"08:38","waitMinutes":0,"lateMinutes":0,"travelMinutesFromPrevious":2.8,"distanceMetersFromPrevious":1842.2},{"id":"job","arrive":"08:42","start":"09:00","depart":"09:50","waitMinutes":17.6,"lateMinutes":0,"travelMinutesFromPrevious":4.7,"distanceMetersFromPrevious":3108.5}],"legs":[{"from":"depot","to":"keys","travelMinutes":2.8,"distanceMeters":1842.2},{"from":"keys","to":"job","travelMinutes":4.7,"distanceMeters":3108.5},{"from":"job","to":"depot","travelMinutes":4.1,"distanceMeters":2703.2}],"totals":{"travelMinutes":11.5,"serviceMinutes":45,"bufferMinutes":10,"waitMinutes":17.6,"lateMinutes":0,"finish":"09:54","distanceMeters":7653.9},"violations":[],"costSource":"straight","solver":"thingtime-route-order","cachePolicy":"transient","notice":"Times and distances are straight-line estimates, not road directions."}');
+	assert.equal(text, '{"ok":true,"orderedStopIds":["depot","keys","job"],"geometry":{"type":"LineString","coordinates":[[144.96,-37.81],[144.97,-37.82],[144.98,-37.8],[144.96,-37.81]]},"distanceMeters":7653.9,"durationSeconds":688.8,"schedule":[{"id":"depot","arrive":"08:30","start":"08:30","depart":"08:30","waitMinutes":0,"lateMinutes":0,"travelMinutesFromPrevious":0,"distanceMetersFromPrevious":0},{"id":"keys","arrive":"08:33","start":"08:33","depart":"08:38","waitMinutes":0,"lateMinutes":0,"travelMinutesFromPrevious":2.8,"distanceMetersFromPrevious":1842.2},{"id":"job","arrive":"08:42","start":"09:00","depart":"09:50","waitMinutes":17.6,"lateMinutes":0,"travelMinutesFromPrevious":4.7,"distanceMetersFromPrevious":3108.5}],"legs":[{"from":"depot","to":"keys","travelMinutes":2.8,"distanceMeters":1842.2},{"from":"keys","to":"job","travelMinutes":4.7,"distanceMeters":3108.5},{"from":"job","to":"depot","travelMinutes":4.1,"distanceMeters":2703.2}],"totals":{"travelMinutes":11.5,"serviceMinutes":45,"bufferMinutes":10,"waitMinutes":17.6,"lateMinutes":0,"finish":"09:54","distanceMeters":7653.9},"violations":[],"costSource":"straight","solver":"thingtime-route-order","cachePolicy":"storable","notice":"Times and distances are straight-line estimates, not road directions."}');
 	assert.equal((await optimize({ stops, departAt: '08:30', days: null })).text, text);
 });
 
@@ -345,7 +347,9 @@ test('prefer and strict requests without the 1.6.0 fields answer byte for byte a
 	for (const [input, expected] of cases) {
 		const { status, text } = await optimize({ stops, ...input });
 		assert.equal(status, 200);
-		assert.equal(createHash('sha256').update(text).digest('hex').slice(0, 16), expected, `${JSON.stringify(input)} now answers ${text}`);
+		// Since 1.12.0 a straight-line answer may be saved. Nothing else differs, so the 1.5.0 hashes stay.
+		assert.equal(text.split('"cachePolicy":"storable"').length, 2);
+		assert.equal(createHash('sha256').update(text.replace('"cachePolicy":"storable"', '"cachePolicy":"transient"')).digest('hex').slice(0, 16), expected, `${JSON.stringify(input)} now answers ${text}`);
 	}
 });
 

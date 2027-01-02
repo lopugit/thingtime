@@ -13,6 +13,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2027-01-02: **The route solver takes your own travel times.** `optimize` in
+  `/api/v1/maps` accepts `costs: {seconds, meters}`, one row and column for every stop,
+  from any source. It then asks no provider and reads no key. Answers from such a table
+  and from `straight` may be saved (`cachePolicy: 'storable'`), and every address
+  suggestion says whether it has the house number that was typed (`match.houseNumber`).
+  See [`docs/maps.md`](../docs/maps.md) (`api.maps` 1.12.0). — Claude (AI)
 - 2027-01-02: **Commander finds Time Machine settings.** Its list of System
   Settings pages had no Time Machine entry. It and 13 other missing pages
   (such as Software Update, Storage, Sharing and VPN) now appear in search.

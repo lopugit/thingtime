@@ -18867,6 +18867,11 @@ separate from deterministic discovery/lease tests.
   `violations`, and a rule loop returns 400 naming its stops. Repeat with
   `costSource:'straight'` and confirm no Mapbox request is made. With more
   than 25 different addresses, check the drawn line has no gaps.
+- [ ] Optimize with your own `costs` and no `vaultId` (`test:maps`): the plan follows your
+  numbers, also with two stops at one address, no Mapbox request is made, the answer says
+  `costSource: 'table'` and `cachePolicy: 'storable'`, and a broken table, or `costs` with
+  `costSource: 'road'`, returns 400 naming what is wrong. Suggest `12 <street>` for a street
+  without that number: `match.houseNumber` says `missing`.
 - [ ] A slow server still answers with a plan (`test:maps`): when the clock ends
   the search, every stop is still placed or `unassigned` and the reply has
   `budgetReached: true`. Only too little memory, or no first complete plan after
