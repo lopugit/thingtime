@@ -259,7 +259,7 @@ now retain direct recorded components, combine independent changes, and ask
 which definition to keep for overlapping edits. Review Current branch, This
 version and Merge result before saving; missing history stays explicitly missing.
 Recorded preview requires Timeline 1.10.0; component-aware branch comparison
-requires Timeline 1.11.0; current preview uses webpages-resolve 1.5.0. No schema migration,
+requires Timeline 1.11.0; current preview uses webpages-resolve 1.51.0. No schema migration,
 additional collection, index, credential or configuration is needed.
 Named-branch comparison requires `api.timeline` 1.7.0 and a connection. Once
 reviewed, the local event and push survive reload/offline in the same existing
