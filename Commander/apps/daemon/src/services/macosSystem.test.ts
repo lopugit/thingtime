@@ -1,6 +1,7 @@
+import type { SearchItem } from '@commander/protocol';
 import { describe, expect, it } from 'vitest';
 import { availableExtensions, extensionItems } from './catalog.js';
-import { fallbackSearch } from './search.js';
+import { fallbackSearch, SearchService } from './search.js';
 import { macosSystemExtensionId, macosSystemShortcuts, macosSystemShortcutURL } from './macosSystem.js';
 
 describe('macOS System shortcut catalog', () => {
@@ -32,6 +33,20 @@ describe('macOS System shortcut catalog', () => {
     expect(macosSystemShortcutURL('open-time-machine-settings')).toBe(
       'x-apple.systempreferences:com.apple.Time-Machine-Settings.extension',
     );
+  });
+
+  it('puts Time Machine Settings above files that have its exact name', async () => {
+    const file: SearchItem = {
+      id: 'file',
+      title: '.timemachine',
+      kind: 'directory',
+      keywords: [],
+      favourite: false,
+      actions: [],
+    };
+    const search = new SearchService();
+    search.setItems([file, ...extensionItems(availableExtensions([], 'macos'))]);
+    expect((await search.search('timemachine'))[0]?.commandName).toBe('open-time-machine-settings');
   });
 
   it('resolves only declared x-apple System Settings URLs', () => {

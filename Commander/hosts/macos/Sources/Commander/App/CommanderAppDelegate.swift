@@ -14,6 +14,7 @@ final class CommanderAppDelegate: NSObject, NSApplicationDelegate {
   private var settings: SettingsWindowController?
   private var processes: SettingsWindowController?
   private var sharedMetrics: SystemMetricsService?
+  private var applicationMenus: ApplicationMenuIndexer?
   private var statusItem: CommanderStatusItem?
   private var hotKeyRegistry: GlobalHotKeyRegistry?
   private var hotKeyShortcut: String?
@@ -143,6 +144,7 @@ final class CommanderAppDelegate: NSObject, NSApplicationDelegate {
   private func buildWindows(ready: DaemonReady) {
     daemonReady = ready
     sharedMetrics = SystemMetricsService(daemonPID: ready.pid)
+    applicationMenus = ApplicationMenuIndexer(ready: ready)
     settings = SettingsWindowController(ready: ready, bridge: makeBridge(ready: ready, launcherID: nil))
     _ = try? createLauncher(show: false)
     let callbacks = pendingOAuthCallbacks
@@ -474,6 +476,7 @@ final class CommanderAppDelegate: NSObject, NSApplicationDelegate {
     settings = nil
     processes = nil
     sharedMetrics = nil
+    applicationMenus = nil
     daemonReady = nil
     statusItem?.remove()
     statusItem = nil

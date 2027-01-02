@@ -17,6 +17,7 @@ interface Pending {
 }
 
 const SEARCH_TIMEOUT_MS = 5_000;
+const EXACT_MATCH_SCORE = 100_000;
 // Just below an exact title: the existing category preference can lift a
 // complete app-name word above an exact file, while learned/file-first
 // preferences still win. Keep in sync with commander-core.
@@ -216,6 +217,11 @@ function score(query: string, item: SearchItem): number {
   let titleScore = fuzzyTextScore(needle, title);
   if (titleScore >= 0 && item.kind === 'application' && matchesApplicationNameWords(query, item.title)) {
     titleScore = Math.max(titleScore, APPLICATION_NAME_WORD_SCORE);
+  }
+  // "Settings" ends every settings page title and people leave it out. Keep in sync with the Rust core.
+  if (item.kind === 'system' && title.endsWith(' settings')) {
+    const compact = (value: string) => value.replace(/[^\p{L}\p{N}]/gu, '');
+    if (compact(needle) === compact(title.slice(0, -' settings'.length))) titleScore = EXACT_MATCH_SCORE;
   }
   const subtitleScore = fuzzyTextScore(needle, subtitle);
   const keywordScore = fuzzyTextScore(needle, keyword);

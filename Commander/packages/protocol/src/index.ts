@@ -112,7 +112,8 @@ export interface IndexIgnorePreset {
   rules: readonly IndexIgnoreRule[];
 }
 
-const globs = (patterns: string[]): IndexIgnoreRule[] => patterns.map((pattern) => ({ kind: 'glob', pattern }));
+const globs = (patterns: string[]): IndexIgnoreRule[] =>
+  patterns.map((pattern) => ({ kind: 'glob', pattern }));
 
 // Backups copy files that are already indexed where they live, and the disk
 // mounts and ejects around every backup. Joined the macOS preset in version 7.
@@ -934,6 +935,8 @@ export interface CommanderSettings {
   commandShortcuts: CommandShortcutMap;
   resultCategoryOrder: SearchCategory[];
   searchCache: SearchCacheSettings;
+  /** Find and choose menu items of running apps. macOS only; needs Accessibility. */
+  searchApplicationMenus: boolean;
   emojiDefaultAction: EmojiDefaultAction;
   calculator: CalculatorSettings;
   activity: ActivitySettings;
@@ -1334,6 +1337,7 @@ export interface NativeRequest<T = unknown> {
     | 'settings.open'
     | 'application.open'
     | 'application.pasteTarget'
+    | 'application.chooseMenuItem'
     | 'filesystem.reveal'
     | 'clipboard.write'
     | 'clipboard.paste'
@@ -1494,6 +1498,7 @@ export const DEFAULT_SETTINGS: CommanderSettings = {
   commandShortcuts: {},
   resultCategoryOrder: [...SEARCH_CATEGORIES],
   searchCache: { ...DEFAULT_SEARCH_CACHE_SETTINGS },
+  searchApplicationMenus: true,
   emojiDefaultAction: 'paste',
   calculator: { ...DEFAULT_CALCULATOR_SETTINGS },
   activity: { ...DEFAULT_ACTIVITY_SETTINGS },
