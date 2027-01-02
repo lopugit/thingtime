@@ -1,13 +1,13 @@
 # App permissions and outside requests
 
-Status: proposed, 2 January 2027. Nothing is built. Lead Engineer 2 read it on 2 January 2027; its nine changes are in. Lead Engineer 1 read it at `4751585125` on 2 January 2027; its sixteen findings are in. The owner approved the plan on 2 January 2027, with the default answers of section K. Evidence and the owner's words: [note](../NOTES/app-permissions-and-outside-requests-2027-01-02.md). Checklist: [59](../TODO/claude-todo/59-app-permissions-and-outside-requests.md).
+Status: proposed, 2 January 2027. Nothing is built. Lead Engineer 2 read it on 2 January 2027; its nine changes are in. Lead Engineer 1 read it at `4751585125` on 2 January 2027; its sixteen findings are in. The owner approved the plan on 2 January 2027, with the default answers of section K. Later the same day he asked that Actions run saved code and that the route solver become a saved Action: section L, and the changed sections H and I, are proposed and not yet read by the Lead Engineers or approved. Evidence and the owner's words: [note](../NOTES/app-permissions-and-outside-requests-2027-01-02.md) and, for saved code, [note](../NOTES/actions-run-saved-code-2027-01-02.md). Checklist: [59](../TODO/claude-todo/59-app-permissions-and-outside-requests.md).
 It builds on [Run grants, per-item sharing and roles](run-grants-and-item-sharing.md) and changes nothing in it.
 Line numbers were read at `89aca78b5e`; check them again before building. Paths are under `remix/app/`, and these short names are used:
 `registry` = `schemas/registry.ts`, `execute` = `api/utils/actions/execute.ts`, `consent` = `api/utils/things/appConsent.ts`, `table` = `api/utils/auth/permissions.ts`, `net` = `api/utils/lopu/network.server.ts`.
 
-**Outcome.** An app author adds an outside service by saving Actions, with no change to Thingtime's code. A person sees what an app asks for the first time they open it, ticks what they allow, and can change it later. The same request step runs in the browser and on the server. A key stays in the Vault and is used only for the app and the address its owner allowed.
+**Outcome.** An app author adds an outside service by saving Actions, with no change to Thingtime's code. A person sees what an app asks for the first time they open it, ticks what they allow, and can change it later. The same request step runs in the browser and on the server. A key stays in the Vault and is used only for the app and the address its owner allowed. An Action can hold code of its author, which runs apart from the server, limited by time and resources and reached only through the same permissions.
 
-**Non-goals.** No step that runs author code. No provider list in code. No change to what existing tokens, connected apps, audiences, run grants or agreements mean. No request from the server to a private network address. No second permissions list.
+**Non-goals.** No author code inside the server process. No module for one purpose and no provider list in code. No limit on the number or complexity of steps. No change to what existing tokens, connected apps, audiences, run grants or agreements mean. No request from the server to a private network address. No second permissions list.
 
 **Both Lead Engineer chats read this plan before any code lands.** Each milestone is its own pull request with its own security review.
 
@@ -54,6 +54,7 @@ Every tick box of the prompt is a row of `table`, in a new column `prompt`. Rows
 | `app.data.write` | Add and change your Things | Data rule | M5 |
 | `app.data.delete` | Delete your Things | Data rule | M5 |
 | `app.actions.run` | Run an Action | Action | M5 |
+| `app.code.run` | Run the app's own program | Action | C1, section L |
 | `app.page-load` | Load the owner's rows when the page opens | App | M5, today's `page-load` agreement |
 | `app.data-folder` | Keep your data for this app in a private folder | App | M5, today's `app-data` agreement |
 
@@ -148,15 +149,17 @@ Every tick box of the prompt is a row of `table`, in a new column `prompt`. Rows
 - **Child runs.** A child keeps the root of its parent (section A), uses that root's grants for the same person, and inherits every refusal of its parent.
 - **A method that can change something needs a press.** The server cannot tell a press from a load by what the browser says, so it does not try. It reads from the saved Component how the Action is used. An Action that a page uses for activation, or that a Component uses as a source, sends only `GET` and `HEAD` outside, whichever way the run started. Saving a page or Component that names an Action with another outside method as its activation or source is refused, and the run path checks the same thing again. A changing method therefore runs only from an Action that a control runs.
 
+- **The code step** has its own table in section L. It sends nothing out, so it is not an outside request.
 - The existing lists stay as they are and a test pins each: the shared read-only ops (`sharedCompositionCore.ts:92-93`), the refused ops of a delegated run, `CONFINED_ACTION_OPS` (`registry:6507`).
 - A delegated run never sends an outside request, because it would carry the owner's data out under a visitor's press.
 - **Condition for M7.** A visitor's run of another author's app may send out only what that run can read. For an app data run this depends on the output confinement decision of the run grants plan (M5b and question 7 there). M7 does not start before that decision.
 
-## H. Providers as saved Things
+## H. Providers and the solver as saved Things
 
-- **The solver takes a table (M2).** `optimize` accepts `costs: { seconds, meters }`, two square tables with one row and one column per stop, in the order of `stops`. They are validated (square, finite, not negative, one row per stop) and counted against the run's memory guard. With a table the local solver is used for every size, and the answer carries no provider. `costSource: 'road' | 'straight'` stays.
-- **Kept from #2025 (M2).** The house number in a match and the straight-line answer marked as storable. Both are general. The `provider` input and `api/utils/maps/providers/` are dropped.
-- **Routes (M3).** Photon, Geoapify and openrouteservice become the owner's private saved Actions with the request step, and the page gets "Where map data comes from". These are saved Things in the owner's account, not source, and are delivered and verified separately from the framework. Before it starts, the Action input and result limits are checked against the owner's real route sizes: a travel-time table for a few hundred places is large, and it passes through an Action result and then into `optimize`.
+- **The solver is a saved Action (M3).** The route solver leaves the server code and becomes an Action with a code step (section L). The built-in solver gets no new input: pull request #2034, which added a travel-time table to `optimize`, was closed unmerged, as #2025 was before it. Nothing is kept from either.
+- **Routes (M3).** Photon, Geoapify and openrouteservice become the owner's private saved Actions with the request step. The solver becomes a saved Action that takes the stops and a travel-time table from any of them. The page gets "Where map data comes from". These are saved Things in the owner's account, not source, and are delivered and verified separately from the framework.
+- **Sizes.** A travel-time table for 300 places is 1.3 MB of JSON. Before M3 starts, the Action input and result limits and the host's request limits are checked against the owner's real route sizes.
+- **What leaves the code afterwards (M3b).** Listed in section L, "What is removed". The live solver stays until Routes runs on the saved one, so Routes never stops working.
 - **`lookup` (M8).** Google geocoding is rebuilt as a saved Action. `lookup` and `ACTION_LOOKUP_PROVIDERS` are marked deprecated, keep working for saved Actions that use them, and are removed only after a count on the live database shows none left.
 - **A missing general function** in `compute` is added as a general function with a test. No adapter for one provider's answer enters the code.
 
@@ -176,16 +179,19 @@ For the Action's owner, in their own app.
 **Tests:** a step without a grant is refused and sends nothing; a grant for one path does not cover its neighbour or another method; a private, loopback or link-local answer from DNS is refused, also when the name changes its answer between check and connect; a redirect is refused; no cookie and no Thingtime header leaves; user info, another port, and a computed path part with `/`, `?`, `#` or a dot segment are refused, and the prefix is checked after normalising; a key reaches only its origin and appears in no record or log; a service that echoes the request returns an answer without the key; the run record holds no query, no key, no answer and no `result`, its trace holds no computed path part, and a network error has fixed wording; a compressed answer larger than the limit after unpacking is refused; an Action whose content was not last saved or approved from the person's own session sends nothing outside, also in their own app; an Action used as a source or for activation sends only `GET` and `HEAD`, a save that names one with another outside method as a source is refused, and the run path refuses it too; an Action saved in another app runs under the opened page's app when that app's list holds it, and is refused when the caller names a page whose list does not; a key row is found by slot and origin and a second key replaces the first; a row with the right id and a wrong owner, kind, family or `appOwnerId` is refused; Thingtime's own hosts, a computed header name, a method override header, a line break in a value and a body on `GET` are refused; the step is refused while a custom database is selected and when the rate limiter cannot answer; an answer larger than the memory guard stops while it streams; a run that reached an outside step is not retried by itself, and a lost answer to a `POST` says that it may have been carried out; `/things/app-permissions` refuses a token, another origin and a request sent by a program; unticking stops the next step; every other run kind in section G is refused through the real API, and so is a kind that the list does not name; every list that names `http.request` today is pinned and does not accept `web.request`; the permissions-table tests of section C; the prompt at 360, 768, 1280 and 1440 px, light and dark.
 **Stop if:** any request leaves without a row; a key can be read back by any path; an existing Action, token or agreement behaves differently; the table test has to be loosened.
 
-### M2. The solver takes a table
+### M2. The code step
 
-`costs` on `optimize`, the house number and the storable straight-line answer. MINOR for `api.maps`.
-**Tests:** a table gives the same plan as the same costs fetched inside; a malformed table is refused with its reason; no provider is called when a table is given.
-**Stop if:** an answer with a caller's table can be mistaken for a provider's answer.
+Replaces "The solver takes a table". Its parts C0 to C4 are in section L.
 
 ### M3. Routes on saved Actions
 
-The owner's private Actions and page pass, on a test stack first, then staging and live. Needs M1 and M2 live.
-**Acceptance:** one address lookup and one route on each provider with the owner's own data, compared with the provider's own site; the prompt shown once; a saved location and a saved road line survive a reload.
+The owner's private Actions (the three providers and the solver) and the page pass, on a test stack first, then staging and live. Needs M1 and C1 live.
+**Acceptance:** one address lookup and one route on each provider with the owner's own data, compared with the provider's own site; the saved solver gives the same plan as the built-in one on the owner's real routes; the prompt shown once; a saved location and a saved road line survive a reload.
+
+### M3b. Remove the built-in solver
+
+After M3 is verified on the live page: the removals of section L. MAJOR for `api.maps`.
+**Stop if:** a count on the live database or the request logs shows another caller of `optimize`.
 
 ### M4. The request step in the browser
 
@@ -250,7 +256,7 @@ Zero differences for Actions without an outside step. Every refusal is tested at
 
 ## K. Questions for the owner
 
-Each has a default that is built if there is no answer. None of them blocks M1 to M3.
+Each has a default that is built if there is no answer. Questions 1 to 7 do not block M1. Question 8 blocks C0.
 
 1. **Should your own apps ask before they use your data?** Today an app you made uses all of your data. *Ticked to start:* nothing breaks, and you can untick. *Unticked to start:* safer, but every app you have stops until you tick.
    Recommendation: ticked for apps you made, unticked for other people's. **Default: that.** Addresses and keys always start unticked, also in your own apps, because they are new reach.
@@ -266,7 +272,145 @@ Each has a default that is built if there is no answer. None of them blocks M1 t
    Recommendation: no until M7 is decided. **Default: no.**
 7. **Should a redirect to the same host be followed?** *No:* simplest and safest; the author writes the final address. *Yes, same host only:* fewer surprises with some services.
    Recommendation: no. **Default: no.**
+8. **May I deploy one small Worker to your Cloudflare account to test where saved code runs?** The test needs the paid Workers plan ($5 a month) if the account is not on it already. *Yes:* the real limits are measured before anything is built on them. *No:* the same test runs in Vercel Sandbox, which needs a run on your Vercel project and no purchase; it starts slower.
+   Recommendation: yes. **No default: C0 waits for your answer.**
+9. **How long may a program run?** *5 minutes of CPU for one call and 1 hour in total:* a solver for thousands of stops fits; nothing runs for a day. *Less:* cheaper if a program goes wrong. *More:* only for a job that needs it, set on that Action.
+   Recommendation: 5 minutes and 1 hour, and each Action may set less. **Default: that.**
+10. **May a signed-out visitor's page run an app's program in their browser?** It uses only their device and reaches nothing. *Yes:* public calculators and games work without an account. *No:* only signed-in people, who can tick.
+   Recommendation: no until question 6 is decided, then the same answer. **Default: no.**
+11. **Should the counts go from every Action at once?** Today an Action may be limited by a number of steps, child runs and call depth. *All at once, in one pull request:* one rule everywhere. *Only when each is touched:* smaller changes, but two rules for a while.
+   Recommendation: all at once (C4). **Default: that.**
+
+## L. The code step
+
+**Decision: a new step, `code.run`, that runs code saved in the Action in a runtime of its own.** The code gets one input and returns one value. It reaches nothing else.
+
+```
+{ op: 'code.run',
+  code: 'export default function (input, run) { … return value }',
+  input?: <a value from the step scope>,
+  on?: 'browser' | 'server' }
+```
+
+- **The code** is an ECMAScript module whose default export is a function. It is text in the saved Action, like every other part of a step. The input and the answer are JSON values.
+- **No host objects.** The code has the language and nothing more: no request, no Thing, no key, no file, no environment. An Action that needs data, an outside address or a key uses the existing steps before or after the code step, under the grants of sections B to G. So the code never sees a key, and it sends nothing out.
+- **Reuse.** Another Action uses the program through `actions.invoke`. There is no second kind of saved Thing for code.
+
+### Where it runs on the server
+
+**Decision: in a V8 isolate that Cloudflare starts for the run, loaded from the saved text (Worker Loader), behind one small Worker of Thingtime's.** Evidence is in the note; in short:
+
+| Place | Heavy plan, 30 / 120 / 300 stops | Isolation | What it needs |
+| --- | --- | --- | --- |
+| Node worker thread (today's built-in solver) | 0.9 / 1.2 / 1.4 s | None for author code | Nothing; not a place for saved code |
+| **Cloudflare isolate, code from a string** | **0.7 / 1.0 / 1.3 s** | Its own isolate, no network, no bindings | Workers Paid and one deployed Worker; limits not yet measured on the platform |
+| Vercel Sandbox (microVM) | Not measured; full V8 speed by design | Its own kernel; network off with `deny-all` | An SDK call; start time not confirmed; 10 at once on Hobby |
+| QuickJS as WebAssembly inside the server | 21.6 / 26.3 / 31.4 s | WebAssembly memory inside the server process | An npm package that its author calls not audited |
+
+- **Why this place.** It runs the real solver at today's speed with the same answers, starts in 10 to 27 ms in the local test, ends a run by CPU time in the platform, and costs about $0.00003 for a heavy 300-stop plan (1.5 CPU-seconds at $0.02 per million CPU-milliseconds). The project already deploys Workers.
+- **Why not an engine inside the server.** QuickJS was 22 to 39 times slower on the real solver and gave worse plans when the solver's own clock stopped it. It also runs inside the server process, which the isolation rule below excludes as the only boundary.
+- **Vercel Sandbox is the second place.** The server calls the runtime through one function, `runSavedCode({ code, input, state, limits })`, so the place can change without changing the step. If C0 fails on Cloudflare, the same test is made with the Sandbox.
+- **The Worker** (`cloudflare/code`) has the loader binding and nothing else: no database, no key, no account data. For each call it loads the code with an empty `env`, `globalOutbound: null` and `limits: { cpuMs }`, under an id that is the hash of the code. It answers with the value, or a pause state, or an error with its line, and the CPU time used.
+- **The call** from the server is HTTPS through the shared transport of M1, signed with a secret of its own from the vault and a time stamp, as the scheduler's calls are. The Worker refuses a call without a valid signature.
+- **Local development and CI** run the same Worker under local `workerd`, which the Cloudflare packages of this repository already use. There is no second engine for tests.
+
+### Isolation
+
+- Author code never runs in the server process: no `node:vm`, no `eval` or `new Function`, no worker thread, no engine inside the process as the boundary.
+- The loaded code has no network and no binding. A test loads code that calls `fetch`, reads `env` and imports a module, and expects each to fail.
+- The Worker that loads it holds nothing worth taking. A fault in the isolate boundary therefore reaches the inputs of runs in flight at most, never a database or a key.
+- One run's isolate is not reused for another person's run with different code, because the id is the hash of the code. Inputs are passed for each call and kept nowhere.
+
+### Permissions
+
+- **Running an app's program is the row `app.code.run`** of the permissions table, item Run `{ actionId }`, in the `prompt` column, with no `token` and no `app` column. Sentence in the prompt: "The app can run its own program for you. The program gets only what the app hands it. It cannot reach the internet or your account."
+- **Content approval applies as for every step.** A program that somebody else changed does not run as you until you approve it.
+- **Who may start it.**
+
+| Run | C1 | Later |
+| --- | --- | --- |
+| The Action's owner, signed in, in an app they approved | Allowed with the tick | Same |
+| A run that starts by itself, and a press | Allowed with the tick; the step sends nothing out | Same |
+| A child run | Allowed where its parent is allowed | Same |
+| In the browser, a signed-in person | From C2, with their tick | Same |
+| A visitor's shared read-only run, an app data run | Refused | With M7, as the visitor and counted for the visitor |
+| A delegated run, a token, a connected app, MCP, Lopu, a scheduled run, a signed-out visitor | Refused | Questions 5, 6 and 10 |
+
+Refused unless listed, with a test that starts a run of an unlisted kind, as in section G.
+
+### Limits
+
+A program is limited by time, CPU and memory, and by the size of its answer where storage needs one. There is no count of steps, loops or complexity.
+
+- **CPU for one call:** 5 minutes, the most the platform gives. An Action may set less (`limits.cpuMs`). The platform ends the call; the step then fails with "The program used its CPU time."
+- **Memory:** 128 MB on the server, fixed by the platform and named as that. In the browser the device decides.
+- **Answer size:** today's `maxResultBytes`. Input size: today's `maxInputBytes`. The 4.5 MB request limit of a Vercel Function does not apply to the step, because the server itself sends the input on to the Worker.
+- **Total time for a run that pauses:** `limits.totalMs`, 1 hour by default (question 9).
+- **The clock.** On the platform the clock stands still while code calculates, so a program cannot time itself. The Builder guide says: work in rounds by count, and pause (below) when a round is done.
+
+**Ordinary Actions lose their counts (C4).** `maxOperations`, `maxChildActions`, the node budget of expressions and `maxDepth` stop limiting a run. A saved Action that sets one stays valid and the value is ignored; the tier fields `actionOperations`, `actionChildRuns` and `actionCallDepth` leave the tiers screen. What still bounds an ordinary run: its time (`timeoutMs`, and 285 seconds of the host), the memory guard, the hold that lets other requests have their turn, the refusal of an Action that calls itself, rate limits and storage allowances. If the builder finds that the refusal of recursion alone does not end every chain, `maxDepth` stays as a guard against a crash and the pull request says so.
+
+### A run that needs longer
+
+- The function gets a second argument, `run`. `run.state` is what an earlier call handed over, or nothing. `return run.pause(state)` ends this call and asks for another with that state.
+- The host calls again in a new isolate until the function returns a value, or `limits.totalMs` is used up.
+- Inside one Action run the calls follow each other. When the Action's own 285 seconds end first, the run is saved as "continuing", with the state in a protected Thing of the person, and the due-work scheduler starts the next part. The page shows the run as still working and reads its answer when it is done.
+- The state is the program's own and is size-limited like an answer. It is deleted when the run ends.
+- A program that never pauses and never returns is ended at its CPU limit. Nothing is saved for it.
+
+### In the browser
+
+- The same step runs in the browser when its Action runs there, or when it says `on: 'browser'`.
+- A **code frame**: a document of its own, served with `sandbox allow-scripts` and a policy that allows no connection at all (`default-src 'none'`, its own script, `worker-src blob:`). It has an opaque origin: no cookie, no storage, no access to the page.
+- The author's code runs only inside a Worker that the frame makes from the text. The frame's own script is Thingtime's. The frame accepts a message only from its parent with the site's exact origin, over one port handed once, as the request frame of M4 does.
+- Time: the runtime ends the Worker with `terminate()` after the limit, measured as wall time, and says so. Memory: a browser gives no cap for one Worker; the plan says so and does not pretend.
+- **The same code, not the same engine.** Both sides run the language as the standard defines it. A program that reads the clock, uses random numbers without a seed or depends on locale can answer differently; the guide says to pass a seed and dates as input.
+
+### Editing in Builder
+
+- The code is a field of the step in the Action editor: a monospace text area with line numbers, using the editor Builder already has for long text. No new editor package unless that one cannot show line numbers.
+- **Errors by line.** The text is checked when it changes, inside the code frame, because the main page may not evaluate text. A syntax error shows its line and column beside the code. A run error carries `{ message, line, column }` in the author's own line numbers, on the server and in the browser.
+- **Try it.** "Run with this input" runs the step alone with an input the author types, in the browser by default, and shows the answer, the time used and the line of an error.
+- The run record keeps the hash of the code, where it ran, the CPU time and an error's line. It keeps no code and, as for every run, no more of the input and answer than today.
+
+### What is removed
+
+When Routes runs on the saved solver and that is verified on the live page (M3b):
+
+- `api/utils/maps/routeOrder.ts`, `routeDays.ts`, `routeCalculation.ts`, `routePlanner.ts`, `routeWorker.ts`, `route.ts` and their tests; the `optimize` operation of `/api/v1/maps` with its documentation. The independent schedule fixtures become tests of the saved Action.
+- Until then nothing is removed and `optimize` keeps working.
+
+Later candidates, each its own decision and pull request, each only after its saved replacement is live: the Mapbox calls in `api/utils/maps/mapbox.ts` (address search, road tables and lines, the browser token), which become saved Actions with the request step and a key slot; `api/utils/actions/packs/astro` and `packs/pokeworld`; `lookup` (M8).
+
+### Parts
+
+Each is its own pull request with its own security review. Versions are today's plus one MINOR unless stated.
+
+- **C0. The place, measured.** One Worker on the owner's Cloudflare account, with no data (question 8). It confirms: the loader is available on the account; `cpuMs` ends a run; how much memory one loaded Worker gets; the start time; that the clock stands still; the six test inputs give the answers of the note. **Stop if** the loader is not available or a limit is not enforced; then the same test with Vercel Sandbox. **Stop the step if** neither works.
+- **C1. `code.run` on the server,** for the Action's owner in their own app: the Worker, `runSavedCode`, the step in the registry and the run path, `app.code.run` and its prompt sentence, the limits, errors by line, the run record. Needs M1 part B (grants and the prompt). New feature `api.actions-code` 1.0.0; MINOR for `api.actions-run`.
+  **Tests:** the solver bundle gives the server solver's answers; code that calls `fetch`, reads `env` or imports is refused; a loop without end is ended at its limit and the step fails with its message; an answer over the size limit is refused; a run without the tick, of an unlisted kind, or of unapproved content is refused; an unsigned call to the Worker is refused; the run record holds the hash and no code.
+- **C2. In the browser, and editing:** the code frame, the step in the browser runtime, the field with line numbers, errors by line, "Run with this input". MINOR for `api.webpages-resolve`.
+  **Tests:** the frame has no connection and no access to the page; a message from another frame is ignored; a loop is ended; the same program gives the same answer on both sides for the six inputs.
+- **C3. Pause and continue:** `run.pause`, `limits.totalMs`, the "continuing" run and the scheduler.
+  **Tests:** a program that pauses three times returns its value; one that runs past the total is ended and its state deleted; a second person cannot read a state.
+- **C4. No counts:** as under Limits. **Tests:** an Action with `maxOperations: 10` runs 1,000 steps; a run still ends by time and by the memory guard; an Action that calls itself is refused.
+
+Order: M1 part B, C0, C1, then C2 and C4 in either order, then M3, C3 when a program needs it, M3b.
+
+### Threats added by this section
+
+| Threat | Answer |
+| --- | --- |
+| Saved code reads the server's memory, environment or keys | It never runs in the server process; its isolate has no binding and no network |
+| Saved code sends data out | `globalOutbound: null`, tested; in the browser a policy that allows no connection |
+| Saved code runs without end | CPU limit by the platform; `terminate()` in the browser; a total for runs that pause |
+| Saved code uses a person's compute without their knowledge | `app.code.run` is ticked per Action; visitors' runs wait for M7 |
+| Somebody else changes the program | Content approval, as for every step |
+| The Worker is called by somebody else | A signed call with a time stamp; the Worker holds no data |
+| A paused run's state is read or changed by another person | A protected Thing of the person, deleted at the end |
+| The code frame is asked by another frame | Messages only from the parent with the exact origin, over one port |
+| An answer differs between browser and server | The guide names the three causes; a test runs the six inputs on both sides |
 
 ## Index lines
 
-`PLAN/README.md`: `[App permissions and outside requests](app-permissions-and-outside-requests.md) — one request step for outside addresses on client and server, a prompt with tick boxes per address, key, data rule and Action, and providers as saved Actions instead of server code (proposed, 2027-01-02).`
+`PLAN/README.md`: `[App permissions and outside requests](app-permissions-and-outside-requests.md) — one request step for outside addresses on client and server, a prompt with tick boxes per address, key, data rule and Action, providers as saved Actions instead of server code, and a code step that runs an Action's own program apart from the server (approved 2027-01-02; the code step proposed the same day).`

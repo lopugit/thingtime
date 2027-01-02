@@ -533,4 +533,30 @@ These patterns show up again and again — default to them when unsure:
   `share`, `reactions-recent`, `quota`): they expose the user's social graph,
   which no app-data grant covers. An app "feed" is a namespace search.
 
+**Actions run saved code; no module for one purpose (2027-01-02)**
+- The owner, verbatim, after he was told why the route solver was not a saved
+  Action: "The solver needs to be able to run as a saved action, it should be
+  able to run as much as it want but just use one or a few set limits, like
+  compute time, resource usage, it shouldn't be limited on number of steps or
+  complexity of steps, just so it doesn't run for 24 hours or something. And
+  cloud actions run on Cloudflare now right? Nothing like this specific
+  function should run via a hardcoded logic module, it should all use generic
+  and simply limited by permissions via builder systems please"
+- **Decided by those words:** Actions can run code their author saved. A run
+  is limited by time and resources, never by a count of steps. A function for
+  one purpose does not live in the server code; the route solver becomes a
+  saved Action, and pull request #2034 (a new input for the built-in solver)
+  was closed unmerged. Why: Builder must be able to build anything, a module
+  for one purpose is a product limit, and a step count is an arbitrary one.
+- **Proposed, not yet approved** (`PLAN/app-permissions-and-outside-requests.md`,
+  section L): a `code.run` step whose code gets an input and returns a value
+  and reaches nothing else; it runs apart from the server, in an isolate that
+  Cloudflare starts for the run, and in a sandboxed frame in the browser;
+  running it is its own row in the permissions table. Why that place: the real
+  solver ran there at today's speed with the same answers, and 22 to 39 times
+  slower in an engine inside the server
+  (`NOTES/actions-run-saved-code-2027-01-02.md`).
+- Actions run on Vercel today, not on Cloudflare; Cloudflare serves the
+  domain, the scheduler and the live link.
+
 _Add new entries as decisions are made. Keep the "why" — that's the valuable part._

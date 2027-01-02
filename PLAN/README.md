@@ -1,6 +1,6 @@
 # Thingtime plans
 
-[App permissions and outside requests](app-permissions-and-outside-requests.md) — one request step for outside addresses on client and server, a prompt with tick boxes per address, key, data rule and Action, and providers as saved Actions instead of server code (proposed, 2027-01-02).
+[App permissions and outside requests](app-permissions-and-outside-requests.md) — one request step for outside addresses on client and server, a prompt with tick boxes per address, key, data rule and Action, providers as saved Actions instead of server code, and a code step that runs an Action's own program apart from the server (approved 2027-01-02; the code step proposed the same day).
 
 [Run grants, per-item sharing and roles](run-grants-and-item-sharing.md) — a separate run tick per Action, owner-approved scope, groups as roles, per-item sharing, and private app data for visitors (proposed, 2026-12-23).
 
