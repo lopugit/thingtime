@@ -1,5 +1,7 @@
 # Thingtime plans
 
+[App permissions and outside requests](app-permissions-and-outside-requests.md) — one request step for outside addresses on client and server, a prompt with tick boxes per address, key, data rule and Action, and providers as saved Actions instead of server code (proposed, 2027-01-02).
+
 [Run grants, per-item sharing and roles](run-grants-and-item-sharing.md) — a separate run tick per Action, owner-approved scope, groups as roles, per-item sharing, and private app data for visitors (proposed, 2026-12-23).
 
 [Live link](live-link.md) — Macs and open device pages hear about changes over one idle Cloudflare socket instead of polling Vercel (active, 2026-12-23).
