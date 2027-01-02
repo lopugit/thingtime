@@ -13,12 +13,28 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2027-01-02: **Admin has twelve tabs and an Environments tab.** Each section
+  is on one tab only. Environments holds the server's secrets (name, value,
+  Show, Replace, Delete and the provider-file import) and the deployment
+  variables. Integrations keeps allowed endpoints and recent calls. AI joins AI
+  keys, models and Lopu accounts. Deploys joins deploy targets, preview clean-up
+  and CI. Automation gains scheduled jobs and run reports, which were only in
+  Settings → Admin. Older `/admin/<tab>` addresses redirect. **Settings and
+  Admin are now one settings page** (`SettingsPage`, `SettingsFrame`): a
+  person's settings show their handle, and Admin shows `@thingtime`, the
+  platform account whose settings administrators change. Both draw the same
+  segmented tab bar, in the page, the popup and Builder Thingtime, so it no
+  longer draws a pill-shaped blob when it wraps. The Admin tab of Settings,
+  `/settings/admin` and `?settings=admin` open `/admin`. `api.admin-integrations` 1.1.0
+  adds `replace-secret` and refuses a second secret with a saved name. The
+  capability list now reports `api.auth-account-hints` and
+  `api.auth-account-hints-resolve` as 1.1.0. — Claude (AI)
 - 2027-01-02: **Commander finds places inside apps by itself.** It reads every
   System Settings page and sub-page from macOS, and the menu items of every open
   app through Accessibility. Choosing a result opens the page or chooses the
   menu item. Search Settings → App Menus turns the menus off. — Claude (AI)
 - 2027-01-02: **The Cloudflare token for user domains moved to the integration
-  vault.** Save the token alone in Admin → Platform → Encrypted secrets as
+  vault.** Save the token alone in Admin → Environments → Secrets as
   `domains-cloudflare-dns`. The AI platform credentials list, where it was meant to
   go, can be fetched by CI. The zone ID is now in the code. — Claude (AI)
 - 2027-01-02: **Commander finds Time Machine settings.** Its list of System

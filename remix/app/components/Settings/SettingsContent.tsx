@@ -36,7 +36,7 @@ import { RainbowButton, SectionOpen, SettingRow, SettingRows, SettingRowsSection
 import { settingRowByKey, settingRowFields, toggleSettingRow, type SettingRowModel, type SettingsRowsSection } from './settingsRows';
 import { SecureVault } from './SecureVault';
 import { AccountSwitcher } from '~/components/Account/AccountSwitcher';
-import { AdminPanel } from '~/components/Admin/AdminPanel';
+import { AdminLink } from '~/components/Admin/AdminLink';
 import { ConnectedAppsSection } from '~/components/Apps/ConnectedAppsSection';
 import { LopuCreditsPanel } from '~/components/Lopu/LopuCreditsPanel';
 import { LopuPositionSelect } from '~/components/Lopu/LopuPositionSelect';
@@ -50,6 +50,7 @@ import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
 import { useApi } from '~/hooks/useApi';
 import { useTtTheme } from '~/hooks/useTtTheme';
 import { SETTINGS_TABS, settingsTabHref, type SettingsTab } from './settingsTabs';
+import { SettingsTabBar } from './SettingsFrame';
 import { SETTINGS_FLAT_TABS, SETTINGS_PAGE_ITEMS, SETTINGS_SIGN_IN_TABS, SETTINGS_SPLIT_PARTS, settingRowsLayout, settingsHairlines, settingsPageItem, settingsSlotName } from './settingsPageItems';
 import { isBuilderNavVariant, readNavVariantCache } from '~/components/Nav/navVariant';
 import { useNavVariant } from '~/components/Nav/useNavVariant';
@@ -969,7 +970,7 @@ export const SettingsContent = ({
 			has: true,
 			body: user && !user.temporary ? <SavedAiWaterfallsSettings key={user.id} userId={user.id} /> : <Text>Sign in to save and manage AI waterfalls.</Text>
 		},
-		admin: { has: !!user?.isAdmin, body: user && <AdminPanel key={user.id} /> },
+		admin: { has: !!user?.isAdmin, body: <AdminLink /> },
 		email: { has: true, body: <EmailSettings /> }
 	};
 	const signIn = (!user || (tab === 'passwords' && user.temporary)) && SETTINGS_SIGN_IN_TABS.has(tab);
@@ -978,26 +979,12 @@ export const SettingsContent = ({
 	const label = SETTINGS_TABS.find((item) => item.id === tab)?.label;
 
 	const nav = (
-		<Flex as="nav" aria-label="Settings categories" gap={2} wrap="wrap">
-			{tabs.map((item) => (
-				<Button
-					as="a"
-					href={settingsTabHref(item.id)}
-					key={item.id}
-					size="sm"
-					variant={tab === item.id ? 'solid' : 'outline'}
-					aria-current={tab === item.id ? 'page' : undefined}
-					onClick={(event) => {
-						if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
-							event.preventDefault();
-							onTabChange(item.id);
-						}
-					}}
-				>
-					{item.label}
-				</Button>
-			))}
-		</Flex>
+		<SettingsTabBar
+			label="Settings categories"
+			tabs={tabs.map(({ id, label }) => ({ id, label, href: settingsTabHref(id) }))}
+			current={tab}
+			onSelect={(id) => onTabChange(id as SettingsTab)}
+		/>
 	);
 	const list = SETTINGS_PAGE_ITEMS[tab].map((item) => {
 		const entry = entries[item.id];

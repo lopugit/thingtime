@@ -22,10 +22,10 @@ import {
 } from '@chakra-ui/react';
 import { FiChevronDown, FiChevronUp, FiKey, FiPlus, FiTrash2 } from 'react-icons/fi';
 
-import { Link as RouterLink } from 'react-router';
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
 import { LOPU_CREDENTIAL_MAX_ITEMS } from '~/api/utils/ciControl/credentialVaultCore';
 import { useApi } from '~/hooks/useApi';
+import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { VaultReveal } from '~/components/Settings/VaultReveal';
 import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
 
@@ -43,17 +43,8 @@ type Credential = {
 
 type CredentialResponse = { ok: true; vaultConfigured: boolean; credentials: Credential[] };
 
-export const PlatformCredentials = ({
-	cacheIdentity,
-	collapsed,
-	onToggleCollapsed,
-	readOnly = false
-}: {
-	cacheIdentity: string;
-	collapsed: boolean;
-	onToggleCollapsed: () => void;
-	readOnly?: boolean;
-}) => {
+export const PlatformCredentials = () => {
+	const cacheIdentity = useCurrentUser()?.id ?? '';
 	const api = useApi();
 	const apiRef = React.useRef(api);
 	apiRef.current = api;
@@ -131,19 +122,15 @@ export const PlatformCredentials = ({
 
 	return (
 		<SettingsSection
-			eyebrow={readOnly ? 'AI credentials · System vault' : 'AI platform credentials'}
-			description="Shared provider credentials for Lopu and CI. Order sets account priority. Values stay encrypted; revealing one requires verification."
+			eyebrow="AI keys"
+			description="Keys Lopu and CI use to call AI models, tried from top to bottom. Keep other keys on the Environments tab: CI can read this list."
 			summary={
 				response
-					? `${credentials.filter((item) => item.enabled).length} enabled · ${credentials.length} credentials · ${
-							response.vaultConfigured ? 'Vault ready' : 'Vault not configured'
-					  }`
-					: 'Credential metadata not yet loaded'
+					? response.vaultConfigured
+						? `${credentials.filter((item) => item.enabled).length} of ${credentials.length} on`
+						: 'Vault not set up'
+					: undefined
 			}
-			open={!collapsed}
-			onToggle={(open) => {
-				if (open === collapsed) onToggleCollapsed();
-			}}
 		>
 			<Box>
 				{error ? (
@@ -163,7 +150,7 @@ export const PlatformCredentials = ({
 					{credentials.map((credential, index) => (
 						<Box key={credential.id} py={3} _notFirst={{ borderTop: '1px solid var(--tt-border-light, #f0f0f2)' }}>
 							<Flex align="center" gap={2} wrap="wrap">
-								<Badge variant="outline">{index + 1}</Badge>
+								<Badge>{index + 1}</Badge>
 								<Box minW="0" flex="1" overflowWrap="anywhere">
 									<Text fontWeight="700" fontSize="sm">
 										{credential.name}
@@ -172,61 +159,57 @@ export const PlatformCredentials = ({
 										{credential.platform} · {credential.credentialType.replace(/-/g, ' ')} · updated {new Date(credential.updatedAt).toLocaleString()}
 									</Text>
 								</Box>
-								{!readOnly ? (
-									<Flex align="center" gap={1} wrap="wrap">
-										<IconButton
-											aria-label={`Move ${credential.name} up`}
-											icon={<FiChevronUp />}
-											size="sm"
-											variant="ghost"
-											isDisabled={index === 0 || Boolean(busy)}
-											onClick={() => move(index, -1)}
-										/>
-										<IconButton
-											aria-label={`Move ${credential.name} down`}
-											icon={<FiChevronDown />}
-											size="sm"
-											variant="ghost"
-											isDisabled={index === credentials.length - 1 || Boolean(busy)}
-											onClick={() => move(index, 1)}
-										/>
-										<Switch
-											aria-label={`Enable ${credential.name}`}
-											isChecked={credential.enabled}
-											isDisabled={Boolean(busy)}
-											onChange={(event) =>
-												mutate({ action: 'set-enabled', id: credential.id, enabled: event.target.checked }, `enabled:${credential.id}`)
-											}
-										/>
-										<Button
-											leftIcon={<FiKey />}
-											size="sm"
-											variant="ghost"
-											isDisabled={Boolean(busy)}
-											onClick={() => {
-												setRotateId(rotateId === credential.id ? null : credential.id);
-												setRotateValue('');
-											}}
-										>
-											Rotate
-										</Button>
-										<VaultReveal vault="ci" id={credential.id} label={credential.name} />
-										<IconButton
-											aria-label={`Delete ${credential.name}`}
-											icon={<FiTrash2 />}
-											size="sm"
-											colorScheme="red"
-											variant="ghost"
-											isDisabled={Boolean(busy)}
-											onClick={() =>
-												window.confirm(`Delete the encrypted credential “${credential.name}”?`) &&
-												mutate({ action: 'delete', id: credential.id }, `delete:${credential.id}`)
-											}
-										/>
-									</Flex>
-								) : (
-									<Badge>{credential.enabled ? 'Enabled' : 'Disabled'}</Badge>
-								)}
+								<Flex align="center" gap={1} wrap="wrap">
+									<IconButton
+										aria-label={`Move ${credential.name} up`}
+										icon={<FiChevronUp />}
+										size="sm"
+										variant="ghost"
+										isDisabled={index === 0 || Boolean(busy)}
+										onClick={() => move(index, -1)}
+									/>
+									<IconButton
+										aria-label={`Move ${credential.name} down`}
+										icon={<FiChevronDown />}
+										size="sm"
+										variant="ghost"
+										isDisabled={index === credentials.length - 1 || Boolean(busy)}
+										onClick={() => move(index, 1)}
+									/>
+									<Switch
+										aria-label={`Enable ${credential.name}`}
+										isChecked={credential.enabled}
+										isDisabled={Boolean(busy)}
+										onChange={(event) =>
+											mutate({ action: 'set-enabled', id: credential.id, enabled: event.target.checked }, `enabled:${credential.id}`)
+										}
+									/>
+									<Button
+										leftIcon={<FiKey />}
+										size="sm"
+										variant="ghost"
+										isDisabled={Boolean(busy)}
+										onClick={() => {
+											setRotateId(rotateId === credential.id ? null : credential.id);
+											setRotateValue('');
+										}}
+									>
+										Rotate
+									</Button>
+									<VaultReveal vault="ci" id={credential.id} label={credential.name} />
+									<IconButton
+										aria-label={`Delete ${credential.name}`}
+										icon={<FiTrash2 />}
+										size="sm"
+										colorScheme="red"
+										variant="ghost"
+										isDisabled={Boolean(busy)}
+										onClick={() =>
+											window.confirm(`Delete the encrypted credential “${credential.name}”?`) &&
+											mutate({ action: 'delete', id: credential.id }, `delete:${credential.id}`)
+										}
+									/>
+								</Flex>
 							</Flex>
 							{rotateId === credential.id ? (
 								<Flex mt={3} gap={2} direction={{ base: 'column', sm: 'row' }}>
@@ -255,109 +238,101 @@ export const PlatformCredentials = ({
 					))}
 					{!credentials.length ? (
 						<Text fontSize="sm" opacity={0.55}>
-							No AI platform credentials are stored yet.
+							No AI keys saved yet.
 						</Text>
 					) : null}
 				</Stack>
 
-				{!readOnly ? (
-					<Box mt={4}>
-						<Button
-							size="sm"
-							variant="outline"
-							whiteSpace="normal"
-							height="auto"
-							minH="32px"
-							py={2}
-							isLoading={busy === 'import-openai'}
-							isDisabled={Boolean(busy) || !response?.vaultConfigured || credentials.some((entry) => entry.name === 'OPENAI_THINGTIME_API_KEY')}
-							onClick={() => mutate({ action: 'import-configured-openai' }, 'import-openai')}
-						>
-							Import configured OpenAI key
-						</Button>
-						<Text fontSize="xs" mt={2} opacity={0.65}>
-							Saves this server’s OpenAI key as OPENAI_THINGTIME_API_KEY without revealing it. Existing credentials are preserved.
-						</Text>
-					</Box>
-				) : null}
-				{readOnly ? (
-					<Button as={RouterLink} to="/admin/ai-providers#secure-vault" mt={4}>
-						Manage in AI Providers
+				<Box mt={4}>
+					<Button
+						size="sm"
+						variant="outline"
+						whiteSpace="normal"
+						height="auto"
+						minH="32px"
+						py={2}
+						isLoading={busy === 'import-openai'}
+						isDisabled={Boolean(busy) || !response?.vaultConfigured || credentials.some((entry) => entry.name === 'OPENAI_THINGTIME_API_KEY')}
+						onClick={() => mutate({ action: 'import-configured-openai' }, 'import-openai')}
+					>
+						Import configured OpenAI key
 					</Button>
-				) : (
-					<Flex mt={4} gap={3} align="flex-end" direction={{ base: 'column', md: 'row' }}>
-						<FormControl flex={{ base: '0 0 auto', md: '0 1 190px' }}>
-							<FormLabel fontSize="xs">Platform</FormLabel>
-							<Menu closeOnSelect={false}>
-								<MenuButton as={Button} width="100%" variant="outline" rightIcon={<FiChevronDown />} textAlign="left">
-									{platform}
-								</MenuButton>
-								<MenuList minW="260px" p={2}>
-									<MenuOptionGroup type="radio" value={platform} onChange={(value) => setPlatform(String(value))}>
-										{platformOptions.map((option) => (
-											<MenuItemOption key={option} value={option}>
-												{option}
-											</MenuItemOption>
-										))}
-									</MenuOptionGroup>
-									<Flex mt={2} pt={2} borderTop="1px solid var(--tt-border-light, #f0f0f2)" gap={2} onClick={(event) => event.stopPropagation()}>
-										<Input
-											size="sm"
-											value={customPlatform}
-											onChange={(event) => setCustomPlatform(event.target.value)}
-											placeholder="Add platform…"
-											maxLength={80}
-										/>
-										<Button
-											size="sm"
-											isDisabled={!customPlatform.trim()}
-											onClick={() => {
-												setPlatform(customPlatform.trim());
-												setCustomPlatform('');
-											}}
-										>
-											Add value
-										</Button>
-									</Flex>
-								</MenuList>
-							</Menu>
-						</FormControl>
-						<FormControl flex="1">
-							<FormLabel fontSize="xs">Account name</FormLabel>
-							<Input value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Thingtime Claude" />
-						</FormControl>
-						<FormControl flex="2">
-							<FormLabel fontSize="xs">Credential value</FormLabel>
-							<Input
-								type="password"
-								autoComplete="new-password"
-								value={value}
-								onChange={(event) => setValue(event.target.value)}
-								placeholder="Paste token — stored encrypted"
-							/>
-						</FormControl>
-						<Button
-							leftIcon={<FiPlus />}
-							isLoading={busy === 'create'}
-							isDisabled={
-								!name.trim() ||
-								!platform.trim() ||
-								!value ||
-								Boolean(busy) ||
-								!response?.vaultConfigured ||
-								credentials.length >= LOPU_CREDENTIAL_MAX_ITEMS
+					<Text fontSize="xs" mt={2} opacity={0.65}>
+						Saves this server’s OpenAI key as OPENAI_THINGTIME_API_KEY without revealing it. Existing credentials are preserved.
+					</Text>
+				</Box>
+				<Flex mt={4} gap={3} align="flex-end" direction={{ base: 'column', md: 'row' }}>
+					<FormControl flex={{ base: '0 0 auto', md: '0 1 190px' }}>
+						<FormLabel fontSize="xs">Platform</FormLabel>
+						<Menu closeOnSelect={false}>
+							<MenuButton as={Button} width="100%" variant="outline" rightIcon={<FiChevronDown />} textAlign="left">
+								{platform}
+							</MenuButton>
+							<MenuList minW="260px" p={2}>
+								<MenuOptionGroup type="radio" value={platform} onChange={(value) => setPlatform(String(value))}>
+									{platformOptions.map((option) => (
+										<MenuItemOption key={option} value={option}>
+											{option}
+										</MenuItemOption>
+									))}
+								</MenuOptionGroup>
+								<Flex mt={2} pt={2} borderTop="1px solid var(--tt-border-light, #f0f0f2)" gap={2} onClick={(event) => event.stopPropagation()}>
+									<Input
+										size="sm"
+										value={customPlatform}
+										onChange={(event) => setCustomPlatform(event.target.value)}
+										placeholder="Add platform…"
+										maxLength={80}
+									/>
+									<Button
+										size="sm"
+										isDisabled={!customPlatform.trim()}
+										onClick={() => {
+											setPlatform(customPlatform.trim());
+											setCustomPlatform('');
+										}}
+									>
+										Add value
+									</Button>
+								</Flex>
+							</MenuList>
+						</Menu>
+					</FormControl>
+					<FormControl flex="1">
+						<FormLabel fontSize="xs">Account name</FormLabel>
+						<Input value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Thingtime Claude" />
+					</FormControl>
+					<FormControl flex="2">
+						<FormLabel fontSize="xs">Credential value</FormLabel>
+						<Input
+							type="password"
+							autoComplete="new-password"
+							value={value}
+							onChange={(event) => setValue(event.target.value)}
+							placeholder="Paste token — stored encrypted"
+						/>
+					</FormControl>
+					<Button
+						leftIcon={<FiPlus />}
+						isLoading={busy === 'create'}
+						isDisabled={
+							!name.trim() ||
+							!platform.trim() ||
+							!value ||
+							Boolean(busy) ||
+							!response?.vaultConfigured ||
+							credentials.length >= LOPU_CREDENTIAL_MAX_ITEMS
+						}
+						onClick={async () => {
+							if (await mutate({ action: 'create', name, platform, value, enabled: true }, 'create')) {
+								setName('');
+								setValue('');
 							}
-							onClick={async () => {
-								if (await mutate({ action: 'create', name, platform, value, enabled: true }, 'create')) {
-									setName('');
-									setValue('');
-								}
-							}}
-						>
-							Add token
-						</Button>
-					</Flex>
-				)}
+						}}
+					>
+						Add token
+					</Button>
+				</Flex>
 			</Box>
 		</SettingsSection>
 	);

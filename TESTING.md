@@ -8610,12 +8610,46 @@ Badge slot and controls (`components/Badges/`):
       layout** selects nested blocks (the title opens as an h2) without
       crashing. `/admin/apps/<anything>` falls back to `/admin/apps`.
 
+- [ ] Admin has twelve tabs and each section is on one tab only (2 January
+      2027). Older addresses open the tab, and the section, their content
+      moved to: `/admin/platform` → Environments, `/admin/external-integrations`
+      → Integrations, `/admin/ai-providers` and `/admin/system` → AI,
+      `/admin/lopu` → AI with Lopu accounts open, `/admin/tiers` → Plans,
+      `/admin/ci-control` → Deploys, `/admin/preview-retention` and
+      `/admin/deployment-profiles` → Deploys with that section open,
+      `/admin/mongodb-connections` → Databases.
+- [ ] Admin → Environments → Secrets: add a secret with a name and a value;
+      the row appears and the form clears. A name that is already saved turns
+      **Add secret** off and says to use Replace. A known name says what uses
+      it. Replace keeps the row and changes its date. A `connections-*-oauth`
+      or `google-mail-oauth` row has no typed Replace (use Import a file).
+      Delete asks first and names what stops working. The same names appear in
+      Integrations → Allowed endpoints without a reload. No value is shown
+      without password or passkey verification.
+- [ ] The Admin tab bar is a wash track with 8px corners. At 360px it wraps to
+      several rows with no pill-shaped blob.
+- [ ] Settings and Admin are one settings page (2 January 2027). `/settings`
+      shows the signed-in account's handle above **Settings**; `/admin` shows
+      `@thingtime` above **Admin settings**. Both draw the same tab bar, in the
+      page, in the Settings popup and in Builder Thingtime: the chosen tab is a
+      card-colour segment with `aria-current="page"`, every tab is a link, and
+      a Cmd or Ctrl click opens it in a new tab. Check 1280 and 360 px, light
+      and Midnight.
+- [ ] For an administrator the last Settings tab is **Admin**. Clicking it in
+      the page or the popup opens `/admin` (the popup closes). `/settings/admin`,
+      `?settings=admin` and `/settings#lopu-accounts` open Admin too. On
+      `/admin`, **Your settings** leads back. A non-admin sees no Admin tab, and
+      `/admin` shows the access card with no tabs. Signed out, `/settings`
+      still draws its tabs.
+- [ ] On `/admin`, open a section, change tab and come back: the section is
+      still open, and only the chosen tab's panel shows. A half-typed secret on
+      Environments is cleared when you leave that tab.
 - [ ] `/admin` renders the 🔐 gate card for anonymous/non-admin visitors and
-      the dashboard for admins; `/admin/users`, `/admin/apps`,
-      `/admin/moderation`, `/admin/tiers`, `/admin/ci-control`,
-      `/admin/external-integrations`, `/admin/ai-providers`, `/admin/lopu`,
-      `/admin/platform`, and `/admin/access` each open the exact
-      matching tab, remain correct through refresh/back/forward, and an unknown
+      the dashboard for admins; `/admin/users`, `/admin/moderation`,
+      `/admin/apps`, `/admin/plans`, `/admin/access`, `/admin/marketing`,
+      `/admin/ai`, `/admin/environments`, `/admin/integrations`,
+      `/admin/deploys`, `/admin/databases` and `/admin/automation` each open
+      the exact matching tab, remain correct through refresh/back/forward, and an unknown
       admin section safely returns to `/admin`. The drawer's Account section
       shows the 🛠️ Admin item only for admins.
 - [ ] Users tab: free-text query searches every safe projected field; typed

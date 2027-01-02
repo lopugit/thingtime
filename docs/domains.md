@@ -26,11 +26,10 @@ server they run. Thingtime does not host that server.
 
 1. In Cloudflare, create an API token with one permission, **Zone → DNS → Edit**,
    limited to the one zone. Do not reuse a broader token.
-2. On production, open Admin → Platform → Encrypted secrets. Under **Import
-   provider credentials** choose **Provider text token**, enter the vault label
-   `domains-cloudflare-dns`, choose **Paste a value instead**, and paste the
-   token alone. Do not save it under AI platform credentials: CI can fetch any
-   entry of that list.
+2. On production, open Admin → Environments → **Secrets**. Enter the name
+   `domains-cloudflare-dns`, paste the token alone as the value, and press
+   **Add secret**. Do not save it under AI → AI keys: CI can fetch any entry of
+   that list.
 3. Give an account a plan, or an override, with `dnsRecords` above 0.
 
 Without the credential the screen says domains are not set up, and a save

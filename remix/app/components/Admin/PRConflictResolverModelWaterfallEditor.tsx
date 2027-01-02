@@ -87,8 +87,8 @@ export const PRConflictResolverModelWaterfallEditor = () => {
 	};
 	return (
 		<SettingsSection
-			eyebrow="AI workflow model order"
-			description="Shared model defaults for AI-backed features. Each runtime uses compatible entries."
+			eyebrow="Model order for AI features"
+			description="The models tried, in order, by features such as pull request repair and musings."
 			summary={`${waterfall.length} models · ${dirty ? 'Unsaved changes' : 'Saved'}`}
 		>
 			<Text fontSize="sm" overflowWrap="anywhere">

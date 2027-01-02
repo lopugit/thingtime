@@ -131,9 +131,8 @@ try {
   });
   await save.waitFor({ timeout: 60000 });
   assert.equal(await page.getByLabel('Closed or missing PR grace period (hours)', { exact: true }).inputValue(), '13');
-  await page.goto(origin + '/settings/admin', { waitUntil: 'domcontentloaded' });
-  const outer = page.locator('summary').filter({ hasText: 'Global controls' });
-  await outer.waitFor({ timeout: 60000 }); await outer.click();
+  // The rules live on one page now; the older address opens that section.
+  await page.goto(origin + '/admin/preview-retention', { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Save retention rules', exact: true }).waitFor({ timeout: 60000 });
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
@@ -193,8 +192,7 @@ try {
   await page.getByRole('button', { name: 'Save retention rules', exact: true }).click();
   assert.equal((await afterLayoutSave).status(), 200);
   assert.equal((await read(endpoint)).body.policy.noOpenPrGraceHours, 14);
-  await page.goto(origin + '/settings/admin', { waitUntil: 'domcontentloaded' });
-  await page.locator('summary').filter({ hasText: 'Global controls' }).click();
+  await page.goto(origin + '/admin/deploys#preview-retention', { waitUntil: 'domcontentloaded' });
   await page.getByText('Editable retention guidance 390', { exact: true }).waitFor({ timeout: 60000 });
   assert.equal(await page.getByLabel('Closed or missing PR grace period (hours)', { exact: true }).getAttribute('title'), 'Editable grace input 390');
   assert.equal(await page.getByLabel('Closed or missing PR grace period (hours)', { exact: true }).inputValue(), '14');

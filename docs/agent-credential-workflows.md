@@ -10,7 +10,7 @@ Builder Things, task notes, screenshots, traces, shell arguments or logs.
 
 | Need | Supported destination and flow |
 | --- | --- |
-| Thingtime-owned provider client secret, API key or server configuration | Admin → External integrations → Import provider credentials; direct file/paste import or the agent handoff below |
+| Thingtime-owned provider client secret, API key or server configuration | Admin → Environments → Secrets → Import a file; direct file/paste import or the agent handoff below |
 | A person's website username/password, TOTP or custom credential fields | Their `/passwords` vault; normal entry/import UI and supported AutoFill |
 | Reusable third-party OAuth permissions | `/connections`; choose the service and requested access, create a named authorization, finish provider consent and verify the saved connection |
 | A passkey for another website | That website's Add passkey flow, selecting the installed Thingtime provider; verify registration and a subsequent sign-in |
@@ -26,7 +26,7 @@ permissions as granted; do not scrape browser profiles or extract passkey keys.
 ## Direct provider import
 
 1. Verify the signed-in **administrator** and the selected Thingtime origin.
-   Open `/admin/external-integrations`. The receiving API must advertise
+   Open `/admin/environments`, then **Secrets** and **Import a file**. The receiving API must advertise
    `api.credentials-import` **1.0.0** or a compatible 1.x version at that same
    origin's `/.well-known/thingtime-capabilities.json`.
 2. In **Import provider credentials**, select the format. File selection is
@@ -122,7 +122,7 @@ with a protected file or pipe containing the single-client JSON described above.
 Use a supported source or protected producer to prepare it directly, keeping
 the App Secret out of command arguments and model-visible tool results. Read
 the exact credential ID and current revision in the root administrator's
-**Encrypted secrets** list and supply both replacement flags if the label
+**Secrets** list and supply both replacement flags if the label
 exists. If an existing bundle is malformed, resolve it through the approved
 vault workflow before retrying. Keep the approval review and saved receipt
 separate from the Connections account check.

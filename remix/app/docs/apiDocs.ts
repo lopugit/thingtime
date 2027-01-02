@@ -1983,6 +1983,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'admin-integrations',
+    featureVersion: '1.1.0',
+    contractVersion: '1.1.0',
     group: 'admin',
     title: 'Admin integration vault and proxy',
     endpoint: '/api/v1/admin/integrations',
@@ -1993,7 +1995,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     methods: ['GET', 'POST'],
     steps: [
       'Provision THINGTIME_ADMIN_VAULT_KEY as a distinct 32-byte base64url server secret. Do not reuse JWT, session, peer, or cron secrets.',
-      'POST action:create-secret with a label and value. The value is write-only and never appears in a later response.',
+      'POST action:create-secret with a label and value. The value is write-only and never appears in a later response. A label that is already saved is refused.',
+      'POST action:replace-secret with a secret id and a new value (1.1.0). The id and label stay, so everything that uses the secret keeps working.',
       'POST action:save-endpoint with a saved secret id, provider, HTTPS origin, closed path prefixes, and read/write policy.',
       'POST action:proxy with endpointId, operation, path, and a bounded JSON body. Only the Vercel adapter supports create-only writes.'
     ],
@@ -2590,6 +2593,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'auth-account-hints',
+    featureVersion: '1.1.0',
     contractVersion: '1.1.0',
     group: 'auth',
     title: 'Cross-deployment account hints',
@@ -2636,6 +2640,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'auth-account-hints-resolve',
+    featureVersion: '1.1.0',
     contractVersion: '1.1.0',
     group: 'auth',
     title: 'Resolve own-origin hints (federated)',

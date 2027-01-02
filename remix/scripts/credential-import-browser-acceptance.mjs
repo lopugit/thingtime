@@ -77,12 +77,14 @@ export async function verifyCompleted(page, receipt) {
 export async function importCredentialFile({ page, origin, file, target, artifactDir }) {
 	assertLocalOrigin(origin);
 	const open = async () => {
-		await page.goto(`${origin}/admin/external-integrations`);
-		await page.locator('details[data-settings-section] > summary').filter({ hasText: 'Encrypted secrets' }).click();
+		await page.goto(`${origin}/admin/environments`);
+		const sections = page.locator('details[data-settings-section] > summary');
+		await sections.filter({ hasText: 'Keys and tokens the server uses' }).click();
+		await sections.filter({ hasText: 'Import a file' }).click();
 	};
 	await open();
 	const workspace = importWorkspace(page);
-	await workspace.getByRole('heading', { name: 'Import provider credentials', exact: true }).waitFor();
+	await workspace.getByLabel('Credential format', { exact: true }).waitFor();
 	await workspace.getByLabel('Credential format', { exact: true }).selectOption(target.format);
 	if (target.format !== 'google-oauth') await workspace.getByLabel('Vault label', { exact: true }).fill(target.label);
 	await workspace.getByLabel('Choose credential file', { exact: true }).setInputFiles(file);
@@ -100,6 +102,6 @@ export async function importCredentialFile({ page, origin, file, target, artifac
 	await workspace.getByRole('button', { name: 'Save encrypted credential', exact: true }).click();
 	await workspace.getByText('Credential saved in the encrypted integration vault.', { exact: true }).waitFor();
 	await open();
-	await page.locator('details[data-settings-section]').filter({ has: page.getByText('Encrypted secrets', { exact: true }) })
+	await page.locator('details[data-settings-section]').filter({ has: page.getByText('Secrets', { exact: true }) })
 		.getByText(target.label, { exact: true }).waitFor();
 }

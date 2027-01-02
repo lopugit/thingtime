@@ -193,13 +193,9 @@ async function browserAcceptance() {
   assert.deepEqual(readback.acl, ['tt:user']);
   await page.reload(); await host.getByText('Connection sources reviewed independently', { exact: true }).waitFor({ timeout: 90000 }); await host.getByText('Why these connections?', { exact: true }).first().click(); await host.getByText(/observed pool sockets.*reviewed/).first().waitFor();
   assert.equal(await host.getByRole('searchbox', { name: 'Search loaded connection sources' }).getAttribute('placeholder'), 'Find a runtime'); checks.push('Builder edits nested text, control, repeated-card field; private exact readback and reload');
-  await page.goto(fixture.origin + '/settings/admin', { waitUntil: 'domcontentloaded' }); await page.getByText('Global controls — AI conflict resolution, rate limits, and admin access.', { exact: true }).click(); await host.getByRole('heading', { name: 'MongoDB connections', exact: true }).waitFor({ timeout: 90000 }); await host.getByText('Connection sources reviewed independently', { exact: true }).waitFor(); checks.push('Settings Admin reuses same saved editable layout');
+  await page.goto(fixture.origin + '/admin/mongodb-connections', { waitUntil: 'domcontentloaded' }); await host.getByRole('heading', { name: 'MongoDB connections', exact: true }).waitFor({ timeout: 90000 }); await host.getByText('Connection sources reviewed independently', { exact: true }).waitFor(); checks.push('Older address opens Databases with the same saved editable layout');
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator('.lopuLauncher').waitFor({ state: 'hidden' });
-  const adminDisclosure = page.getByText('Global controls — AI conflict resolution, rate limits, and admin access.', { exact: true });
-  await adminDisclosure.click(); await page.locator('.lopuLauncher').waitFor({ state: 'visible' });
-  await adminDisclosure.click(); await page.locator('.lopuLauncher').waitFor({ state: 'hidden' });
-  await measure('connections-390-settings'); checks.push('Mobile Settings disclosure restores launcher when workspace is collapsed');
+  await measure('connections-390-settings'); checks.push('Databases at 390px');
   await context.clearCookies(); await context.addCookies(cookies(fixture.otherCookie)); await page.reload(); assert.equal((await page.request.get(fixture.origin + '/api/v1/admin/mongodb/connections')).status(), 403); assert.equal(await page.locator('[data-block-id="mongo-source-card"]').count(), 0); checks.push('Non-admin identity cannot retain prior inventory');
   assert.deepEqual(errors, []); await writeFile(join(out, 'browser-result.json'), JSON.stringify({ ok: true, checks, errors, source: 'real API, two isolated runtimes, disposable replica', origin: fixture.origin }, null, 2)); console.log(JSON.stringify({ ok: true, checks: checks.length, out }));
  } catch (error) { await page.screenshot({ path: join(out, 'failure.png'), fullPage: true }); await writeFile(join(out, 'browser-failure.json'), JSON.stringify({ message: error.message, url: page.url(), errors, body: (await page.locator('body').innerText()).slice(0, 5000) }, null, 2)); throw error; }

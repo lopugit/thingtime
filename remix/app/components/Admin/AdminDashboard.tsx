@@ -11,12 +11,7 @@ import {
   MenuItem,
   MenuList,
   Spinner,
-  Tab,
-  TabList,
-  TabPanel,
-  TabPanels,
   Table,
-  Tabs,
   Tbody,
   Td,
   Text,
@@ -28,8 +23,13 @@ import {
 import { MongoConnectionInventory } from './MongoConnectionInventory';
 import { DeploymentProfileSettings } from './DeploymentProfileSettings';
 import { PreviewRetentionSettings } from './PreviewRetentionSettings';
-import { SystemVault } from './SystemVault';
-import { AdminPanel } from '~/components/Admin/AdminPanel';
+import { EnvironmentSecrets } from './EnvironmentSecrets';
+import { JobScheduleSettings } from './JobScheduleSettings';
+import { PlatformReportingSettings } from './PlatformReportingSettings';
+import { SystemEnvironment } from './SystemEnvironment';
+import { AdminAccessSettings, AdminAiSettings } from '~/components/Admin/AdminPanel';
+import { SettingsFrame, SettingsTabBar } from '~/components/Settings/SettingsFrame';
+import { SettingsSection } from '~/components/Settings/SettingsSection';
 import { CIControlDashboard } from '~/components/Admin/CIControl/CIControlDashboard';
 import { IntegrationManager } from '~/components/Admin/IntegrationManager';
 import { AdminRowQueryControls, useAdminRowQuery } from '~/components/Admin/AdminRowQueryControls';
@@ -39,7 +39,7 @@ import { SubscriptionEditorModal } from '~/components/Admin/SubscriptionEditorMo
 import { TierManager } from '~/components/Admin/TierManager';
 import { loadCompleteAdminSnapshot, type CompleteAdminSnapshot } from '~/components/Admin/adminDirectoryClient';
 import type { AdminRowField } from '~/components/Admin/adminRowQuery';
-import { ADMIN_TABS, adminTabHasItems, adminTabIndex, adminTabPath } from '~/components/Admin/adminRoutesCore';
+import { ADMIN_TABS, PLATFORM_ACCOUNT, adminMovedPath, adminTabHasItems, adminTabIndex, adminTabPath, type AdminTabSlug } from '~/components/Admin/adminRoutesCore';
 import {
 	exactByteLabel,
 	storageProjectionTitle,
@@ -48,7 +48,6 @@ import {
 } from '~/components/Admin/adminStorageProjection';
 import { formatBytes } from '~/components/Apps/ConnectedAppsSection';
 import { TIER_ALLOWANCE_FIELDS, TIER_ALLOWANCE_META } from '~/api/utils/subscriptions/tierCatalog';
-import { PageHeader, PageShell } from '~/components/Layout/PageShell';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
@@ -60,9 +59,8 @@ const MarketingPublishingTab = React.lazy(() =>
   import('~/components/Admin/MarketingPublishingTab').then((module) => ({ default: module.MarketingPublishingTab }))
 );
 
-// /admin — the management dashboard: Users (tiers, quotas, storage, links),
-// Apps (owners, users, storage, suspension), System (the existing rate-limit
-// + admin-access panel). Client gate mirrors MongoDB/Raw.tsx; every endpoint
+// /admin — the management dashboard. adminRoutesCore.ts lists the tabs; each
+// section is on one tab only. Client gate mirrors MongoDB/Raw.tsx; every endpoint
 // re-checks admin server-side — this UI is just the surface.
 
 type UserRow = {
@@ -189,26 +187,6 @@ const STORAGE_CHIP_TONES: Record<string, ChipTone> = {
   orange: 'warning',
   red: 'danger'
 };
-
-// Segmented-control tabs: pill row on --tt-surface-alt, selected segment
-// lifted onto the card surface. Behavior stays Chakra Tabs (unstyled).
-const ADMIN_TAB_STYLES = {
-  borderRadius: 'var(--tt-radius-pill, 999px)',
-  color: 'var(--tt-text, #5a5a66)',
-  fontFamily: 'var(--tt-font-mono, ui-monospace, Menlo, monospace)',
-  fontSize: '12px',
-  fontWeight: 500,
-  px: 3,
-  py: 1.5,
-  whiteSpace: 'nowrap',
-  _hover: { color: 'var(--tt-ink, #16161a)' },
-  _selected: {
-    bg: 'var(--tt-card, #ffffff)',
-    boxShadow: 'var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))',
-    color: 'var(--tt-ink, #16161a)',
-    fontWeight: 600
-  }
-} as const;
 
 const StorageUsage = ({ storage }: { storage: AdminStorageProjection | null | undefined }) => {
 	const state = storageStatusPresentation(storage);
@@ -957,16 +935,30 @@ const AppsTab = () => {
   );
 };
 
+// The id is a link target: /admin/deploys#preview-retention opens that section.
+const TabSection = (props: { id: string; title: string; description: string; children: React.ReactNode }) => (
+  <Box id={props.id} minW={0} scrollMarginTop="calc(var(--tt-nav-clearance, 54px) + 16px)">
+    <SettingsSection eyebrow={props.title} description={props.description}>
+      {props.children}
+    </SettingsSection>
+  </Box>
+);
+
 export const AdminDashboard = () => {
   const user = useCurrentUser();
   const navigate = useNavigate();
   const { section, item } = useParams();
 	const { hash } = useLocation();
-	const selectedTabIndex = adminTabIndex(section, hash);
+	const selectedTabIndex = adminTabIndex(section);
+	const active = ADMIN_TABS[selectedTabIndex ?? 0].slug;
+	const [opened, setOpened] = React.useState<ReadonlySet<AdminTabSlug>>(() => new Set([active]));
+	React.useEffect(() => setOpened((previous) => (previous.has(active) ? previous : new Set(previous).add(active))), [active]);
 
   React.useEffect(() => {
+    const moved = adminMovedPath(section, hash);
     if (selectedTabIndex === null) navigate('/admin', { replace: true });
-		else if (section === 'system' || (item && !adminTabHasItems(section))) navigate(`${adminTabPath(selectedTabIndex)}${hash}`, { replace: true });
+    else if (moved) navigate(moved, { replace: true });
+    else if (item && !adminTabHasItems(section)) navigate(`${adminTabPath(selectedTabIndex)}${hash}`, { replace: true });
 	}, [navigate, selectedTabIndex, section, item, hash]);
 
   // Same whole-page gate idiom as the MongoDB workbench (Raw.tsx): a card,
@@ -986,89 +978,77 @@ export const AdminDashboard = () => {
     );
   }
 
+  // Keyed by tab, so a tab without a panel does not compile.
+  const panels: Record<AdminTabSlug, React.ReactNode> = {
+    users: <UsersTab />,
+    moderation: <ModerationTab />,
+    apps: <AppsTab />,
+    plans: <TierManager />,
+    access: <AdminAccessSettings />,
+    // empty fallback, never a spinner: the panel paints from the cached publish state
+    marketing: (
+      <React.Suspense fallback={<Box minHeight="240px" />}>
+        <MarketingPublishingTab />
+      </React.Suspense>
+    ),
+    ai: <AdminAiSettings key={user.id} />,
+    environments: (
+      <Flex direction="column" gap={4} minW={0}>
+        <EnvironmentSecrets />
+        <SystemEnvironment key={user.id} />
+      </Flex>
+    ),
+    integrations: <IntegrationManager />,
+    deploys: (
+      <Flex direction="column" gap={4} minW={0}>
+        <TabSection id="deployment-profiles" title="Deploy targets" description="The Vercel projects each branch is published to.">
+          <DeploymentProfileSettings key={user.id} />
+        </TabSection>
+        <TabSection id="preview-retention" title="Preview clean-up" description="When old preview deployments are deleted.">
+          <PreviewRetentionSettings key={user.id} />
+        </TabSection>
+        <CIControlDashboard key={user.id} cacheIdentity={user.id} />
+      </Flex>
+    ),
+    databases: <MongoConnectionInventory key={user.id} />,
+    automation: (
+      <Flex direction="column" gap={4} minW={0}>
+        <TabSection id="automation-switches" title="Automatic features" description="Turn repeating or scheduled work on and off.">
+          <AutomationSwitchesSettings key={user.id} />
+        </TabSection>
+        <TabSection id="scheduled-jobs" title="Scheduled jobs" description="The time of day each server job runs.">
+          <JobScheduleSettings />
+        </TabSection>
+        <TabSection id="run-reports" title="Run reports" description="Post the result of scheduled jobs to a private group.">
+          <PlatformReportingSettings />
+        </TabSection>
+      </Flex>
+    )
+  };
+
   return (
-    <PageShell width={1280}>
-      <PageHeader
-        eyebrow="Thingtime · control room"
-        title="Admin 🛠️"
-        variant="ink"
-        subtitle="Manage users, apps, subscription tiers, CI automation, external integrations, quotas, and ownership."
+    <SettingsFrame
+      account={`@${PLATFORM_ACCOUNT}`}
+      title="Admin settings"
+      width={1280}
+      after={
+        <Button as={RouterLink} to="/settings" variant="ghost">
+          Your settings
+        </Button>
+      }
+    >
+      <SettingsTabBar
+        label="Admin settings"
+        tabs={ADMIN_TABS.map((tab) => ({ id: tab.slug, label: tab.label, href: `/admin/${tab.slug}` }))}
+        current={active}
+        onSelect={(slug) => navigate(`/admin/${slug}`)}
       />
-      <Tabs
-        variant="unstyled"
-        size="sm"
-        isLazy
-        lazyBehavior="keepMounted"
-        index={selectedTabIndex ?? 0}
-        onChange={(index) => navigate(adminTabPath(index))}
-      >
-        <TabList
-          bg="var(--tt-surface-alt, #f5f5f7)"
-          borderRadius="var(--tt-radius-pill, 999px)"
-          padding="3px"
-          gap="2px"
-          flexWrap="wrap"
-          width="fit-content"
-          maxWidth="100%"
-        >
-          {ADMIN_TABS.map((tab) => (
-            <Tab key={tab.slug} as={RouterLink} to={`/admin/${tab.slug}`} {...ADMIN_TAB_STYLES}>
-              {tab.label}
-            </Tab>
-          ))}
-        </TabList>
-        <TabPanels>
-          <TabPanel px={0}>
-            <UsersTab />
-          </TabPanel>
-          <TabPanel px={0}>
-            <AppsTab />
-          </TabPanel>
-          <TabPanel px={0}>
-            <ModerationTab />
-          </TabPanel>
-          <TabPanel px={0}>
-            <TierManager />
-          </TabPanel>
-          <TabPanel px={0}>
-            <CIControlDashboard key={user.id} cacheIdentity={user.id} />
-          </TabPanel>
-          <TabPanel px={0}>
-            <MongoConnectionInventory key={user.id} />
-          </TabPanel>
-          <TabPanel px={0}>
-            <PreviewRetentionSettings key={user.id} />
-          </TabPanel>
-          <TabPanel px={0}>
-            <DeploymentProfileSettings key={user.id} />
-          </TabPanel>
-          <TabPanel px={0}>
-            <IntegrationManager />
-          </TabPanel>
-          <TabPanel px={0}>
-            {/* empty fallback, never a spinner: the panel paints from the cached publish state */}
-            <React.Suspense fallback={<Box minHeight="240px" />}>
-              <MarketingPublishingTab />
-            </React.Suspense>
-          </TabPanel>
-          <TabPanel px={0}>
-						<SystemVault key={user.id} cacheIdentity={user.id} category="ai-providers" />
-						<AdminPanel category="ai-providers" />
-					</TabPanel>
-					<TabPanel px={0}>
-						<AdminPanel category="lopu" />
-					</TabPanel>
-					<TabPanel px={0}>
-						<SystemVault key={user.id} cacheIdentity={user.id} category="platform" />
-					</TabPanel>
-					<TabPanel px={0}>
-						<AdminPanel category="access" />
-          </TabPanel>
-          <TabPanel px={0}>
-            <AutomationSwitchesSettings key={user.id} />
-          </TabPanel>
-        </TabPanels>
-      </Tabs>
-    </PageShell>
+      {/* A tab's panel mounts when first opened and then stays, so going back keeps its state. */}
+      {ADMIN_TABS.filter((tab) => opened.has(tab.slug) || tab.slug === active).map((tab) => (
+        <Box as="section" key={tab.slug} aria-label={`${tab.label} settings`} hidden={tab.slug !== active} minW={0}>
+          {panels[tab.slug]}
+        </Box>
+      ))}
+    </SettingsFrame>
   );
 };

@@ -48,7 +48,6 @@ function switchSection(entry: (typeof AUTOMATION_SWITCHES)[number], index: numbe
 
 export const AUTOMATION_SWITCH_BLOCKS: WebpageBlock[] = [
 	element('section', 'section', undefined, { 'aria-label': 'Automation switches', 'aria-busy': '{auto.busy}' }, [
-		element('heading', 'h2', 'Automation switches'),
 		element('intro', 'p', 'Every automatic, repeating or scheduled feature has its own switch. Off stops the repeating work everywhere; a page still loads its data once when someone opens it. Apps pick up a change the next time they start or come back to the foreground, within about five minutes.'),
 		element('summary', 'p', '{auto.summary}', { role: 'status' }),
 		element('actions', 'div', undefined, {}, [

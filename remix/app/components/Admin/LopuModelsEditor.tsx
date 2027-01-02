@@ -352,12 +352,12 @@ export const LopuModelsEditor = () => {
 	return (
 		<Flex flexDirection="column" rowGap={4} minW={0}>
 			<SettingsSection
-				eyebrow="Provider access"
-				description="Refresh model information and check provider credentials. Claude public model information needs no API key."
+				eyebrow="AI providers"
+				description="Check that each key works and fetch the newest list of models."
 				summary={
 					hasCatalog
 						? `${providerRows.filter(([, info]) => info?.configured).length} configured · ${providerRows.length} providers`
-						: 'Provider metadata not yet loaded'
+						: undefined
 				}
 			>
 				<Button
@@ -444,13 +444,13 @@ export const LopuModelsEditor = () => {
 						Re-check access
 					</Button>
 					<Text fontSize="xs" color={LOPU_UI.muted}>
-						Checks Claude OAuth configuration in the System vault and OpenAI key access. Claude model access and available usage are checked when a
+						Checks Claude OAuth configuration in AI keys and OpenAI key access. Claude model access and available usage are checked when a
 						reply runs.
 					</Text>
 				</Flex>
 			</SettingsSection>
 			<SettingsSection
-				eyebrow="Model catalog"
+				eyebrow="Models"
 				description="Choose which models Lopu can use. A model also needs provider credentials and access."
 				summary={
 					hasCatalog
@@ -549,7 +549,7 @@ export const LopuModelsEditor = () => {
 				</Flex>
 			</SettingsSection>
 			<SettingsSection
-				eyebrow="Chat defaults"
+				eyebrow="Default for new chats"
 				description="The model, reasoning effort, and speed for new conversations."
 				summary={catalog.models.find((model) => model.isDefault)?.label}
 			>

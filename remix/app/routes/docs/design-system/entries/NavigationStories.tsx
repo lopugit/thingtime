@@ -1,8 +1,10 @@
 import React from 'react';
-import { Box, Button, Center, Flex, Input, Tab, TabList, TabPanel, TabPanels, Tabs, Text } from '@chakra-ui/react';
+import { Box, Button, Center, Flex, Input, Text } from '@chakra-ui/react';
 import { ChevronDown, PanelLeft, Search } from 'lucide-react';
 
 import { Icon } from '~/components/Icon/Icon';
+import { ADMIN_TABS } from '~/components/Admin/adminRoutesCore';
+import { SettingsTabBar } from '~/components/Settings/SettingsFrame';
 import { RAINBOW } from '~/theme/rainbow';
 import {
 	DRAWER_KEEP_OPEN_DEFAULT_IDS,
@@ -766,83 +768,28 @@ const CommanderSuggestionTiersStory = () => {
 // Segmented tabs
 // ---------------------------------------------------------------------------
 
-// The exact segment recipe from AdminDashboard.tsx (ADMIN_TAB_STYLES,
-// lines 182–197) — copied verbatim; the recipe is deliberately module-local
-// in the source, so adopters copy it rather than import it.
-const SEGMENT_TAB_STYLES = {
-	borderRadius: 'var(--tt-radius-pill, 999px)',
-	color: 'var(--tt-muted, #9a9aa6)',
-	fontFamily: 'var(--tt-font-mono, ui-monospace, Menlo, monospace)',
-	fontSize: '12px',
-	fontWeight: 600,
-	px: 3,
-	py: 1.5,
-	whiteSpace: 'nowrap',
-	_hover: { color: 'var(--tt-ink, #16161a)' },
-	_selected: {
-		bg: 'var(--tt-card, #ffffff)',
-		boxShadow: 'var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))',
-		color: 'var(--tt-ink, #16161a)'
-	}
-} as const;
+// The settings tab bar (Settings/SettingsFrame.tsx): the one bar that a person's
+// Settings and Admin both draw. The stories run the component itself.
+const SegmentedTabsStory = () => {
+	const [current, setCurrent] = React.useState('account');
+	const tabs = ['Account', 'Profile', 'Appearance', 'Security'].map((label) => ({ id: label.toLowerCase(), label, href: `#${label.toLowerCase()}` }));
+	return (
+		<Box>
+			<SettingsTabBar label="Example settings" tabs={tabs} current={current} onSelect={setCurrent} />
+			<SpecLine>each tab is a link with its own address; the chosen one carries aria-current="page"</SpecLine>
+		</Box>
+	);
+};
 
-const SEGMENT_RAIL_STYLES = {
-	bg: 'var(--tt-surface-alt, #f5f5f7)',
-	borderRadius: 'var(--tt-radius-pill, 999px)',
-	padding: '3px',
-	gap: '2px',
-	flexWrap: 'wrap',
-	width: 'fit-content',
-	maxWidth: '100%'
-} as const;
-
-const SegmentedTabsStory = () => (
-	<Tabs variant="unstyled" size="sm" isLazy lazyBehavior="keepMounted">
-		<TabList {...SEGMENT_RAIL_STYLES}>
-			<Tab {...SEGMENT_TAB_STYLES}>Users</Tab>
-			<Tab {...SEGMENT_TAB_STYLES}>Apps</Tab>
-			<Tab {...SEGMENT_TAB_STYLES}>Tiers</Tab>
-			<Tab {...SEGMENT_TAB_STYLES}>System</Tab>
-		</TabList>
-		<TabPanels>
-			{['Users', 'Apps', 'Tiers', 'System'].map((label) => (
-				<TabPanel key={label} px={0}>
-					<Box
-						marginTop={2}
-						padding={4}
-						background="var(--tt-card, #ffffff)"
-						boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
-						borderRadius="var(--tt-radius-lg, 16px)"
-					>
-						<Text fontSize="sm" color="var(--tt-text, #5a5a66)">
-							{label} panel — the behaviour is stock Chakra Tabs (roles, arrow keys, focus); only the skin is Thingtime.
-						</Text>
-					</Box>
-				</TabPanel>
-			))}
-		</TabPanels>
-	</Tabs>
-);
-
-const ADMIN_TAB_LABELS = ['Users', 'Apps', 'Moderation', 'Tiers', 'CI Control', 'External integrations', 'System'];
-
-const SegmentedTabsWrapStory = () => (
-	<Box maxWidth="320px">
-		<Tabs variant="unstyled" size="sm">
-			<TabList {...SEGMENT_RAIL_STYLES}>
-				{ADMIN_TAB_LABELS.map((label) => (
-					<Tab key={label} {...SEGMENT_TAB_STYLES}>
-						{label}
-					</Tab>
-				))}
-			</TabList>
-		</Tabs>
-		<SpecLine>
-			the full admin rail (7 segments) in a 320px column: flexWrap + width fit-content + maxWidth 100% let the pill rail wrap instead
-			of overflowing — segments never truncate (whiteSpace nowrap)
-		</SpecLine>
-	</Box>
-);
+const SegmentedTabsWrapStory = () => {
+	const [current, setCurrent] = React.useState<string>(ADMIN_TABS[0].slug);
+	return (
+		<Box maxWidth="320px">
+			<SettingsTabBar label="Example admin settings" tabs={ADMIN_TABS.map((tab) => ({ id: tab.slug, label: tab.label, href: `#${tab.slug}` }))} current={current} onSelect={setCurrent} />
+			<SpecLine>the full Admin bar in a 320px column: it wraps to extra rows instead of overflowing, and labels never truncate</SpecLine>
+		</Box>
+	);
+};
 
 // ---------------------------------------------------------------------------
 // Story exports
@@ -923,17 +870,16 @@ export const commanderStories: DesignSystemStory[] = [
 export const segmentedTabsStories: DesignSystemStory[] = [
 	{
 		id: 'live-segmented-control',
-		title: 'Live segmented control',
+		title: 'The settings tab bar',
 		description:
-			'The admin idiom, running on stock Chakra Tabs with variant="unstyled": a pill rail on --tt-surface-alt (3px padding, 2px gaps) whose selected segment lifts onto --tt-card with --tt-shadow-card. Labels are 12px mono 600 — --tt-muted at rest, --tt-ink on hover and selection. Arrow keys move and select; this is a real, keyboard-complete Tabs instance.',
+			'SettingsTabBar from Settings/SettingsFrame.tsx: a wash track (2px padding, 2px gaps, 8px corners) whose chosen segment is a card-colour fill in ink. A person’s Settings and Admin both draw it, and the Builder settings pages draw the same bar from the same recipes.',
 		render: SegmentedTabsStory,
-		note: 'isLazy + lazyBehavior="keepMounted" in the admin dashboard: panels mount on first visit and stay mounted, so tab switches never refetch.'
+		note: 'A plain click calls onSelect; a Cmd, Ctrl, Shift or Alt click follows the link, so a tab opens in a new browser tab.'
 	},
 	{
 		id: 'wrap-density',
 		title: 'Wrapping at density',
-		description:
-			'All seven admin segments in a narrow column. The rail is width fit-content with flexWrap and maxWidth 100%: when segments run out of room the rail wraps to more rows instead of scrolling or truncating — every label stays whole (whiteSpace nowrap per segment).',
+		description: 'All twelve Admin tabs in a narrow column. The bar wraps to more rows instead of scrolling or truncating, and stays one tidy block.',
 		render: SegmentedTabsWrapStory
 	}
 ];

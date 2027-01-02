@@ -147,7 +147,7 @@ export const SETTINGS_PAGE_ITEMS: Record<SettingsTab, SettingsPageItem[]> = {
 		{ id: 'lopuPrompt', eyebrow: 'Lopu prompt', description: 'Shared guidance and your personal instructions.' }
 	],
 	'ai-waterfalls': [{ id: 'aiWaterfalls', eyebrow: 'Saved AI waterfalls', description: 'Private, reusable AI model and endpoint configurations.' }],
-	admin: [{ id: 'admin', eyebrow: 'Admin', description: 'Global controls — AI conflict resolution, rate limits, and admin access.' }]
+	admin: [{ id: 'admin', eyebrow: 'Admin', description: 'Users, plans, keys and server settings are on their own page.', open: true }]
 };
 
 /** Categories whose sections are the page's only children (no column of their own) in the native layout. */

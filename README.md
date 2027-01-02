@@ -503,9 +503,9 @@ At Thingtime, we believe that data and knowledge should be open, accessible, and
 
 ## Platform Secure Vault and Claude OAuth
 
-Manage shared platform credentials at **Admin → System → Thingtime Secure
-Vault**. Existing CI credentials keep their IDs and encrypted records; CI
-Control shows the same list and links to System for changes. Enabled Claude
+Manage the shared AI keys at **Admin → AI → AI keys**. Other server secrets
+are under **Admin → Environments → Secrets**. Existing CI credentials keep
+their IDs and encrypted records. Enabled Claude
 accounts run in priority order, with at most eight accounts considered per
 request. A credential failure can try the next account before output begins,
 using the same model, effort and speed. An explicit chat model never silently
@@ -666,8 +666,8 @@ verified: the local Tailscale launcher currently points to a missing app binary.
 ## Your domain (`<username>.u.thingtime.com`)
 
 Plans with the `dnsRecords` quota give an account its own domain with editable
-DNS records. It needs one Cloudflare API token, saved in Admin → Platform →
-Encrypted secrets as `domains-cloudflare-dns`. Without it the feature stays off.
+DNS records. It needs one Cloudflare API token, saved in Admin → Environments →
+Secrets as `domains-cloudflare-dns`. Without it the feature stays off.
 A fork also changes the host list in `remix/app/utils/thingtimeHosts.ts` and the
 zone ID in `remix/app/api/utils/domains/domains.ts`. See
 [docs/domains.md](docs/domains.md).
@@ -2296,8 +2296,8 @@ comparison. Login attempts are rate-limited per IP (`auth.login`).
 
 ### Admin integration vault and policy proxy
 
-The **/admin → External integrations** tab stores an encrypted external
-credential and binds it to a saved endpoint policy. Lists and audit records
+**Admin → Environments → Secrets** stores an encrypted external credential,
+and **Admin → Integrations** binds it to a saved endpoint policy. Lists and audit records
 never contain credential values. The explicit Show action requires fresh
 password or passkey verification by a current admin for one selected entry.
 Provision this distinct server-only value before creating any secret:
@@ -4177,7 +4177,7 @@ Desktop permission recovery includes **Open App Locations** in Things and Deskto
 
 ### Settings navigation and Mac connection panel
 
-Settings uses one shared component in the drawer popup and full page. Direct links are `/settings/profile` (the default), `/settings/things`, `/settings/appearance`, `/settings/notifications`, `/settings/security`, `/settings/connections`, `/settings/lopu`, and `/settings/admin` (administrators only). Existing Secure Vault and Lopu hash bookmarks remain supported. A popup category is bookmarkable with `?settings=<category>` on the current page; Open settings page carries that category to its dedicated URL.
+Settings uses one shared component in the drawer popup and full page. Direct links are `/settings/profile` (the default), `/settings/things`, `/settings/appearance`, `/settings/notifications`, `/settings/security`, `/settings/connections`, `/settings/lopu`. Administrators also see an **Admin** tab: it opens `/admin`, the settings page of the platform account (`@thingtime`), which uses the same frame and tab bar. `/settings/admin` redirects there. Existing Secure Vault and Lopu hash bookmarks remain supported. A popup category is bookmarkable with `?settings=<category>` on the current page; Open settings page carries that category to its dedicated URL.
 
 A healthy Mac connection panel can be hidden from Things using “Don’t show again unless there’s a problem”. This preference is local to the browser and account; Desktop saves it per account and API endpoint so it survives app restarts and changing loopback ports. It persists across reloads, and does not change node operation or privacy access. Live service, pairing, connection, and permission failures reveal the panel again. Settings → Things always retains the panel and a switch to restore it.
 
@@ -7423,8 +7423,8 @@ home-plane transactional account path. No provider request API is added here.
 
 ### Agent provider-credential import and authentication
 
-Admin → External integrations supports selected credential files and masked
-paste. `npm --prefix remix run credentials:import -- --help` documents the
+Admin → Environments → Secrets → **Import a file** supports selected
+credential files and masked paste. `npm --prefix remix run credentials:import -- --help` documents the
 write-only Node handoff and its read-only preflight. The exact receiving origin
 must advertise compatible `api.credentials-import` 1.x. Google Web application
 JSON and literal text/JSON use 1.0.0. The scoped Connections OAuth client format

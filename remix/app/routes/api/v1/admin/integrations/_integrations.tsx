@@ -6,13 +6,15 @@ import {
 	deleteAdminSecret,
 	listAdminIntegrations,
 	proxyAdminIntegration,
+	replaceAdminSecret,
 	saveAdminEndpoint
 } from '~/api/utils/admin/integrations';
 import { requireAdmin } from '~/api/utils/auth/requireAdmin';
 
 // GET  /api/v1/admin/integrations — write-only vault metadata, endpoint
 // policies, and redacted audit rows. POST accepts one explicit action. Secret
-// values are accepted only for create-secret and are never returned.
+// values are accepted only for create-secret and replace-secret, and are never
+// returned.
 export const loader = ({ request }: { request: Request }) =>
 	withAdminPrivateResponse(async () => {
 		const gate = await requireAdmin(request);
@@ -31,6 +33,8 @@ export const action = ({ request }: { request: Request }) =>
 					const secret = await createAdminSecret(body, gate.user.id);
 					return json({ ok: true, secret });
 				}
+				case 'replace-secret':
+					return json({ ok: true, secret: await replaceAdminSecret(body) });
 				case 'delete-secret':
 					await deleteAdminSecret(body?.id);
 					return json({ ok: true });

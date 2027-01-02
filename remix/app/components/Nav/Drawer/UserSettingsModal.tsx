@@ -33,10 +33,20 @@ export const UserSettingsModal = () => {
 		}
 	};
 	const selectTab = (next: SettingsTab) => {
+		// Admin is the platform account's settings, a page of its own.
+		if (next === 'admin') {
+			close();
+			navigate(settingsTabHref(next));
+			return;
+		}
 		const query = new URLSearchParams(params);
 		query.set('settings', next);
 		setParams(query, { preventScrollReset: true });
 	};
+	// An older ?settings=admin link opens the platform account's settings page.
+	React.useEffect(() => {
+		if (requested !== null && tab === 'admin') navigate(settingsTabHref(tab), { replace: true });
+	}, [requested, tab, navigate]);
 	// Closing on a real page navigation also covers links rendered by child panels.
 	const previousPath = React.useRef(location.pathname);
 	React.useEffect(() => {

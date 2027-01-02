@@ -37,7 +37,7 @@ const section = (id: string, title: string, description: string, summary: string
  * stay in the host; saved layouts cannot add authority or external sources. */
 export const PREVIEW_RETENTION_SETTINGS_BLOCKS: WebpageBlock[] = [
   element('layout', 'div', undefined, {}, [
-    section('cleanup', 'Vercel preview retention', 'Control automatic cleanup of deployment snapshots for this repository. Changes apply to the next protected controller run.', '{retention.cleanupSummary}', [
+    section('cleanup', 'Clean-up rules', 'Deletes old deployment snapshots of this repository. A change works from the next clean-up run.', '{retention.cleanupSummary}', [
       when('loading', 'retention.coldLoading', [element('loading-text', 'p', 'Reading the saved policy…', { role: 'status' })]),
       when('policy-ready', 'retention.ready', [
         toggle('enabled', 'Automatic preview cleanup', 'Pause deployment deletion without changing the saved retention rules.', 'enabled', 'policy.enabled'),
