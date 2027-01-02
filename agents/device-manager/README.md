@@ -91,7 +91,11 @@ whenever you run in the future please ❤️". Do not wait for a complaint.
    (`taskpolicy -b -p <pid>`, back with `-B`) and restart a stuck service as
    described in "Own judgement". Quitting one of the owner's apps needs a yes.
    Ask with the evidence and the exact name.
-5. Say "likely" until the numbers after the change show it.
+5. Agent work runs on the efficiency cores (owner, 2 January 2027; the rule is in
+   the global `AI_ALL.md`). Each run, lower what still runs without it with
+   `python3 ~/.local/state/device-manager/tools/calm.py on`. Do not lower it for
+   a test of the lag only and then put it back.
+6. Say "likely" until the numbers after the change show it.
 
 ## Thresholds
 
@@ -365,13 +369,13 @@ removing worktrees.
 
 ## Lessons
 
+Add an entry when something goes wrong.
+
 - **Load was not what made the mouse lag** (2 January 2027). Moving 35 agent
   commands to the efficiency cores cut the load from 207 to 53, and the worst
-  mouse delay stayed at 128 to 157 ms. Synergy held up every mouse event at a
-  low priority with no computer connected. The owner felt the difference after
-  it was closed.
-
-Add an entry when something goes wrong.
+  mouse delay stayed at 128 to 157 ms. Synergy held up every mouse event with no
+  computer connected. Closing it felt better to the owner for some minutes, then
+  the lag was back: one good minute proves nothing.
 
 - **Each Claude app removes the other app's folders** (24 December 2026). Every
   30 minutes, an app removes worktrees in `.claude/worktrees` that a Claude app
