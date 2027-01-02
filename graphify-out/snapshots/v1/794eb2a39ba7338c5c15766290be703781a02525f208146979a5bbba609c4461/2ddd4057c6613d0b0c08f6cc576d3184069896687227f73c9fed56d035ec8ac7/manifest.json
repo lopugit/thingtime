@@ -51132,15 +51132,15 @@
     "semantic_hash": ""
   },
   "PLAN/app-permissions-and-outside-requests.md": {
-    "mtime": 1798874427.3957763,
-    "seen": 1798874644.211144,
-    "ast_hash": "8c2506d2b93f1d3a57f64e00d74ea2fd",
+    "mtime": 1798874943.3290863,
+    "seen": 1798875181.720006,
+    "ast_hash": "5906f14c69174a21f3b143bc1c6109bc",
     "semantic_hash": ""
   },
   "TODO/claude-todo/59-app-permissions-and-outside-requests.md": {
-    "mtime": 1798874442.6922793,
-    "seen": 1798874644.211597,
-    "ast_hash": "a91435c5ae0b46ccd434113ac5334855",
+    "mtime": 1798874929.167024,
+    "seen": 1798875181.806218,
+    "ast_hash": "bba04e9e65bcf83a9ff6d398874cf546",
     "semantic_hash": ""
   }
 }
