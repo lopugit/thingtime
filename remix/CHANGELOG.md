@@ -29,6 +29,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   adds `replace-secret` and refuses a second secret with a saved name. The
   capability list now reports `api.auth-account-hints` and
   `api.auth-account-hints-resolve` as 1.1.0. — Claude (AI)
+- 2027-01-02: **Commander finds places inside apps by itself.** It reads every
+  System Settings page and sub-page from macOS, and the menu items of every open
+  app through Accessibility. Choosing a result opens the page or chooses the
+  menu item. Search Settings → App Menus turns the menus off. — Claude (AI)
 - 2027-01-02: **The Cloudflare token for user domains moved to the integration
   vault.** Save the token alone in Admin → Environments → Secrets as
   `domains-cloudflare-dns`. The AI platform credentials list, where it was meant to

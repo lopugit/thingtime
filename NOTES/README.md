@@ -1,5 +1,7 @@
 # Thingtime notes
 
+[App permissions and outside requests](app-permissions-and-outside-requests-2027-01-02.md) — why map providers as server code were stopped, what Actions, agreements, keys and the permissions table do today, and the primitives missing for outside requests behind a per-app prompt (2027-01-02).
+
 [Low-cost location uploads](device-location-upload-cost-2026-12-24.md) — why location stopped, what each fix cost, and why batches beat Cloudflare, direct MongoDB and peer to peer (2026-12-24).
 
 [Run grants for tokens and connected apps](run-grants-tokens-code-reading-2026-12-24.md) — how a run is admitted, how permissions are matched, who may manage run access and what run records hold today; evidence for M3 of the run grants plan (2026-12-24).
