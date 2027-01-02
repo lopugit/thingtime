@@ -7715,6 +7715,8 @@ halves.
 - [ ] Search `timemachine`, `time machine` and `backup`; verify Time Machine
       Settings appears under `System` beside the Time Machine app and Return
       opens System Settings → General → Time Machine.
+- [ ] Search `timemachine`; verify Time Machine Settings is directly under the
+      Time Machine app and above files, including one named `.timemachine`.
 - [ ] Search `reduce motion`, `night shift` and `ssh`; verify each finds its
       System Settings sub-page (read from macOS, not a hand-written list) and
       Return opens that page. No setting may change.

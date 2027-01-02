@@ -142,10 +142,8 @@ export async function createCommanderServer(options: RuntimeOptions): Promise<Co
   await searchCacheWarm;
   if (platform === 'macos')
     void discoverSystemSettings(new Set(macosSystemShortcuts.map((shortcut) => shortcut.url))).then(
-      (destinations) => {
-        navigation.setSystemSettings(destinations);
-        searchRevision += 1;
-      },
+      // No new search revision: live results always follow cached ones and include these.
+      (destinations) => navigation.setSystemSettings(destinations),
       () => undefined, // The hand-written pages still work.
     );
   if (indexingSettingsMigrated) void indexing.start('all').catch(() => undefined);

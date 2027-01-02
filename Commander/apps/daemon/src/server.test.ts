@@ -825,7 +825,8 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   }
   const query = request.request?.query ?? '';
   const records = query ? [file] : [application];
-  setTimeout(() => reply({ records }), query ? 200 : 0);
+  // Hold the first search open: the catalog refresh must land while it is in flight, even on a busy Mac.
+  setTimeout(() => reply({ records }), query === 'comm' ? 2000 : query ? 200 : 0);
 });
 `;
 }

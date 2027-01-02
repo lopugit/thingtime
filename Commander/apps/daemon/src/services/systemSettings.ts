@@ -8,7 +8,6 @@ const run = promisify(execFile);
 
 export const SYSTEM_SETTINGS_EXTENSIONS = '/System/Library/ExtensionKit/Extensions';
 const SETTINGS_EXTENSION_POINT = 'com.apple.Settings.extension.ui';
-const PARALLEL_READS = 8;
 
 interface SettingsInfo {
   CFBundleIdentifier?: string;
@@ -27,20 +26,30 @@ interface SettingsInfo {
 
 type SearchTerms = Record<string, { localizableStrings?: Array<{ title?: string; index?: string }> }>;
 
+type LocalizedNames = Record<string, Record<string, string>>;
+
 export interface SystemSettingsDestination {
   item: SearchItem;
   url: string;
 }
 
-async function readPlist<T>(file: string): Promise<T | undefined> {
-  try {
-    const { stdout } = await run('/usr/bin/plutil', ['-convert', 'json', '-o', '-', file], {
-      maxBuffer: 32 * 1024 * 1024,
-    });
-    return JSON.parse(stdout) as T;
-  } catch {
-    return undefined; // Missing, or holds a value JSON cannot: this page is skipped, the rest still load.
-  }
+/**
+ * Converts every file in one child process: starting one per file blocks the
+ * service for about a second just as it launches. A file that is missing, or
+ * that JSON cannot hold, gives undefined and the rest still load.
+ */
+async function readPlists<T>(files: string[]): Promise<Array<T | undefined>> {
+  if (!files.length) return [];
+  const script = 'for file; do /usr/bin/plutil -convert json -o - "$file" 2>/dev/null; printf "\\0"; done';
+  const { stdout } = await run('/bin/sh', ['-c', script, 'sh', ...files], { maxBuffer: 64 * 1024 * 1024 });
+  const documents = stdout.split('\0');
+  return files.map((_, index) => {
+    try {
+      return JSON.parse(documents[index] ?? '') as T;
+    } catch {
+      return undefined;
+    }
+  });
 }
 
 /** The user's first language, its base language, then English. */
@@ -76,23 +85,26 @@ export async function discoverSystemSettings(
     return [];
   }
   const locales = localeCandidates(language ?? (await preferredLanguage()));
-  const destinations: SystemSettingsDestination[] = [];
-  const queue = bundles.map((name) => path.join(directory, name, 'Contents'));
-  await Promise.all(
-    Array.from({ length: PARALLEL_READS }, async () => {
-      for (let contents = queue.shift(); contents; contents = queue.shift())
-        destinations.push(...(await readSettingsPage(contents, locales, knownUrls)));
-    }),
+  const contents = bundles.map((name) => path.join(directory, name, 'Contents'));
+  const infos = await readPlists<SettingsInfo>(contents.map((folder) => path.join(folder, 'Info.plist')));
+  const pages = infos.flatMap((info, index) => {
+    const page = settingsPage(info, knownUrls);
+    return page ? [{ ...page, resources: path.join(contents[index]!, 'Resources') }] : [];
+  });
+  const names = await readPlists<LocalizedNames>(
+    pages.map(({ resources }) => path.join(resources, 'InfoPlist.loctable')),
   );
-  return destinations;
+  const terms = await readPlists<SearchTerms>(
+    await Promise.all(
+      pages.map(({ resources, termsName }) => searchTermsFile(resources, termsName, locales)),
+    ),
+  );
+  return pages.flatMap((page, index) =>
+    pageDestinations(page, locales, names[index], terms[index], knownUrls),
+  );
 }
 
-async function readSettingsPage(
-  contents: string,
-  locales: string[],
-  knownUrls: ReadonlySet<string>,
-): Promise<SystemSettingsDestination[]> {
-  const info = await readPlist<SettingsInfo>(path.join(contents, 'Info.plist'));
+function settingsPage(info: SettingsInfo | undefined, knownUrls: ReadonlySet<string>) {
   const attributes = info?.EXAppExtensionAttributes;
   const settings = attributes?.SettingsExtensionAttributes;
   const pane = info?.CFBundleIdentifier;
@@ -101,23 +113,28 @@ async function readSettingsPage(
     attributes?.EXExtensionPointIdentifier !== SETTINGS_EXTENSION_POINT ||
     !settings?.allowsXAppleSystemPreferencesURLScheme
   )
-    return [];
+    return undefined;
   const paneUrl = `x-apple.systempreferences:${pane}`;
-  const known = knownUrls.has(paneUrl);
   // These pages only exist with certain hardware, accounts or profiles, and
   // macOS decides that in code. Only the ones named by hand are always there.
-  if (!known && (settings.hasPersonalities || settings.providesAvailabilityCheck)) return [];
+  if (!knownUrls.has(paneUrl) && (settings.hasPersonalities || settings.providesAvailabilityCheck))
+    return undefined;
+  return {
+    paneUrl,
+    fallbackName: info.CFBundleDisplayName ?? info.CFBundleName,
+    termsName: settings.searchTermsFileName,
+  };
+}
 
-  const resources = path.join(contents, 'Resources');
-  const names = await readPlist<Record<string, Record<string, string>>>(
-    path.join(resources, 'InfoPlist.loctable'),
-  );
+function pageDestinations(
+  { paneUrl, fallbackName }: { paneUrl: string; fallbackName: string | undefined },
+  locales: string[],
+  names: LocalizedNames | undefined,
+  terms: SearchTerms | undefined,
+  knownUrls: ReadonlySet<string>,
+): SystemSettingsDestination[] {
   const localized = locales.map((locale) => names?.[locale]).find(Boolean);
-  const name =
-    localized?.CFBundleDisplayName ??
-    localized?.CFBundleName ??
-    info.CFBundleDisplayName ??
-    info.CFBundleName;
+  const name = localized?.CFBundleDisplayName ?? localized?.CFBundleName ?? fallbackName;
   if (!name) return [];
 
   const destinations = new Map<string, SystemSettingsDestination>();
@@ -140,9 +157,6 @@ async function readSettingsPage(
   };
   add(`${name} Settings`, 'macOS System', paneUrl, [name]);
 
-  const terms = settings.searchTermsFileName
-    ? await readSearchTerms(resources, settings.searchTermsFileName, locales)
-    : undefined;
   for (const [anchor, group] of Object.entries(terms ?? {}))
     for (const { title, index } of group.localizableStrings ?? [])
       if (title?.trim())
@@ -158,20 +172,21 @@ async function readSettingsPage(
   return [...destinations.values()];
 }
 
-async function readSearchTerms(
+async function searchTermsFile(
   resources: string,
-  name: string,
+  name: string | undefined,
   locales: string[],
-): Promise<SearchTerms | undefined> {
-  for (const folder of [...locales.map((locale) => `${locale}.lproj`), '.']) {
-    const file = path.join(resources, folder, `${name}.searchTerms`);
-    if (
-      await access(file).then(
-        () => true,
-        () => false,
+): Promise<string> {
+  if (name)
+    for (const folder of [...locales.map((locale) => `${locale}.lproj`), '.']) {
+      const file = path.join(resources, folder, `${name}.searchTerms`);
+      if (
+        await access(file).then(
+          () => true,
+          () => false,
+        )
       )
-    )
-      return readPlist<SearchTerms>(file);
-  }
-  return undefined;
+        return file;
+    }
+  return ''; // This page has no sub-pages to list.
 }
