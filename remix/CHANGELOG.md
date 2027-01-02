@@ -13,6 +13,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2027-01-02: **One transport for outbound requests.** `outboundRequest`
+  (`app/api/utils/network/outboundRequest.ts`) sends a request to an outside
+  address. It checks the resolved address of every hop, connects to the address
+  it checked, and applies the caller's time and size limits. Lopu's HTTP client
+  now uses it, with the same requests, limits and answers, and uses the shared
+  address check. — Claude (AI)
 - 2027-01-02: **Commander finds places inside apps by itself.** It reads every
   System Settings page and sub-page from macOS, and the menu items of every open
   app through Accessibility. Choosing a result opens the page or chooses the
