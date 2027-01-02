@@ -515,6 +515,36 @@ User guidance (verbatim):
   changes and saved-Thing changes separately, and explicitly identify any
   remaining composition limitation.
 
+## Say why a Builder pull request exists
+
+Original request (verbatim, 2 January 2027):
+
+> Wait why does this route solver need a PR? 😮 Can you please add a thingtime repo AI_ALL.md rule that any PR which was built for a builder change/feature needs to have its context, why it was made, explained anytime an AI mentions the PR please?
+
+Most Builder work is saved Things and needs no pull request. So each time an AI
+mentions a pull request that was made for a Builder page, app, block, Action or
+feature, it explains beside the link why the pull request exists. This covers
+chat replies, recaps, questions with buttons, notifications, task reports, board
+posts and messages to other agents.
+
+- Say three things in one or two plain sentences: which page, app or feature it
+  is for; what Builder blocks or saved Actions cannot do today; and what the
+  code adds that any app can use.
+- Say it again in every new message. The reader may see only that message. A
+  number, a title or "part of the plan" is not context. After the first
+  explanation in a message, a short name is enough in the rest of it.
+- Put the same explanation at the top of the pull request description, under
+  the heading "Why this needs code". Write it before you ask anyone to review or
+  merge.
+- Check the reason in the code before you state it. If saved Things can do the
+  work, do not open the pull request; if it is already open, say so and propose
+  to close it. If only a part needs code, name the part that does not.
+- Example. Not enough: "the route solver (#2034)". Enough: "#2034 is for the
+  Routes app. The route solver already runs on the server, but its only source
+  of road travel times is Mapbox. A saved Action cannot change that, and it
+  cannot do the search itself, because Actions have no open-ended loops. The
+  pull request lets any app send its own travel times to the solver."
+
 ## One Thingtime MCP with general-purpose capabilities
 
 Original request (verbatim, 5 November 2026):
@@ -1819,6 +1849,8 @@ Rules:
 
 - When finishing a branch update in this workspace, always report the pushed remote branch and the PR URL.
 - If a PR exists (or was created), include the PR URL in your completion response.
+- For a PR made for a Builder change or feature, also say why it exists: see
+  [Say why a Builder pull request exists](#say-why-a-builder-pull-request-exists).
 - For every web-app branch or PR delivery, actively discover its Vercel preview before finishing: inspect the PR checks or deployment status first, then the Vercel project deployments when needed. Always include the most recent reachable branch preview as a clickable `Preview:` link in the completion response. If no reachable preview exists, is pending, or cannot be verified, explicitly say so and include the relevant PR check or deployment dashboard link with the reason; never silently omit preview status.
 - When making or validating deployment, Vercel, hydration, environment, or local
   runbook workflow changes, add a concise dated entry to `remix/CHANGELOG.md`
