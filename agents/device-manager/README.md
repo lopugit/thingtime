@@ -72,6 +72,27 @@ Every run therefore removes the merged, clean ones promptly.
 - Name the busiest processes with their working folder before blaming a tool,
   and check this role's own background commands first.
 
+## Lag check, every run
+
+Owner, 2 January 2027, after quitting Synergy made the Mac smoother: "take a
+memory note to do this same kind of process analysis and testing automatically
+whenever you run in the future please ❤️". Do not wait for a complaint.
+
+1. Run `git show origin/main:agents/device-manager/lag.py | python3 -`. It
+   prints the recorded mouse delay, the busiest programs and the apps that hold
+   up every mouse event. It changes nothing.
+2. When it says `LAG`, test one cause at a time. Write the numbers down, make one
+   change that can be undone, let the recorder run for five minutes, and compare.
+   Put the change back when it did not help.
+3. Look at an app that holds up the mouse first. macOS waits for its answer to
+   each movement, so a slow one is felt even when the CPU is half idle. Check
+   whether it is in use, its priority, and its own log for "disabled by timeout".
+4. Changes this role makes alone: lower the priority of agent commands
+   (`taskpolicy -b -p <pid>`, back with `-B`) and restart a stuck service as
+   described in "Own judgement". Quitting one of the owner's apps needs a yes.
+   Ask with the evidence and the exact name.
+5. Say "likely" until the numbers after the change show it.
+
 ## Thresholds
 
 | Free space | What to do |
@@ -295,7 +316,8 @@ it, the four folders held 13.6 GB.
    the 5-hour window, do only light work: free space and worktrees that already
    qualify. At 95 percent, stop until the window resets. The owner set the 95
    percent line on 23 December 2026, as passed on by the project manager.
-3. Run `measure.py` and look at its suspects. Then run `homes.py --lock`. It
+3. Run `measure.py` and look at its suspects, and `lag.py` ("Lag check, every
+   run"). Then run `homes.py --lock`. It
    locks the home of every open chat, so that neither Claude app removes it,
    and it unlocks a home when its chat is archived. Never remove its lock by
    hand to get a worktree deleted.
@@ -342,6 +364,12 @@ removing worktrees.
   and the last removals.
 
 ## Lessons
+
+- **Load was not what made the mouse lag** (2 January 2027). Moving 35 agent
+  commands to the efficiency cores cut the load from 207 to 53, and the worst
+  mouse delay stayed at 128 to 157 ms. Synergy held up every mouse event at a
+  low priority with no computer connected. The owner felt the difference after
+  it was closed.
 
 Add an entry when something goes wrong.
 
