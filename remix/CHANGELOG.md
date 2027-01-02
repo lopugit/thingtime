@@ -13,6 +13,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2027-01-02: **Commander finds Time Machine settings.** Its list of System
+  Settings pages had no Time Machine entry. It and 13 other missing pages
+  (such as Software Update, Storage, Sharing and VPN) now appear in search.
+  — Claude (AI)
 - 2027-01-02: **A paid plan can include your own domain.** An account gets
   `<username>.u.thingtime.com` and every name below it, and edits the DNS records
   in Settings → Account → Your domain (A, AAAA, CNAME, TXT, MX, SRV, CAA). The
