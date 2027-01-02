@@ -1,5 +1,6 @@
 # Thingtime notes
 
+[Actions that run saved code](actions-run-saved-code-2027-01-02.md) — the owner's request that the route solver be a saved Action, the real solver measured as saved code in five runtimes, and the providers' limits and prices (2027-01-02).
 [App permissions and outside requests](app-permissions-and-outside-requests-2027-01-02.md) — why map providers as server code were stopped, what Actions, agreements, keys and the permissions table do today, and the primitives missing for outside requests behind a per-app prompt (2027-01-02).
 
 [Low-cost location uploads](device-location-upload-cost-2026-12-24.md) — why location stopped, what each fix cost, and why batches beat Cloudflare, direct MongoDB and peer to peer (2026-12-24).
