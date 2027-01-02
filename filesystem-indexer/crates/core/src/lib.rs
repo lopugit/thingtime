@@ -313,6 +313,8 @@ fn rank_item<'a>(item: &'a SearchItem, query: &[char], ordinal: usize) -> Option
             && matches_application_name_words(query, &item.title)
         {
             APPLICATION_NAME_WORD_SCORE
+        } else if is_exact_settings_name(query, item) {
+            EXACT_MATCH_SCORE
         } else {
             text_match.score
         };
@@ -355,6 +357,24 @@ fn rank_item<'a>(item: &'a SearchItem, query: &[char], ordinal: usize) -> Option
         folded_title: fold_sort_key(&item.title),
         ordinal,
     })
+}
+
+/// Every settings page title ends in "Settings", which people leave out. Without
+/// this, "time machine" ranks any file with that exact name above the page.
+/// Keep in sync with the daemon's fallback search.
+fn is_exact_settings_name(query: &[char], item: &SearchItem) -> bool {
+    if item.kind != SearchItemKind::System {
+        return false;
+    }
+    let Some(name) = item.title.strip_suffix(" Settings") else {
+        return false;
+    };
+    let needle = query.iter().filter(|ch| ch.is_alphanumeric()).copied();
+    let name = fold_candidate(name)
+        .into_iter()
+        .map(|glyph| glyph.value)
+        .filter(|ch| ch.is_alphanumeric());
+    needle.eq(name)
 }
 
 fn matches_application_name_words(query: &[char], title: &str) -> bool {
@@ -1021,6 +1041,32 @@ mod tests {
 
         assert_eq!(hits[0].item.id, "title");
         assert!(hits[0].score > hits[1].score);
+    }
+
+    #[test]
+    fn a_settings_page_ranks_with_files_that_have_its_exact_name() {
+        let item = |kind: &str, title: &str| {
+            serde_json::from_value::<SearchItem>(serde_json::json!({
+                "id": title, "title": title, "kind": kind, "keywords": [],
+                "favourite": false, "actions": []
+            }))
+            .unwrap()
+        };
+        let page = item("system", "Time Machine Settings");
+        for query in ["timemachine", "time machine"] {
+            let query = fold_query(query);
+            assert_eq!(rank_item(&page, &query, 0).unwrap().score, 100_000);
+            assert!(
+                rank_item(&item("file", "timemachine.py"), &query, 0)
+                    .unwrap()
+                    .score
+                    < 100_000
+            );
+            let other = item("command", "Time Machine Settings");
+            assert!(rank_item(&other, &query, 0).unwrap().score < 100_000);
+        }
+        let partial = fold_query("time");
+        assert!(rank_item(&page, &partial, 0).unwrap().score < 100_000);
     }
 
     #[test]

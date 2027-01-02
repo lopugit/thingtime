@@ -7714,9 +7714,20 @@ halves.
       bootstrap catalogs must omit these platform-only entries.
 - [ ] Search `timemachine`, `time machine` and `backup`; verify Time Machine
       Settings appears under `System` beside the Time Machine app and Return
-      opens System Settings → General → Time Machine. After a macOS upgrade,
-      compare the other panes in System Settings with the list in
-      `macosSystem.ts`: it is written by hand, so a new pane needs an entry.
+      opens System Settings → General → Time Machine.
+- [ ] Search `timemachine`; verify Time Machine Settings is directly under the
+      Time Machine app and above files, including one named `.timemachine`.
+- [ ] Search `reduce motion`, `night shift` and `ssh`; verify each finds its
+      System Settings sub-page (read from macOS, not a hand-written list) and
+      Return opens that page. No setting may change.
+- [ ] With Notes open, search `notes new folder` and another app's menu item;
+      verify the result names the app and menu, and Return brings the app
+      forward and chooses the item. A greyed-out item and an app that has quit
+      must show a clear message. Open window names, recent documents and
+      browser history must not appear. Turn off Search Settings → App Menus:
+      menu results disappear at once, and return after switching apps when it
+      is turned on again. Without Accessibility permission nothing is read and
+      macOS is not asked for it.
 - [ ] Drag an application result into a disposable Terminal prompt and verify
       the exact `.app` path is inserted through a native file-URL drag without
       opening it. Clear the prompt without executing it; single and double click

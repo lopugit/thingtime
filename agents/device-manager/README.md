@@ -72,6 +72,31 @@ Every run therefore removes the merged, clean ones promptly.
 - Name the busiest processes with their working folder before blaming a tool,
   and check this role's own background commands first.
 
+## Lag check, every run
+
+Owner, 2 January 2027, after quitting Synergy made the Mac smoother: "take a
+memory note to do this same kind of process analysis and testing automatically
+whenever you run in the future please ❤️". Do not wait for a complaint.
+
+1. Run `git show origin/main:agents/device-manager/lag.py | python3 -`. It
+   prints the recorded mouse delay, the busiest programs and the apps that hold
+   up every mouse event. It changes nothing.
+2. When it says `LAG`, test one cause at a time. Write the numbers down, make one
+   change that can be undone, let the recorder run for five minutes, and compare.
+   Put the change back when it did not help.
+3. Look at an app that holds up the mouse first. macOS waits for its answer to
+   each movement, so a slow one is felt even when the CPU is half idle. Check
+   whether it is in use, its priority, and its own log for "disabled by timeout".
+4. Changes this role makes alone: lower the priority of agent commands
+   (`taskpolicy -b -p <pid>`, back with `-B`) and restart a stuck service as
+   described in "Own judgement". Quitting one of the owner's apps needs a yes.
+   Ask with the evidence and the exact name.
+5. Agent work runs on the efficiency cores (owner, 2 January 2027; the rule is in
+   the global `AI_ALL.md`). Each run, lower what still runs without it with
+   `python3 ~/.local/state/device-manager/tools/calm.py on`. Do not lower it for
+   a test of the lag only and then put it back.
+6. Say "likely" until the numbers after the change show it.
+
 ## Thresholds
 
 | Free space | What to do |
@@ -145,6 +170,18 @@ nobody can use. This role may do these alone:
 - Stop a stuck script: it has used most of a CPU core for more than an hour,
   and its output, its parent process and its chat show that nothing waits for
   it.
+- Restart a stuck macOS service that runs as the owner, such as `contactsd`.
+  Owner, 2 January 2027: "You're meant to auto kill/restart stuck processes and
+  manage this device please that's your job ! So it always runs smoothly!"
+  Conditions: two measurements some minutes apart show it busy on most of a
+  core, or `measure.py` prints `busy service?` in two passes in a row; macOS
+  starts it again by itself; a plain `kill` is enough. Measure again five
+  minutes later, because a loop can come back. Do not repeat a restart that did
+  not help. Never stop `WindowServer`, `loginwindow`, the Dock, Finder or a
+  service that is writing a backup.
+- A stuck service that runs as `root`, such as `fseventsd`, needs the owner's
+  password. Give the owner the one command, or advise a restart of the Mac.
+  Never ask for the password.
 - Stop an orphan server or test database: its parent process is gone, and it
   either listens on no port or belongs to a removed worktree.
 - Stop a PM2 development stack that nobody is connected to and whose worktree
@@ -163,7 +200,8 @@ Before stopping a process:
 1. Read its command, start time, parent, working folder and ports. Check the
    start time again right before the stop, because numbers are reused.
 2. Do not stop a process of a live chat, a running build or test, an installed
-   app or a macOS service. A chat's long test is work, not a stuck script.
+   app or a macOS service, except a stuck service as described above. A chat's
+   long test is work, not a stuck script.
 3. Send a plain `kill` first and wait 8 seconds. Use `kill -9` only when that
    is ignored and the process holds no data that it still has to save. Never
    use it on a database. Stop processes by number, never by a name pattern.
@@ -210,7 +248,8 @@ the exact words to reply with.
   no longer registered worktrees. The two exceptions are in "Own judgement".
 - Changing a privacy, security or power setting.
 - Anything that stops, restarts or reconfigures one of the owner's installed
-  apps, a macOS service, or a PM2 app that is not a Thingtime development stack.
+  apps, a macOS service (except a stuck one, see "Own judgement"), or a PM2 app
+  that is not a Thingtime development stack.
 
 "Own judgement" covers work that can be undone or that nobody can use. It does
 not cover deleting data for good: name the item, its size and that it cannot be
@@ -281,7 +320,8 @@ it, the four folders held 13.6 GB.
    the 5-hour window, do only light work: free space and worktrees that already
    qualify. At 95 percent, stop until the window resets. The owner set the 95
    percent line on 23 December 2026, as passed on by the project manager.
-3. Run `measure.py` and look at its suspects. Then run `homes.py --lock`. It
+3. Run `measure.py` and look at its suspects, and `lag.py` ("Lag check, every
+   run"). Then run `homes.py --lock`. It
    locks the home of every open chat, so that neither Claude app removes it,
    and it unlocks a home when its chat is archived. Never remove its lock by
    hand to get a worktree deleted.
@@ -330,6 +370,12 @@ removing worktrees.
 ## Lessons
 
 Add an entry when something goes wrong.
+
+- **Load was not what made the mouse lag** (2 January 2027). Moving 35 agent
+  commands to the efficiency cores cut the load from 207 to 53, and the worst
+  mouse delay stayed at 128 to 157 ms. Synergy held up every mouse event with no
+  computer connected. Closing it felt better to the owner for some minutes, then
+  the lag was back: one good minute proves nothing.
 
 - **Each Claude app removes the other app's folders** (24 December 2026). Every
   30 minutes, an app removes worktrees in `.claude/worktrees` that a Claude app

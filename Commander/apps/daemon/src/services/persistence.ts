@@ -64,6 +64,7 @@ function normalizedSettings(settings: Partial<CommanderSettings> | undefined): C
       settings?.useCustomWindowResizeHandling,
     ),
     windowPinning: normalizeWindowPinningSettings(settings?.windowPinning),
+    searchApplicationMenus: settings?.searchApplicationMenus !== false,
     indexing: normalizeIndexingSettings(settings?.indexing, currentPlatform()),
     thingtimeCustomEnvironments: normalizeCommanderThingtimeCustomEnvironments(
       settings?.thingtimeCustomEnvironments,

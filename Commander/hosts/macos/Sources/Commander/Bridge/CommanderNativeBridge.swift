@@ -271,6 +271,15 @@ final class CommanderNativeBridge: NSObject, WKScriptMessageHandler, UNUserNotif
           throw BridgeError.invalidApplicationControl
         }
         result = try unresponsiveApplicationController.perform(pid: pid, action: action)
+      case "application.chooseMenuItem":
+        guard let pid = request.params?["pid"]?.pid,
+              let bundlePath = request.params?["bundlePath"]?.string,
+              let menuPath = request.params?["menuPath"]?.array?.compactMap(\.string),
+              menuPath.count > 1 else { throw BridgeError.missing("menu item") }
+        // Order out without returning focus: the chosen app comes forward next.
+        hideLauncher()
+        try await ApplicationMenuReader.choose(menuPath, pid: pid, bundlePath: bundlePath)
+        result = ["chosen": true]
       case "application.pasteTarget":
         result = pasteTargetName().map { ["name": $0] } ?? [:]
       case "filesystem.reveal":
