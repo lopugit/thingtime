@@ -382,29 +382,30 @@ export const navigationEntries: DesignSystemEntry[] = [
 	},
 	{
 		slug: 'segmented-tabs',
-		title: 'Segmented tabs',
+		title: 'Settings tab bar',
 		status: 'Adopted',
 		summary:
-			'The Admin tab bar: stock Chakra Tabs (variant="unstyled") wearing the Quiet segmented recipes. The bar is a wash track with 8px corners and each tab a 6px segment; the chosen tab is a card-colour fill in ink. It wraps to extra rows on a narrow screen and stays a tidy block.',
+			'The one tab bar of every settings page: a person’s Settings, its popup, and Admin (the settings of the platform account). A wash track with 8px corners; each tab is a 6px segment and a link; the chosen tab is a card-colour fill in ink. It wraps to extra rows on a narrow screen and stays a tidy block.',
 		notes:
-			'Used by AdminDashboard.tsx for the tabs listed in adminRoutesCore.ts, with isLazy + lazyBehavior="keepMounted" so heavy panels mount once. Do not give a wrapping bar a pill radius: across several rows it draws a blob. The recipes live in theme/quiet.ts, so nothing here is a local style.',
+			'SettingsTabBar and SettingsFrame live in Settings/SettingsFrame.tsx. SettingsPage draws both scopes; the tabs it passes are the only difference. The Builder settings pages (schemas/thingtimeApp/settingsPageComponents.ts) draw the same bar from the same recipes. Do not give a wrapping bar a pill radius: across several rows it draws a blob.',
 		anatomy: [
-			'Bar — TabList: quietStyle("segmented") plus flex-wrap. Wash track, 2px padding, 2px gap, --tt-radius-sm.',
-			'Tab — quietSx("segment") plus white-space nowrap: 28px tall, 10px side padding, --tt-radius-xs, text colour at weight 500.',
+			'Frame — SettingsFrame: the account the settings belong to (mono eyebrow), a title in ink, and an optional action on the right.',
+			'Bar — a nav with an aria-label: quietStyle("segmented") plus flex-wrap. Wash track, 2px padding, 2px gap, --tt-radius-sm.',
+			'Tab — a link: quietSx("segment") plus white-space nowrap. 28px tall, 10px side padding, --tt-radius-xs, text colour at weight 500.',
 			'Hover — text sharpens to ink; no background change.',
-			'Chosen — _selected is quietStyle("segmentOn"): card-colour fill and ink text.',
-			'Behaviour — stock Chakra Tabs: roving focus, arrow keys, tablist/tab/tabpanel roles, and the visible focus outline from the recipe.',
-			'Panels — TabPanel px={0}: content lines up with the page column.'
+			'Chosen — aria-current="page" takes quietStyle("segmentOn"): card-colour fill and ink text.',
+			'Keyboard — Tab moves between the links; each keeps the visible focus outline from the recipe.'
 		],
 		stories: segmentedTabsStories,
 		propTables: [
 			{
-				title: 'Recipes (theme/quiet.ts)',
-				source: 'remix/app/theme/quiet.ts',
+				title: 'SettingsTabBar',
+				source: 'remix/app/components/Settings/SettingsFrame.tsx',
 				rows: [
-					{ name: 'segmented', type: 'TabList sx', description: 'The wash track. Add flex-wrap so a crowded bar wraps instead of scrolling.' },
-					{ name: 'segment', type: 'Tab sx', description: 'A resting tab, with its hover, focus and disabled states.' },
-					{ name: 'segmentOn', type: 'Tab _selected', description: 'The chosen tab: card-colour fill in ink.' }
+					{ name: 'label', type: 'string', description: 'The name of the nav landmark, such as "Settings categories".' },
+					{ name: 'tabs', type: '{ id, label, href }[]', description: 'The tabs, in order. Each href is the tab’s own address.' },
+					{ name: 'current', type: 'string', description: 'The id of the chosen tab.' },
+					{ name: 'onSelect', type: '(id) => void', description: 'Called on a plain click. A modified click follows the link instead.' }
 				]
 			}
 		],
@@ -449,8 +450,8 @@ export const navigationEntries: DesignSystemEntry[] = [
 			{ token: '--tt-font-mono', usedFor: 'Segment labels (12px, 600)', preview: 'font' }
 		],
 		adoption: [
-			'Done — the Admin dashboard runs its tabs on the shared Quiet recipes with keepMounted lazy panels.',
-			'Next — another tab bar uses the same three recipes; it does not copy a local style object.'
+			'Done — Settings, its popup and Admin all draw SettingsTabBar.',
+			'Next — another page with tabs uses SettingsTabBar; it does not copy a local style object.'
 		]
 	}
 ];

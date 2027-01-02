@@ -1,3 +1,6 @@
+// Admin is the settings page of the platform account. A fork names its own here.
+export const PLATFORM_ACCOUNT = 'thingtime';
+
 // One tab per job an admin comes to do. Every section lives on one tab only.
 export const ADMIN_TABS = [
   { slug: 'users', label: 'Users' },

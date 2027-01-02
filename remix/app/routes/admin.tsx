@@ -1,5 +1,5 @@
-import { AdminDashboard } from '~/components/Admin/AdminDashboard';
+import { SettingsPage } from '~/components/Settings/SettingsPage';
 
 export default function AdminRoute() {
-  return <AdminDashboard />;
+  return <SettingsPage scope="platform" />;
 }

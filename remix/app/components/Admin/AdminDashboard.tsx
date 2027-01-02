@@ -11,12 +11,7 @@ import {
   MenuItem,
   MenuList,
   Spinner,
-  Tab,
-  TabList,
-  TabPanel,
-  TabPanels,
   Table,
-  Tabs,
   Tbody,
   Td,
   Text,
@@ -33,6 +28,7 @@ import { JobScheduleSettings } from './JobScheduleSettings';
 import { PlatformReportingSettings } from './PlatformReportingSettings';
 import { SystemEnvironment } from './SystemEnvironment';
 import { AdminAccessSettings, AdminAiSettings } from '~/components/Admin/AdminPanel';
+import { SettingsFrame, SettingsTabBar } from '~/components/Settings/SettingsFrame';
 import { SettingsSection } from '~/components/Settings/SettingsSection';
 import { CIControlDashboard } from '~/components/Admin/CIControl/CIControlDashboard';
 import { IntegrationManager } from '~/components/Admin/IntegrationManager';
@@ -43,7 +39,7 @@ import { SubscriptionEditorModal } from '~/components/Admin/SubscriptionEditorMo
 import { TierManager } from '~/components/Admin/TierManager';
 import { loadCompleteAdminSnapshot, type CompleteAdminSnapshot } from '~/components/Admin/adminDirectoryClient';
 import type { AdminRowField } from '~/components/Admin/adminRowQuery';
-import { ADMIN_TABS, adminMovedPath, adminTabHasItems, adminTabIndex, adminTabPath, type AdminTabSlug } from '~/components/Admin/adminRoutesCore';
+import { ADMIN_TABS, PLATFORM_ACCOUNT, adminMovedPath, adminTabHasItems, adminTabIndex, adminTabPath, type AdminTabSlug } from '~/components/Admin/adminRoutesCore';
 import {
 	exactByteLabel,
 	storageProjectionTitle,
@@ -52,12 +48,10 @@ import {
 } from '~/components/Admin/adminStorageProjection';
 import { formatBytes } from '~/components/Apps/ConnectedAppsSection';
 import { TIER_ALLOWANCE_FIELDS, TIER_ALLOWANCE_META } from '~/api/utils/subscriptions/tierCatalog';
-import { PageHeader, PageShell } from '~/components/Layout/PageShell';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { CARD_STYLES } from '~/theme/card';
-import { quietSx, quietStyle } from '~/theme/quiet';
 import { AutomationSwitchesSettings } from './AutomationSwitchesSettings';
 // The marketing publishing panel imports the 1,600-page marketing catalog;
 // keep it out of the admin chunk until the tab is actually opened.
@@ -194,8 +188,6 @@ const STORAGE_CHIP_TONES: Record<string, ChipTone> = {
   red: 'danger'
 };
 
-// Segmented-control tabs: pill row on --tt-surface-alt, selected segment
-// lifted onto the card surface. Behavior stays Chakra Tabs (unstyled).
 const StorageUsage = ({ storage }: { storage: AdminStorageProjection | null | undefined }) => {
 	const state = storageStatusPresentation(storage);
 	const usageCanBeTrusted = !!storage && storage.status !== 'unavailable' && storage.usedBytes !== null;
@@ -958,6 +950,9 @@ export const AdminDashboard = () => {
   const { section, item } = useParams();
 	const { hash } = useLocation();
 	const selectedTabIndex = adminTabIndex(section);
+	const active = ADMIN_TABS[selectedTabIndex ?? 0].slug;
+	const [opened, setOpened] = React.useState<ReadonlySet<AdminTabSlug>>(() => new Set([active]));
+	React.useEffect(() => setOpened((previous) => (previous.has(active) ? previous : new Set(previous).add(active))), [active]);
 
   React.useEffect(() => {
     const moved = adminMovedPath(section, hash);
@@ -1032,31 +1027,28 @@ export const AdminDashboard = () => {
   };
 
   return (
-    <PageShell width={1280}>
-      <PageHeader eyebrow="Thingtime" title="Admin" variant="ink" />
-      <Tabs
-        variant="unstyled"
-        size="sm"
-        isLazy
-        lazyBehavior="keepMounted"
-        index={selectedTabIndex ?? 0}
-        onChange={(index) => navigate(adminTabPath(index))}
-      >
-        <TabList sx={quietStyle('segmented', { 'flex-wrap': 'wrap' })}>
-          {ADMIN_TABS.map((tab) => (
-            <Tab key={tab.slug} as={RouterLink} to={`/admin/${tab.slug}`} sx={quietSx('segment', { 'white-space': 'nowrap' })} _selected={quietStyle('segmentOn')}>
-              {tab.label}
-            </Tab>
-          ))}
-        </TabList>
-        <TabPanels>
-          {ADMIN_TABS.map((tab) => (
-            <TabPanel key={tab.slug} px={0}>
-              {panels[tab.slug]}
-            </TabPanel>
-          ))}
-        </TabPanels>
-      </Tabs>
-    </PageShell>
+    <SettingsFrame
+      account={`@${PLATFORM_ACCOUNT}`}
+      title="Admin settings"
+      width={1280}
+      after={
+        <Button as={RouterLink} to="/settings" variant="ghost">
+          Your settings
+        </Button>
+      }
+    >
+      <SettingsTabBar
+        label="Admin settings"
+        tabs={ADMIN_TABS.map((tab) => ({ id: tab.slug, label: tab.label, href: `/admin/${tab.slug}` }))}
+        current={active}
+        onSelect={(slug) => navigate(`/admin/${slug}`)}
+      />
+      {/* A tab's panel mounts when first opened and then stays, so going back keeps its state. */}
+      {ADMIN_TABS.filter((tab) => opened.has(tab.slug) || tab.slug === active).map((tab) => (
+        <Box as="section" key={tab.slug} aria-label={`${tab.label} settings`} hidden={tab.slug !== active} minW={0}>
+          {panels[tab.slug]}
+        </Box>
+      ))}
+    </SettingsFrame>
   );
 };

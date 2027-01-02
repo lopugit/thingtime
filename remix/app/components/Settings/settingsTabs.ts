@@ -30,4 +30,6 @@ export function resolveSettingsTab(value?: string | null, hash = ''): SettingsTa
 	if (hash === '#lopu-accounts' || hash === '#lopu-base-prompt') return 'admin';
 	return 'profile';
 }
-export const settingsTabHref = (tab: SettingsTab) => `/settings/${tab}`;
+// Admin is not a category of a person's settings: it is the settings page of
+// the platform account, so its tab leads there.
+export const settingsTabHref = (tab: SettingsTab) => (tab === 'admin' ? '/admin' : `/settings/${tab}`);

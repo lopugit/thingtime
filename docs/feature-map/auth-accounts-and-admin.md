@@ -944,6 +944,13 @@ is on one tab only:
   Both tabs read through `useAdminIntegrations.ts`.
 - **AI**, **Access**: `AdminAiSettings` and `AdminAccessSettings` in
   `AdminPanel.tsx`.
-- Settings → Admin is `AdminLink.tsx`, a link to `/admin`.
+- Settings and Admin are one page: `Settings/SettingsPage.tsx` takes a scope.
+  `account` is the signed-in person's settings; `platform` is the settings of
+  the platform account (`PLATFORM_ACCOUNT` in `adminRoutesCore.ts`), which is
+  Admin. Both use `Settings/SettingsFrame.tsx` (`SettingsFrame` for the header,
+  `SettingsTabBar` for the tabs). The Builder settings pages
+  (`schemas/thingtimeApp/settingsPageComponents.ts`) draw the same bar from the
+  same `QUIET` recipes. The Admin tab of Settings is a link to `/admin`
+  (`settingsTabHref`).
 
 Tests: `npm --prefix remix run test:admin-integrations`.

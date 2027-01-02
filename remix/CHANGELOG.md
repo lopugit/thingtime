@@ -19,9 +19,13 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   variables. Integrations keeps allowed endpoints and recent calls. AI joins AI
   keys, models and Lopu accounts. Deploys joins deploy targets, preview clean-up
   and CI. Automation gains scheduled jobs and run reports, which were only in
-  Settings → Admin; that page is now a link to `/admin`. Older `/admin/<tab>`
-  addresses redirect. The tab bar uses the Quiet segmented recipe, so it no
-  longer draws a pill-shaped blob when it wraps. `api.admin-integrations` 1.1.0
+  Settings → Admin. Older `/admin/<tab>` addresses redirect. **Settings and
+  Admin are now one settings page** (`SettingsPage`, `SettingsFrame`): a
+  person's settings show their handle, and Admin shows `@thingtime`, the
+  platform account whose settings administrators change. Both draw the same
+  segmented tab bar, in the page, the popup and Builder Thingtime, so it no
+  longer draws a pill-shaped blob when it wraps. The Admin tab of Settings,
+  `/settings/admin` and `?settings=admin` open `/admin`. `api.admin-integrations` 1.1.0
   adds `replace-secret` and refuses a second secret with a saved name. The
   capability list now reports `api.auth-account-hints` and
   `api.auth-account-hints-resolve` as 1.1.0. — Claude (AI)

@@ -9,6 +9,10 @@ test('every category has a unique reloadable URL; profile is default', () => {
 	assert.equal(new Set(links).size, SETTINGS_TABS.length);
 	for (const tab of SETTINGS_TABS) assert.equal(resolveSettingsTab(settingsTabHref(tab.id).split('/').pop()), tab.id);
 });
+test('the Admin tab leads to the platform account’s settings page', () => {
+	assert.equal(settingsTabHref('admin'), '/admin');
+	for (const tab of SETTINGS_TABS) if (tab.id !== 'admin') assert.equal(settingsTabHref(tab.id), `/settings/${tab.id}`);
+});
 test('existing section bookmarks select the section’s category', () => {
 	assert.equal(resolveSettingsTab(null, '#ai-waterfalls'), 'ai-waterfalls');
 	assert.equal(resolveSettingsTab(null, '#secure-vault'), 'security');
