@@ -87,14 +87,12 @@ whenever you run in the future please ❤️". Do not wait for a complaint.
 3. Look at an app that holds up the mouse first. macOS waits for its answer to
    each movement, so a slow one is felt even when the CPU is half idle. Check
    whether it is in use, its priority, and its own log for "disabled by timeout".
-4. Changes this role makes alone: lower the priority of agent commands
-   (`taskpolicy -b -p <pid>`, back with `-B`) and restart a stuck service as
-   described in "Own judgement". Quitting one of the owner's apps needs a yes.
+4. This role restarts a stuck service alone, as described in "Own judgement". Quitting one of the owner's apps needs a yes.
    Ask with the evidence and the exact name.
-5. Agent work runs on the efficiency cores (owner, 2 January 2027; the rule is in
-   the global `AI_ALL.md`). Each run, lower what still runs without it with
-   `python3 ~/.local/state/device-manager/tools/calm.py on`. Do not lower it for
-   a test of the lag only and then put it back.
+5. Agent work runs at utility priority (owner, 2 January 2027: "Use low
+   priority"; the rule is in the global `AI_ALL.md`). Look for agent commands at
+   priority 31 or more and name the chat that starts them. Do not use
+   `taskpolicy -b`: a 0.7 second job took 154 seconds with it.
 6. Say "likely" until the numbers after the change show it.
 
 ## Thresholds
