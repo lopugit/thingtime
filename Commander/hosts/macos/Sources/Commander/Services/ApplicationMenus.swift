@@ -14,7 +14,7 @@ enum ApplicationMenuReader {
   // Limit: English titles only, for apps whose menus carry no identifiers.
   // Use identifiers instead if other languages need the same filtering.
   private static let skippedMenus: Set<String> = [
-    "Apple", "Services", "Open Recent", "Recent Items", "History", "Bookmarks", "Favorites", "Favourites",
+    "Apple", "Services", "History", "Bookmarks", "Favorites", "Favourites",
   ]
 
   static func read(pid: pid_t) -> [[String]] {
@@ -25,7 +25,9 @@ enum ApplicationMenuReader {
   }
 
   static func isSearchable(title: String, identifier: String?) -> Bool {
-    !title.isEmpty && !skippedMenus.contains(title) && !dynamicItemIdentifiers.contains(identifier ?? "")
+    // Recent Folders, Recent Items, Recently Closed, Open Recent and so on.
+    !title.isEmpty && !title.hasPrefix("Recent") && !title.hasPrefix("Open Recent")
+      && !skippedMenus.contains(title) && !dynamicItemIdentifiers.contains(identifier ?? "")
   }
 
   @MainActor

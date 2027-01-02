@@ -8,6 +8,8 @@ final class ApplicationMenusTests: XCTestCase {
     XCTAssertFalse(ApplicationMenuReader.isSearchable(title: "", identifier: nil))
     XCTAssertFalse(ApplicationMenuReader.isSearchable(title: "Private.pdf", identifier: "makeKeyAndOrderFront:"))
     XCTAssertFalse(ApplicationMenuReader.isSearchable(title: "Private.pdf", identifier: "_openRecentDocument:"))
-    XCTAssertFalse(ApplicationMenuReader.isSearchable(title: "History", identifier: nil))
+    for title in ["History", "Open Recent", "Recent Folders", "Recent Items", "Recently Closed"] {
+      XCTAssertFalse(ApplicationMenuReader.isSearchable(title: title, identifier: nil), title)
+    }
   }
 }
