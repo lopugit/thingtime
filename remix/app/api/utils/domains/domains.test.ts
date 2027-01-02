@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 
-import { deleteDnsRecord, domainDependencies, readDomain, saveDnsRecord } from './domains';
+import { deleteDnsRecord, domainDependencies, readDomain, readProvider, saveDnsRecord } from './domains';
 
 const ada = { id: 'owner-ada', username: 'Ada' };
 const bob = { id: 'owner-bob', username: 'bob' };
@@ -159,4 +159,14 @@ test('a username that cannot be a web address has no domain', async () => {
 	const view = await readDomain({ id: 'x', username: '-x-' }, deps);
 	assert.equal(view.ok && view.domain, null);
 	await refused(saveDnsRecord({ id: 'x', username: '-x-' }, api, deps), 400, /username/);
+});
+
+test('the token comes from the platform vault, and a missing or blank one means not set up', async () => {
+	const labels: string[] = [];
+	const provider = await readProvider(async (label) => { labels.push(label); return ' test-token\n'; });
+	assert.deepEqual(labels, ['domains-cloudflare-dns']);
+	assert.equal(provider?.apiToken, 'test-token');
+	assert.match(provider!.zoneId, /^[0-9a-f]{32}$/);
+	assert.equal(await readProvider(async () => null), null);
+	assert.equal(await readProvider(async () => ' '), null);
 });
