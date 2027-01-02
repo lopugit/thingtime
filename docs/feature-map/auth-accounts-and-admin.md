@@ -141,7 +141,8 @@ tries the exact username first (`resolveLoginAccount` in `loginUser.ts`).
 
 - Server: `api/utils/domains/{dnsRecords,domains}.ts`, one protected
   `user-domain` Thing per account (`storageClass: 'control'`), records in
-  Cloudflare through the platform credential `Cloudflare DNS`.
+  Cloudflare. The API token is the integration vault secret
+  `domains-cloudflare-dns`, never an AI platform credential: CI can fetch those.
 - Plan quota: `dnsRecords` in `api/utils/subscriptions/tierCatalog.ts`.
 - UI: `components/Settings/DomainSettings.tsx` over the editable block document
   `domainBlocks.ts`; display state is `domainScope.ts`.

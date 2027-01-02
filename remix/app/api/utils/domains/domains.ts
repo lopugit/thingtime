@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { COLLECTION_SCHEMA_VERSIONS } from '~/schemas/registry';
 import { USER_DOMAIN } from '~/utils/thingtimeHosts';
 import { toBin } from '../auth/binary';
-import { readServerCredential } from '../ciControl/credentialVault';
+import { readAdminAutomationSecret } from '../admin/integrations';
 import { getHomeThingsCollection } from '../mongodb/collections';
 import { getSubscription } from '../subscriptions/subscriptions';
 import { optionalTierQuota } from '../subscriptions/tierCatalog';
@@ -21,8 +21,13 @@ import { domainLabelForUsername, parseDnsRecord, publicDnsRecord, type DnsRecord
 // and `ownedRecord` reads a record back before it is changed or deleted.
 
 export const USER_DOMAIN_THINGTIME = 'user-domain';
-/** Admin → Platform credentials. Value: {"apiToken":"…","zoneId":"…"}. */
-export const DNS_CREDENTIAL_PLATFORM = 'Cloudflare DNS';
+/**
+ * Admin → Platform → Encrypted secrets. The value is the API token alone. It must
+ * not go in the AI platform credentials: CI can fetch any entry of that list.
+ */
+export const DNS_TOKEN_LABEL = 'domains-cloudflare-dns';
+/** Cloudflare's public id for the zone that holds USER_DOMAIN. A fork changes both. */
+export const DNS_ZONE_ID = 'a7f85e768b261bc6e70dde38645bb626';
 
 const CLOUDFLARE_API = 'https://api.cloudflare.com/client/v4';
 const PAGE_SIZE = 500;
@@ -36,23 +41,14 @@ const UNAVAILABLE = 'Domains are not set up on this Thingtime server yet.';
 export type DomainOwner = { id: string; username: string };
 type Provider = { apiToken: string; zoneId: string };
 
-const readProvider = async (): Promise<Provider | null> => {
-	const raw = await readServerCredential(DNS_CREDENTIAL_PLATFORM);
-	if (raw === null) return null;
-	let value: any;
-	try {
-		value = JSON.parse(raw);
-	} catch {
-		value = null;
-	}
-	// A broken entry is an operator's mistake; the message must not repeat it.
-	if (typeof value?.apiToken !== 'string' || !value.apiToken || !ID.test(value?.zoneId)) throw new Error('The Cloudflare DNS credential is not valid.');
-	return { apiToken: value.apiToken, zoneId: value.zoneId };
+export const readProvider = async (read = readAdminAutomationSecret): Promise<Provider | null> => {
+	const apiToken = (await read(DNS_TOKEN_LABEL))?.trim();
+	return apiToken ? { apiToken, zoneId: DNS_ZONE_ID } : null;
 };
 
 export const domainDependencies = {
 	things: getHomeThingsCollection,
-	provider: readProvider,
+	provider: () => readProvider(),
 	allowance: async (ownerId: string) => {
 		const subscription = await getSubscription('user', ownerId);
 		return optionalTierQuota(subscription.tier, subscription.effective, 'dnsRecords');
