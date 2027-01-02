@@ -335,6 +335,20 @@ remain explicitly unmeasured until a complete current snapshot is committed. A k
 never uses this legacy fallback. During this transition a result page can contain fewer items after ineligible old
 candidates are removed; it does not scan the whole index to refill the page.
 
+### Places inside apps
+
+Commander finds in-app destinations from two sources that macOS provides:
+
+- **System Settings** (`apps/daemon/src/services/systemSettings.ts`): each settings extension lists its page, its
+  sub-pages and their search words. The daemon reads them at launch and opens them with `x-apple.systempreferences:`.
+  `macosSystem.ts` keeps the hand-written entries, which have stable IDs for shortcuts and better search words.
+- **App menus** (`hosts/macos/Sources/Commander/Services/ApplicationMenus.swift`): the host reads the menu bar of each
+  open app through Accessibility, at launch and when the user switches to an app, and sends it to the daemon. The
+  list stays in memory and out of the search cache. Open windows, recent documents and browser history are skipped.
+
+Apps register a link scheme (such as `notes:`) with macOS but not the links it accepts, so deep links of other apps
+cannot be listed automatically.
+
 For unsigned iteration alongside the installed app:
 
 ```bash

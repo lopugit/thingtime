@@ -12,6 +12,7 @@ import {
   FileStack,
   FolderOpen,
   GripVertical,
+  PanelTop,
   TerminalSquare,
   Trash2,
 } from 'lucide-react';
@@ -161,6 +162,36 @@ export function SearchPreferencesSettings({
             );
           })}
         </div>
+      </div>
+
+      <div className="search-preference-section">
+        <header>
+          <span className="search-preference-icon">
+            <PanelTop />
+          </span>
+          <div>
+            <h3>App Menus</h3>
+            <p>
+              Find menu items of the apps that are open, and choose them from Commander. Needs Accessibility
+              permission on a Mac. The list stays in memory; only items you choose are kept in recent
+              searches.
+            </p>
+          </div>
+          <label className="toggle-row">
+            <input
+              type="checkbox"
+              aria-label="Search the menus of open apps"
+              checked={settings.searchApplicationMenus}
+              onChange={(event) =>
+                onChange({ ...settings, searchApplicationMenus: event.currentTarget.checked })
+              }
+            />
+            <span className="toggle-box" aria-hidden="true">
+              {settings.searchApplicationMenus ? '✓' : ''}
+            </span>
+            <span>Enabled</span>
+          </label>
+        </header>
       </div>
 
       <div className="search-preference-section search-cache-settings">
