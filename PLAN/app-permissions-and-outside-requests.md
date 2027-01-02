@@ -1,13 +1,13 @@
 # App permissions and outside requests
 
-Status: proposed, 2 January 2027. Nothing is built. Lead Engineer 2 read it on 2 January 2027; its nine changes are in. Lead Engineer 1 has not read it yet. Evidence and the owner's words: [note](../NOTES/app-permissions-and-outside-requests-2027-01-02.md). Checklist: [59](../TODO/claude-todo/59-app-permissions-and-outside-requests.md).
+Status: proposed, 2 January 2027. Nothing is built. Lead Engineer 2 read it on 2 January 2027; its nine changes are in. Lead Engineer 1 read it at `4751585125` on 2 January 2027; its sixteen findings are in. Evidence and the owner's words: [note](../NOTES/app-permissions-and-outside-requests-2027-01-02.md). Checklist: [59](../TODO/claude-todo/59-app-permissions-and-outside-requests.md).
 It builds on [Run grants, per-item sharing and roles](run-grants-and-item-sharing.md) and changes nothing in it.
 Line numbers were read at `89aca78b5e`; check them again before building. Paths are under `remix/app/`, and these short names are used:
 `registry` = `schemas/registry.ts`, `execute` = `api/utils/actions/execute.ts`, `consent` = `api/utils/things/appConsent.ts`, `table` = `api/utils/auth/permissions.ts`, `net` = `api/utils/lopu/network.server.ts`.
 
 **Outcome.** An app author adds an outside service by saving Actions, with no change to Thingtime's code. A person sees what an app asks for the first time they open it, ticks what they allow, and can change it later. The same request step runs in the browser and on the server. A key stays in the Vault and is used only for the app and the address its owner allowed.
 
-**Non-goals.** No step that runs author code. No provider list in code. No change to what existing tokens, connected apps, audiences, run grants or agreements mean. No request to a private network address. No second permissions list.
+**Non-goals.** No step that runs author code. No provider list in code. No change to what existing tokens, connected apps, audiences, run grants or agreements mean. No request from the server to a private network address. No second permissions list.
 
 **Both Lead Engineer chats read this plan before any code lands.** Each milestone is its own pull request with its own security review.
 
@@ -15,12 +15,13 @@ Line numbers were read at `89aca78b5e`; check them again before building. Paths 
 
 The server works out what an app asks for. The page never supplies it.
 
-- **App root.** `appRootOf` (`consent:36-39`): the top-level folder when it is a Builder app, otherwise the page itself. For a run that starts without a page, the root is derived from the Action in the same way.
+- **App root.** `appRootOf` (`consent:36-39`): the top-level folder when it is a Builder app, otherwise the page itself.
+- **Which root a run uses.** The app of the opened page, or the app of the Action when there is no page. Child runs keep that root. A caller names the page, so the name is only a claim: the server derives the root from it and then refuses an Action that is not in that root's own computed list. An Action saved in another app and used on this page is therefore ticked and checked under this page's app.
 - **Sources.** The stored dependencies of the root's pages (`resolveCompositionFromRoot`) and the Actions inside the app folder. Both are needed, as in section C of the run grants plan.
 - **What is read from each Action.** Its outside request steps (method, origin, literal path prefix, where it may run), the key slots those steps name, the data rules it declares, and the Action itself as something to run.
 - **The list is a projection, not a saved Thing.** It is computed from saved content, so it cannot drift from what runs. An author who changes an Action changes the list.
 
-`GET /api/v1/things/app-permissions?root=<id>` returns the list, the person's current ticks and a revision. `POST` the same path with `{ root, expectedRevision, changes }` applies ticks in one transaction; a stale revision changes nothing and answers 409. Account sessions only. New feature `api.things-app-permissions` 1.0.0.
+`GET /api/v1/things/app-permissions?root=<id>` returns the list, the person's current ticks and a revision. `POST` the same path with `{ root, expectedRevision, changes }` applies ticks in one transaction; a stale revision changes nothing and answers 409. Account sessions only: the route itself refuses a token, another origin and a request that a program sent (`writtenByProgram()`), because the list of decisions an Action cannot send is checked only in the browser runtime. New feature `api.things-app-permissions` 1.0.0.
 
 ## B. Grants
 
@@ -31,11 +32,12 @@ shareId: acl-entry:<len>:<rootId>:app-grant:<permission>:<sha256(item)>:<personI
 crystal: { family: 'app-grant', permission: <id from the table>, item: { … }, appOwnerId }
 ```
 
-- **Item shapes.** Endpoint: `{ method, origin, path, from: 'browser' | 'server' }`. Key: `{ slot, credentialId, origin }`. Data: a rule as in `runScope.ts` (`schemaId`, `folderId`, `ids`, `fields`). Run: `{ actionId }`.
+- **Item shapes.** Endpoint: `{ method, origin, path, from: 'browser' | 'server' }`. Key: `{ slot, origin }`, with the chosen `credentialId` in the crystal beside it. Data: a rule as in `runScope.ts` (`schemaId`, `folderId`, `ids`, `fields`). Run: `{ actionId }`.
+- **One key per slot and origin.** The id of a key row hashes slot and origin only, which is all a run knows. When the person picks another Vault entry for the same slot and origin, the row is replaced, not added.
 - **Exact.** A row allows its item and nothing else. There is no wildcard host and no parent permission. `path` ends in `*` only where the step has a computed part after a literal prefix.
-- **Lookup.** The run path reads one row by its id. No new index is expected; confirm with `explain` before building, as the repository's index rules require.
-- **Not bound to a program hash.** A grant covers an address, not what is sent to it. What is sent is covered by the approval of content (`contentApproval.ts`, 409 `review_needed`), and that approval is the gate of every outside step, also in the person's own app: an Action that a collaborator, a token, a connected app or an agent wrote or changed sends nothing outside until the person who ticked has approved that content. An app that asks for a new item has no row for it, so the person is asked about that item only.
-- **Withdrawal.** Unticking deletes the row; the next step that needs it is refused. Deleting the app removes the rows with it, as for agreements. Forks and copies carry no rows.
+- **Lookup.** The run path reads one row by its id and also matches owner, kind, family and `appOwnerId`, as `consentRow` does. An id alone is not proof. No new index is expected; confirm with `explain` before building, as the repository's index rules require.
+- **Not bound to a program hash.** A grant covers an address, not what is sent to it. What is sent is covered by an approval, and the rule for an outside step is stricter than for other steps: **the content must have been last saved or approved from an account session of the person who ticked.** This holds in the person's own app too. The approval row keeps a second hash for it, set only by a save from that session or by a press of Approve, and only the outside step checks it (`contentApproval.ts`; a refusal is 409 `review_needed`). Consequence: after an app's content arrives in any other way, its owner approves it once before its outside steps work. An app that asks for a new item has no row for it, so the person is asked about that item only.
+- **Withdrawal.** Unticking deletes the row; the next step that needs it is refused. Deleting the app removes the rows with it, as for agreements. Forks and copies carry no rows. A page can move to another app, and a folder can stop being an app: withdrawal reuses what `setAppConsent` does (`consent:55-64`), so a later move cannot bring a withdrawn tick back into force. `accessRowsOf` lists `app-grant` beside `consent` by M7 at the latest.
 - **Nobody else reads them.** Generic reads refuse the kind, and exports leave it out, as today.
 
 ## C. The permissions table
@@ -64,7 +66,7 @@ Every tick box of the prompt is a row of `table`, in a new column `prompt`. Rows
 - **When.** The first time a person opens an app that asks for something they have not decided. It lists only undecided items. "Not now" opens the app with those parts off; a control that needs one says which tick is missing and opens the same sheet.
 - **Where later.** One row in the app's menu, "What this app can do", opens the same sheet with every item and its state.
 - **Layout.** One sheet, Quiet surfaces: a small label per group (Addresses, Keys, Your data, Actions), one row per item with a tick box, one primary button. No box inside the sheet, no radio buttons.
-- **Words per group.** Each group has one plain sentence about what ticking means. For addresses: "The app can send what you type and what it can read to this address." For a browser address: "The service sees your internet address." For a key: "Thingtime sends this key to <address>. Tick it only for the service the key belongs to." For reading a key: "Every part of this app can then read the key, and so can any address the app may call."
+- **Words per group.** Each group has one plain sentence about what ticking means. For addresses: "The app can send what you type and what it can read to this address." For an address that the app loads from without a press: "This app can call it as soon as it opens." For a browser address: "The service sees your internet address." For a key: "Thingtime sends this key to <address>. Tick it only for the service the key belongs to." For reading a key: "Every part of this app can then read the key, and so can any address the app may call." A note beside it says that a key which its provider limits to one website does not work from the browser here, because the request frame sends no website address.
 - **Presets.** "Tick all" and "Untick all" are shortcuts; each box stays editable. "Tick all" never ticks `app.key.read`, because that tick needs a fresh password or passkey for each key.
 - **Drawn by Thingtime.** The sheet is drawn above the app by Thingtime itself, so nothing in the app can cover it, restyle it or press in it.
 - **One writer.** Ticks are saved only by a press of the signed-in person. No Action, token, connected app, agent or page can save one. `/api/v1/things/app-permissions` joins the decisions that an Action cannot send (`refusedActionRequest`, `schemas/browserActions.ts:24-30`).
@@ -79,31 +81,38 @@ Every tick box of the prompt is a row of `table`, in a new column `prompt`. Rows
   from?: 'browser' | 'server', expect?: 'json' | 'text', onError?: 'continue' }
 ```
 
-- **Address.** HTTPS on port 443, no user info. The origin is literal text. The path is literal up to the first computed part. Query values, header values and the body may be computed from the step scope and are encoded by the runtime.
+- **Address.** HTTPS on port 443, no user info. Thingtime's own hosts (the site, its aliases and the deployment's own host) are refused, so the step cannot reach the API around the rules for `http.request` or start runs in a loop. The origin is literal text. The path is literal up to the first computed part. Query values, header values and the body may be computed from the step scope and are encoded by the runtime.
 - **Computed path parts.** Each is one encoded segment: after decoding it holds no `/`, `?`, `#` and no dot segment. Otherwise the step is refused.
 - **What the grant covers.** Method, the normalised origin and the literal path prefix. The prefix is checked on the normalised address, after the computed parts are in. A step whose address leaves its declared prefix is refused.
-- **Headers.** The author names them. The runtime refuses `host`, `cookie`, `content-length`, `connection`, `transfer-encoding`, every `proxy-*`, `x-forwarded-*` and `x-thingtime-*`. `authorization` is allowed only through `key`.
+- **Headers.** Header names are literal, so the person can see what they allow; only values may be computed, and a value with a line break is refused. The runtime refuses `host`, `cookie`, `content-length`, `connection`, `keep-alive`, `transfer-encoding`, `te`, `trailer`, `upgrade`, `expect`, `accept-encoding` (the transport sets it), `origin`, `referer`, `forwarded`, `via`, `x-real-ip`, every `proxy-*`, `x-forwarded-*` and `x-thingtime-*`, and the method overrides `x-http-method-override`, `x-http-method` and `x-method-override`. `authorization` is allowed only through `key`. `GET` and `HEAD` have no body.
 - **Answer in the scope.** `{ status, ok, contentType, body }`. With `onError: 'continue'` a refused or failed request is recorded as `{ failed: true, status, error }`, as for a Thingtime request today.
 - **Static check at save time.** The registry accepts the step only with a literal origin and rejects it where an Action declares a run kind that refuses it (section G). It has its own capability entry and its own line in the effects summary; it does not reuse the `endpoints` entry of `http.request`, which names a Thingtime feature and version.
 
 **On the server (M1).**
 
-- A shared function carries the transport rules of `net:8-40` and nothing of Lopu's own choices: public addresses only, checked after the name is resolved, the checked address used for the connection, no redirect, no cookie, no Thingtime header. `lopuNetworkRequest` then calls the shared function with its own limits, and its behaviour does not change. The other helpers that send outbound requests move onto the same function in the same pull request, so there is one transport for outbound requests.
-- Size and time come from the Action's own limits (`registry:1685-1697`) and the 285 seconds of a run. These are real constraints of the host and are named as such. There is no extra product cap. The answer is read as a stream inside the Action's result limit. A compressed answer is accepted only with that same limit applied to the size after unpacking.
+- A shared function carries the transport rules of `net:8-40` and nothing of Lopu's own choices: public addresses only, checked with `isPublicUnicastAddress` (`api/utils/network/publicAddress.ts`) after the name is resolved, the checked address used for the connection, no redirect unless the caller allows hops and each hop is checked again, no cookie, no Thingtime header. `lopuNetworkRequest` then calls the shared function with its own limits. The other helpers that send outbound requests move onto it later, one pull request each, because their inputs and results need their own review. The aim is one transport for outbound requests.
+- Outside steps are refused while a custom database is selected, as delegated runs are.
+- Size and time come from the Action's own limits (`registry:1685-1697`) and the 285 seconds of a run. These are real constraints of the host and are named as such. There is no extra product cap. The answer is read as a stream inside the Action's result limit, and it is counted against the run's memory guard while it streams, before it is parsed, because an Action's own limits can be unlimited. A compressed answer is accepted only with the same limits applied to the size after unpacking.
 - **A key that comes back.** Some services repeat the request's address or headers in an answer or an error. The exact key value is removed from the answer's body and headers before the answer enters the step scope. This is best effort, which is why the prompt says where the key goes and does not promise that the app cannot read it.
 - Before each outside step the run checks: an account session, the approval of content, and the grant row for this person, app, permission and endpoint.
-- Rate limit `actions.request`, by `user:<id>` and by `user:<id>:origin:<host>`. Defaults are set after measuring; a provider's own limit is the provider's and is reported in its words.
-- The run record keeps method, origin, the literal path prefix and the status. It never keeps a computed path part, a query, a key, a header value or a body: a computed part can hold what a person typed, and a key can be a query value.
+- Rate limit `actions.request`, by `user:<id>` and by `user:<id>:origin:<host>`, with `failClosed: true`: when the limiter cannot answer, the step is refused. Defaults are set after measuring; a provider's own limit is the provider's and is reported in its words.
+- **The run record.** A run record holds `inputs`, `result`, an error text and a trace. For a run with an outside step:
+  - The trace entry of the step keeps method, origin, the literal path prefix and the status. It never keeps a computed path part, a query, a key, a header value or a body.
+  - `inputs` stay as for every run: they are what the person sent, in the person's own record. A typed address is therefore in `inputs` and nowhere else.
+  - `result` is left out, as for a run with `lookup` today, because a service's answer is not Thingtime's to keep.
+  - Errors from the network have fixed wording. No address, query or key reaches the error text.
+- **No automatic retry.** A run that reached an outside step is not retried by itself. After a lost answer to anything but `GET` or `HEAD`, the error says that the request may have been carried out. Retries that continue from a stored answer would need receipts (`things/requestReceipt.ts`), a mark on the step before it is sent, and a decision on where the answer is kept; that is not part of M1.
 
 **In the browser (M4).**
 
-- The main document keeps its fixed `connect-src`. A request frame with an opaque origin and its own policy (`connect-src https:`, nothing else) sends the request, built like `platformRuntimeCsp` in `remix/scripts/csp.mjs`. It has no cookie, no storage and no access to the page.
-- Only Thingtime's runtime can ask the frame, because a saved page holds no script (`registry:1567-1569`). The runtime checks the grant before it asks. The frame sends with `credentials: 'omit'`, `redirect: 'error'` and no referrer.
+- The main document keeps its fixed `connect-src`. A request frame sends the request. It is a document of its own, served with its own policy header (`connect-src https:`, nothing else) and `sandbox allow-scripts`, built like `platformRuntimeCsp` in `remix/scripts/csp.mjs`. It is not a `srcdoc` frame, which would inherit the main page's policy. It has an opaque origin, so it has no cookie, no storage and no access to the page.
+- The frame accepts a message only from `window.parent` with the site's exact origin, and the runtime hands it one `MessageChannel` port, once. Other frames on the page cannot ask it. The runtime checks the grant before it asks. The frame sends with `credentials: 'omit'`, `redirect: 'error'` and no referrer.
+- **What the browser cannot check.** A page cannot see which address a name resolves to. The runtime refuses literal private addresses and `.local` names. A public name that points at a device on the person's own network is not caught in the browser; that limit is stated in the Builder guide. The frame also sends `Origin: null`, so a key that its provider limits to one website does not work from it.
 - **When the browser is refused.** A step without `from` runs where its Action runs. The runtime may send a step to the server with `POST /api/v1/actions/request`. New feature `api.actions-request` 1.0.0. Its rules:
   - The browser names the step by Action id, step position and the approved revision of the content, and sends the scope values the step needs. It never sends the step or an address. A revision that is not the approved one answers 409.
   - The server rebuilds the request from the saved, approved step, checks `app.request.server` for it, and adds a key only under the same grant rows as a server run.
   - Account session only. The route joins those an Action cannot send, and it counts against the same rate limits as a server run.
-  - **By itself only for `GET` and `HEAD`, or when the preflight failed.** A browser that blocks a cross-origin answer has often already sent the request, so sending a `POST` again from the server would do it twice. Every other method goes to the server only when the author wrote `from: 'server'`.
+  - **By itself only for `GET` and `HEAD`.** A browser that blocks a cross-origin answer has often already sent the request, so sending a `POST` again from the server would do it twice. A page also cannot tell a refused preflight from a blocked answer or a host that is down. Every other method goes to the server only when the author wrote `from: 'server'`.
 - A step with a `key` always goes to the server, unless the person ticked `app.key.read` for that key.
 - `from: 'server'` or `from: 'browser'` pins a step; a pinned browser step never goes to the server.
 
@@ -127,15 +136,17 @@ Every tick box of the prompt is a row of `table`, in a new column `prompt`. Rows
 | An app data run | Refused | Allowed as the visitor; see the condition below |
 | A token or a connected app | Refused | Refused; question 5 |
 | A signed-out visitor | Refused | Refused; question 6 |
-| Page activation (a run because a page opened) | Refused | Refused |
-| A retried run | Only the retry of a run that was allowed, with the same request id; an outside step that already got an answer is not sent again | Same |
+| A run that starts by itself: page activation, or a Component source that loads on open or when an input changes | `GET` and `HEAD` only, with the grant; the prompt says "This app can call it as soon as it opens" | Same |
+| A press on a control | Every method, with the grant | Same |
+| An automatic retry of a run that reached an outside step | Refused; the person runs it again | Same |
 | A scheduled or background run | Refused | Refused |
 | A run that Lopu starts | Refused | Refused |
 | An MCP run or a device run | Refused | Refused |
 | A child run through `actions.invoke` or `each` | Allowed where its parent is allowed | Same |
 
 - **Refused unless listed.** The run path names the kinds that may send an outside step. Every other kind, including one added later, is refused, and a test starts a run of an unlisted kind and expects the refusal.
-- **Child runs.** A child uses the grants of its own app for the same person, and it inherits every refusal of its parent.
+- **Child runs.** A child keeps the root of its parent (section A), uses that root's grants for the same person, and inherits every refusal of its parent.
+- **A method that can change something needs a press.** The server cannot tell a press from a load by what the browser says, so it does not try. It reads from the saved Component how the Action is used. An Action that a page uses for activation, or that a Component uses as a source, sends only `GET` and `HEAD` outside, whichever way the run started. Saving a page or Component that names an Action with another outside method as its activation or source is refused, and the run path checks the same thing again. A changing method therefore runs only from an Action that a control runs.
 
 - The existing lists stay as they are and a test pins each: the shared read-only ops (`sharedCompositionCore.ts:92-93`), the refused ops of a delegated run, `CONFINED_ACTION_OPS` (`registry:6507`).
 - A delegated run never sends an outside request, because it would carry the owner's data out under a visitor's press.
@@ -143,7 +154,7 @@ Every tick box of the prompt is a row of `table`, in a new column `prompt`. Rows
 
 ## H. Providers as saved Things
 
-- **The solver takes a table (M2).** `optimize` accepts `costs: { seconds, meters }`, two square tables in the order of the places. They are validated (square, finite, not negative, one row per place) and counted against the run's memory guard. With a table the local solver is used for every size, and the answer carries no provider. `costSource: 'road' | 'straight'` stays.
+- **The solver takes a table (M2).** `optimize` accepts `costs: { seconds, meters }`, two square tables with one row and one column per stop, in the order of `stops`. They are validated (square, finite, not negative, one row per stop) and counted against the run's memory guard. With a table the local solver is used for every size, and the answer carries no provider. `costSource: 'road' | 'straight'` stays.
 - **Kept from #2025 (M2).** The house number in a match and the straight-line answer marked as storable. Both are general. The `provider` input and `api/utils/maps/providers/` are dropped.
 - **Routes (M3).** Photon, Geoapify and openrouteservice become the owner's private saved Actions with the request step, and the page gets "Where map data comes from". These are saved Things in the owner's account, not source, and are delivered and verified separately from the framework. Before it starts, the Action input and result limits are checked against the owner's real route sizes: a travel-time table for a few hundred places is large, and it passes through an Action result and then into `optimize`.
 - **`lookup` (M8).** Google geocoding is rebuilt as a saved Action. `lookup` and `ACTION_LOOKUP_PROVIDERS` are marked deprecated, keep working for saved Actions that use them, and are removed only after a count on the live database shows none left.
@@ -157,11 +168,12 @@ Every pull request also updates `docs/apiDocs.ts`, the pinned versions in `docs/
 
 For the Action's owner, in their own app.
 
-- Pull request A: one transport for outbound requests. The shared function, with `lopuNetworkRequest` and the other outbound helpers moved onto it. What each helper accepts and returns does not change.
+- Pull request A: the shared transport function, with `lopuNetworkRequest` moved onto it.
+- Pull requests A2 and later: the other outbound helpers, one each, so that there is one transport for outbound requests. The deployment links and the model provider client come first.
 - Pull request B: the `app-grant` family, `/api/v1/things/app-permissions`, the rows `app.request.server` and `app.key.use`, the prompt, `web.request` on the server, key slots, `each.intervalMs`, the rate limit.
 
 **Versions:** new `api.things-app-permissions` 1.0.0; MINOR for `api.actions-run` and `api.webpages-resolve`.
-**Tests:** a step without a grant is refused and sends nothing; a grant for one path does not cover its neighbour or another method; a private, loopback or link-local answer from DNS is refused, also when the name changes its answer between check and connect; a redirect is refused; no cookie and no Thingtime header leaves; user info, another port, and a computed path part with `/`, `?`, `#` or a dot segment are refused, and the prefix is checked after normalising; a key reaches only its origin and appears in no record or log; a service that echoes the request returns an answer without the key; the run record holds no computed path part and no query; a compressed answer larger than the limit after unpacking is refused; an Action that a collaborator, a token, a connected app or an agent changed sends nothing until the person approves it, also in their own app; unticking stops the next step; every other run kind in section G is refused through the real API, and so is a kind that the list does not name; every list that names `http.request` today is pinned and does not accept `web.request`; the permissions-table tests of section C; the prompt at 360, 768, 1280 and 1440 px, light and dark.
+**Tests:** a step without a grant is refused and sends nothing; a grant for one path does not cover its neighbour or another method; a private, loopback or link-local answer from DNS is refused, also when the name changes its answer between check and connect; a redirect is refused; no cookie and no Thingtime header leaves; user info, another port, and a computed path part with `/`, `?`, `#` or a dot segment are refused, and the prefix is checked after normalising; a key reaches only its origin and appears in no record or log; a service that echoes the request returns an answer without the key; the run record holds no query, no key, no answer and no `result`, its trace holds no computed path part, and a network error has fixed wording; a compressed answer larger than the limit after unpacking is refused; an Action whose content was not last saved or approved from the person's own session sends nothing outside, also in their own app; an Action used as a source or for activation sends only `GET` and `HEAD`, a save that names one with another outside method as a source is refused, and the run path refuses it too; an Action saved in another app runs under the opened page's app when that app's list holds it, and is refused when the caller names a page whose list does not; a key row is found by slot and origin and a second key replaces the first; a row with the right id and a wrong owner, kind, family or `appOwnerId` is refused; Thingtime's own hosts, a computed header name, a method override header, a line break in a value and a body on `GET` are refused; the step is refused while a custom database is selected and when the rate limiter cannot answer; an answer larger than the memory guard stops while it streams; a run that reached an outside step is not retried by itself, and a lost answer to a `POST` says that it may have been carried out; `/things/app-permissions` refuses a token, another origin and a request sent by a program; unticking stops the next step; every other run kind in section G is refused through the real API, and so is a kind that the list does not name; every list that names `http.request` today is pinned and does not accept `web.request`; the permissions-table tests of section C; the prompt at 360, 768, 1280 and 1440 px, light and dark.
 **Stop if:** any request leaves without a row; a key can be read back by any path; an existing Action, token or agreement behaves differently; the table test has to be loosened.
 
 ### M2. The solver takes a table
@@ -179,9 +191,9 @@ The owner's private Actions and page pass, on a test stack first, then staging a
 
 The owner asked for requests from the client in his own words. M4 is part of the delivery and not optional; it comes after M1 because the server step is the safer one to build first.
 
-The request frame and its policy, `app.request.browser`, `POST /api/v1/actions/request`, `from`, and `app.key.read`.
+The request frame as a document of its own with its policy header, `app.request.browser`, `POST /api/v1/actions/request`, `from`, and `app.key.read`.
 **Versions:** new `api.actions-request` 1.0.0; MINOR for `api.actions-run`.
-**Tests:** the frame cannot read a cookie, storage or the page; the main document's `connect-src` is unchanged; a refused `GET` reaches the server only with `app.request.server` ticked; a refused `POST` without `from: 'server'` is not sent by the server; the route refuses a step sent by the browser, a revision that is not the approved one (409), a token and an Action as caller; a pinned step does not fall back; "Tick all" leaves `app.key.read` unticked; a key goes to the browser only with `app.key.read`; real browsers against a test server with and without CORS.
+**Tests:** the frame cannot read a cookie, storage or the page; the main document's `connect-src` is unchanged; a refused `GET` reaches the server only with `app.request.server` ticked; a refused `POST` without `from: 'server'` is not sent by the server; the frame ignores a message from another frame and from another origin; literal private addresses and `.local` names are refused in the browser; the route refuses a step sent by the browser, a revision that is not the approved one (409), a token and an Action as caller; a pinned step does not fall back; "Tick all" leaves `app.key.read` unticked; a key goes to the browser only with `app.key.read`; real browsers against a test server with and without CORS.
 **Stop if:** the frame can reach anything of the signed-in session, or author content can ask the frame.
 
 ### M5. Data, paths and running, in the same prompt
@@ -212,16 +224,22 @@ Zero differences for Actions without an outside step. Every refusal is tested at
 
 | Threat | Defence |
 | --- | --- |
-| A request to a private or local address | Public addresses only, checked after the name is resolved, and the checked address is the one connected to |
+| A request from the server to a private or local address | Public addresses only, checked after the name is resolved, and the checked address is the one connected to |
+| A request from the browser to the person's own network | Literal private addresses and `.local` names are refused; the remaining limit is stated in the guide |
+| Another frame asks the request frame | Messages only from the parent with the exact origin, over one port handed once |
 | A redirect to another host | Refused |
 | The person's Thingtime session leaves with a request | The server sends no cookie or token; the frame has an opaque origin and omits credentials |
 | An app sends a key to another address | One key, one origin, in the grant row |
 | Page code reads a key | The server adds it; reading is a separate tick with fresh verification, which "Tick all" never sets |
-| An author, a collaborator, a token or an agent changes an Action after the tick | Approval of content stops every outside step until the person who ticked approves |
+| An author, a collaborator, a token or an agent changes an Action after the tick | An outside step needs content last saved or approved from the person's own session |
+| A caller names another app's page to borrow its ticks | The Action must be in that root's own computed list |
+| The step calls Thingtime's own API | Thingtime's own hosts are refused |
+| A header turns an allowed method into another | Method override headers are refused; header names are literal |
 | A service echoes the key back | The exact value is removed from the answer before it enters the step scope; the prompt names where the key goes |
 | An outside call under the name of an own-API call | A separate step name; lists that name `http.request` are pinned |
-| A changing request sent twice | The server sends by itself only `GET` and `HEAD`, or after a failed preflight; a retry does not repeat an answered step |
+| A changing request sent twice | The server sends by itself only `GET` and `HEAD`; a run that reached an outside step is never retried by itself |
 | A run kind nobody thought of | Refused unless listed, with a test |
+| A changing request sent without a press | An Action used as a source or for activation sends only `GET` and `HEAD`, by how the saved Component uses it |
 | An author adds an address | No row for it; the person is asked about that item only |
 | A visitor's press carries the owner's data out | A delegated run never sends an outside request |
 | An app for other people sends out what a visitor typed | Refused until M7; then the prompt says so, and the run grants plan's confinement applies |
