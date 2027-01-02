@@ -12555,6 +12555,7 @@ approval; `access.test.ts` — the reservation matrix) and
   provider input contains actual media/text, also after a tool hop and a follow-up
   turn. Test Claude OAuth separately. Revoke access during download: bytes must
   be discarded. Linked, unsupported, oversized and failed reads must be explicit.
+- [ ] One transport for outbound requests (`api/utils/network/outboundRequest.ts`, 2 January 2027): `test:lopu` covers the address check on every hop, the pinned socket, redirects, unpacking, size, time and the memory guard.
 - [ ] Read a public URL with `fetch_url`; propose an `http_request`, inspect its
   exact input, refuse once and confirm once. A changed body invalidates approval.
   Private literals, mixed public/private DNS, redirects, oversized responses and

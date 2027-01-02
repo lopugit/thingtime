@@ -107,6 +107,12 @@ Twitter / oEmbed and never returns provider HTML. Clients negotiate the feature
 in `components/LinkPreview/linkPreviewClient.ts`. Run `test:editorjs` and
 `test:api-capabilities`.
 
+`api/utils/network/outboundRequest.ts` is the transport for outbound requests:
+HTTPS only, `publicAddress.ts` checked on every hop, a pinned socket, no redirect
+unless the caller allows hops, and the caller's time limit, size limit (after
+unpacking) and optional work guard. `lopuNetworkRequest`
+(`POST /api/v1/lopu/network`, `fetch_url`, `http_request`) uses it. Run `test:lopu`.
+
 `api.ai-models-check` 1.0.0 (`POST /api/v1/ai/models/check`) backs the Lopu model
 picker's **Check Models** button. The route (`routes/api/v1/ai/models/check/_check.tsx`)
 checks one `{ model }` or `{ providerId }` per request; `api/utils/ai/modelCheck.ts`

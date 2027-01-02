@@ -13,6 +13,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2027-01-02: **One transport for outbound requests.** `outboundRequest`
+  (`app/api/utils/network/outboundRequest.ts`) sends a request to an outside
+  address. It checks the resolved address of every hop, connects to the address
+  it checked, and applies the caller's time and size limits. Lopu's HTTP client
+  now uses it, with the same requests, limits and answers, and uses the shared
+  address check. — Claude (AI)
 - 2027-01-02: **Commander finds Time Machine settings.** Its list of System
   Settings pages had no Time Machine entry. It and 13 other missing pages
   (such as Software Update, Storage, Sharing and VPN) now appear in search.
