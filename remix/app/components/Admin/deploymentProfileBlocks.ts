@@ -81,8 +81,6 @@ export const DEPLOYMENT_PROFILE_BLOCKS: WebpageBlock[] = [
 		undefined,
 		{},
 		[
-			el('heading', 'h2', 'Deployment profiles'),
-			el('description', 'p', 'Manage where GitHub publishes Thingtime. Parallel projects use their own Vercel test URLs.'),
 			when('status-visible', 'profiles.busy', [el('status', 'span', '{profiles.status}', { role: 'status' })]),
 			when('error-visible', 'profiles.hasError', [el('error', 'p', '{profiles.error}', { role: 'alert' })]),
 			when('empty-visible', 'profiles.empty', [

@@ -96,7 +96,6 @@ import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
 import { readCiDashboardCache, writeCiDashboardCache } from './ciDashboardCache';
 import { CARD_STYLES } from '~/theme/card';
 import { QuietChevron } from '~/components/Quiet';
-import { PlatformCredentials } from '../PlatformCredentials';
 import { quietStatusText } from '~/theme/quiet';
 import {
 	ALL_PULL_REQUEST_STATUS_FILTER_IDS,
@@ -2128,12 +2127,6 @@ export const CIControlDashboard = ({ cacheIdentity }: { cacheIdentity: string })
         onChange={updateAutomation}
         collapsed={collapsedSections.has('automation')}
         onToggleCollapsed={() => toggleSection('automation')}
-      />
-
-      <PlatformCredentials readOnly
-        cacheIdentity={cacheIdentity}
-        collapsed={collapsedSections.has('credentials')}
-        onToggleCollapsed={() => toggleSection('credentials')}
       />
 
       <FeatureStackComposer key={cacheIdentity}

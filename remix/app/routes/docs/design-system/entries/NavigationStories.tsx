@@ -3,7 +3,9 @@ import { Box, Button, Center, Flex, Input, Tab, TabList, TabPanel, TabPanels, Ta
 import { ChevronDown, PanelLeft, Search } from 'lucide-react';
 
 import { Icon } from '~/components/Icon/Icon';
+import { ADMIN_TABS } from '~/components/Admin/adminRoutesCore';
 import { RAINBOW } from '~/theme/rainbow';
+import { quietStyle, quietSx } from '~/theme/quiet';
 import {
 	DRAWER_KEEP_OPEN_DEFAULT_IDS,
 	buildDrawerSubSections,
@@ -766,46 +768,23 @@ const CommanderSuggestionTiersStory = () => {
 // Segmented tabs
 // ---------------------------------------------------------------------------
 
-// The exact segment recipe from AdminDashboard.tsx (ADMIN_TAB_STYLES,
-// lines 182–197) — copied verbatim; the recipe is deliberately module-local
-// in the source, so adopters copy it rather than import it.
-const SEGMENT_TAB_STYLES = {
-	borderRadius: 'var(--tt-radius-pill, 999px)',
-	color: 'var(--tt-muted, #9a9aa6)',
-	fontFamily: 'var(--tt-font-mono, ui-monospace, Menlo, monospace)',
-	fontSize: '12px',
-	fontWeight: 600,
-	px: 3,
-	py: 1.5,
-	whiteSpace: 'nowrap',
-	_hover: { color: 'var(--tt-ink, #16161a)' },
-	_selected: {
-		bg: 'var(--tt-card, #ffffff)',
-		boxShadow: 'var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))',
-		color: 'var(--tt-ink, #16161a)'
-	}
-} as const;
+// The Admin tab bar (AdminDashboard.tsx): the Quiet segmented recipes on stock
+// Chakra Tabs. 8px track and 6px segments, so a bar that wraps to several rows
+// stays a tidy block. A pill radius on a wrapped bar draws a blob.
+const SEGMENT_TAB_STYLES = { sx: quietSx('segment', { 'white-space': 'nowrap' }), _selected: quietStyle('segmentOn') } as const;
 
-const SEGMENT_RAIL_STYLES = {
-	bg: 'var(--tt-surface-alt, #f5f5f7)',
-	borderRadius: 'var(--tt-radius-pill, 999px)',
-	padding: '3px',
-	gap: '2px',
-	flexWrap: 'wrap',
-	width: 'fit-content',
-	maxWidth: '100%'
-} as const;
+const SEGMENT_RAIL_STYLES = { sx: quietStyle('segmented', { 'flex-wrap': 'wrap' }) } as const;
 
 const SegmentedTabsStory = () => (
 	<Tabs variant="unstyled" size="sm" isLazy lazyBehavior="keepMounted">
 		<TabList {...SEGMENT_RAIL_STYLES}>
 			<Tab {...SEGMENT_TAB_STYLES}>Users</Tab>
 			<Tab {...SEGMENT_TAB_STYLES}>Apps</Tab>
-			<Tab {...SEGMENT_TAB_STYLES}>Tiers</Tab>
-			<Tab {...SEGMENT_TAB_STYLES}>System</Tab>
+			<Tab {...SEGMENT_TAB_STYLES}>Plans</Tab>
+			<Tab {...SEGMENT_TAB_STYLES}>Access</Tab>
 		</TabList>
 		<TabPanels>
-			{['Users', 'Apps', 'Tiers', 'System'].map((label) => (
+			{['Users', 'Apps', 'Plans', 'Access'].map((label) => (
 				<TabPanel key={label} px={0}>
 					<Box
 						marginTop={2}
@@ -824,7 +803,7 @@ const SegmentedTabsStory = () => (
 	</Tabs>
 );
 
-const ADMIN_TAB_LABELS = ['Users', 'Apps', 'Moderation', 'Tiers', 'CI Control', 'External integrations', 'System'];
+const ADMIN_TAB_LABELS = ADMIN_TABS.map((tab) => tab.label);
 
 const SegmentedTabsWrapStory = () => (
 	<Box maxWidth="320px">
@@ -838,8 +817,7 @@ const SegmentedTabsWrapStory = () => (
 			</TabList>
 		</Tabs>
 		<SpecLine>
-			the full admin rail (7 segments) in a 320px column: flexWrap + width fit-content + maxWidth 100% let the pill rail wrap instead
-			of overflowing — segments never truncate (whiteSpace nowrap)
+			the full Admin bar in a 320px column: it wraps to extra rows instead of overflowing, and labels never truncate
 		</SpecLine>
 	</Box>
 );

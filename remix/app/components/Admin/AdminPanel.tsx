@@ -1,9 +1,4 @@
 import { TIER_RATE_LIMITS } from '~/api/utils/subscriptions/featureLimits';
-import { MongoConnectionInventory } from './MongoConnectionInventory';
-import { DeploymentProfileSettings } from './DeploymentProfileSettings';
-import { PreviewRetentionSettings } from './PreviewRetentionSettings';
-import { JobScheduleSettings } from './JobScheduleSettings';
-import { PlatformReportingSettings } from './PlatformReportingSettings';
 import { SettingsSection } from '~/components/Settings/SettingsSection';
 import { LopuPromptSettings } from '~/components/Settings/LopuPromptSettings';
 import React from 'react';
@@ -16,6 +11,7 @@ import { useLopu } from '~/components/Lopu/useLopu';
 import { AdminRowQueryControls, useAdminRowQuery } from './AdminRowQueryControls';
 import type { AdminRowField } from './adminRowQuery';
 import { LOPU_ACCOUNTS_ANCHOR_ID, LopuAccountsAdmin } from './LopuAccountsAdmin';
+import { PlatformCredentials } from './PlatformCredentials';
 import { LopuModelsEditor } from './LopuModelsEditor';
 import { PRConflictResolverModelWaterfallEditor } from './PRConflictResolverModelWaterfallEditor';
 
@@ -137,7 +133,7 @@ const RateLimitEditor = () => {
 
   if (!config) {
     return (
-      <SettingsSection eyebrow="Rate limits" description="Per-endpoint request limits and time windows.">
+      <SettingsSection eyebrow="Rate limits" description="How many requests one person may make, for each API address.">
         <Spinner size="sm" />
       </SettingsSection>
     );
@@ -146,7 +142,7 @@ const RateLimitEditor = () => {
   return (
     <SettingsSection
       eyebrow="Rate limits"
-      description="Per-endpoint request limits and time windows."
+      description="How many requests one person may make, for each API address."
       summary={`${rateLimitRows.filter((row) => row.enabled).length} enabled · ${rateLimitRows.length} rules`}
     >
       <AdminRowQueryControls
@@ -343,7 +339,7 @@ const AdminManager = () => {
   return (
     <SettingsSection
       eyebrow="Administrators"
-      description="Grant or revoke platform administration access."
+      description="Who can open this Admin page and change everything on it."
       summary={adminsLoaded ? `${admins.length}${adminsCapped ? '+' : ''} administrators` : 'Roster not yet loaded'}
     >
       {adminsCapped ? (
@@ -404,30 +400,27 @@ const AdminManager = () => {
   );
 };
 
-export const AdminPanel = ({ category = 'all' }: { category?: 'all' | 'ai-providers' | 'lopu' | 'access' }) => (
+export const AdminAiSettings = () => (
   <Flex flexDirection="column" gap={4} minW={0}>
-    {category === 'all' && <><MongoConnectionInventory /><PreviewRetentionSettings /><DeploymentProfileSettings /><PlatformReportingSettings /><JobScheduleSettings /></>}
-    {(category === 'all' || category === 'ai-providers') && (
-      <>
-    <PRConflictResolverModelWaterfallEditor />
+    <Box id="secure-vault" scrollMarginTop="calc(var(--tt-nav-clearance, 54px) + 16px)">
+      <PlatformCredentials />
+    </Box>
     <LopuModelsEditor />
-      </>
-    )}
-    {(category === 'all' || category === 'lopu') && (
-      <>
-        <SettingsSection eyebrow="Base prompt" description="Shared guidance included with every AI-generated Lopu reply.">
-    <LopuPromptSettings admin />
-        </SettingsSection>
+    <PRConflictResolverModelWaterfallEditor />
+    <Box id="lopu-base-prompt" scrollMarginTop="calc(var(--tt-nav-clearance, 54px) + 16px)">
+      <SettingsSection eyebrow="Lopu base prompt" description="Guidance included with every reply Lopu writes.">
+        <LopuPromptSettings admin />
+      </SettingsSection>
+    </Box>
     <Box id={LOPU_ACCOUNTS_ANCHOR_ID} scrollMarginTop="calc(var(--tt-nav-clearance, 54px) + 16px)">
       <LopuAccountsAdmin />
     </Box>
-      </>
-    )}
-    {(category === 'all' || category === 'access') && (
-      <>
-    <RateLimitEditor />
+  </Flex>
+);
+
+export const AdminAccessSettings = () => (
+  <Flex flexDirection="column" gap={4} minW={0}>
     <AdminManager />
-      </>
-    )}
+    <RateLimitEditor />
   </Flex>
 );

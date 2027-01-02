@@ -269,10 +269,12 @@ export const listAdminIntegrations = async () => {
 	};
 };
 
+const secretValue = (value: unknown) =>
+	typeof value === 'string' && value.length > 0 && value.length <= ADMIN_INTEGRATION_MAX_REQUEST_BYTES ? value : null;
+
 export const createAdminSecret = async (input: { label?: unknown; value?: unknown }, actorId: string) => {
 	const label = boundedText(input.label, SECRET_LABEL_MAX);
-	const value =
-		typeof input.value === 'string' && input.value.length > 0 && input.value.length <= ADMIN_INTEGRATION_MAX_REQUEST_BYTES ? input.value : null;
+	const value = secretValue(input.value);
 	if (!label || !value) throw new Error('Secret label and a non-empty value are required.');
 	const id = opaqueId('secret');
 	const encrypted = encryptSecret(id, value);
@@ -286,8 +288,25 @@ export const createAdminSecret = async (input: { label?: unknown; value?: unknow
 		createdBy: actorId,
 		schemaVersion: ADMIN_INTEGRATION_SCHEMA_VERSION
 	};
-	await (await getAdminIntegrationSecretsCollection()).insertOne(record);
+	try {
+		await (await getAdminIntegrationSecretsCollection()).insertOne(record);
+	} catch (error: any) {
+		if (error?.code === 11000) throw new Error('A secret with this name already exists. Replace its value instead.');
+		throw new Error('The secret could not be saved.');
+	}
 	return publicSecret(record);
+};
+
+/** Swap a secret's value. Its id and name stay, so everything that uses it keeps working. */
+export const replaceAdminSecret = async (input: { id?: unknown; value?: unknown }) => {
+	const id = boundedText(input.id, 96);
+	const value = secretValue(input.value);
+	if (!id || !value) throw new Error('Secret id and a non-empty value are required.');
+	const updated = await (
+		await getAdminIntegrationSecretsCollection()
+	).findOneAndUpdate({ id }, { $set: { ...encryptSecret(id, value), updatedAt: new Date() } }, { returnDocument: 'after' });
+	if (!updated) throw new Error('This secret no longer exists. Refresh the list.');
+	return publicSecret(updated);
 };
 
 /** Exact metadata lookup for an already authorized import destination. */

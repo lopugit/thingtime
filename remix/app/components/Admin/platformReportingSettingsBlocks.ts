@@ -13,7 +13,6 @@ const field = (id: string, label: string, placeholder: string, help: string, ope
 const button = (id: string, label: string, operation: string, disabled: string) => element(id, 'button', label, { type: 'button', disabled: `{reporting.${disabled}}`, ...action(operation) }, undefined, id === 'save' ? QUIET.buttonPrimary : QUIET.buttonQuiet);
 /** Labels, controls, helper copy, options and repeated rows remain individually editable. */
 export const PLATFORM_REPORTING_SETTINGS_BLOCKS: WebpageBlock[] = [element('section', 'section', undefined, { 'aria-label': 'Private scheduled run logs', 'aria-busy': '{reporting.busy}' }, [
-  element('heading', 'h2', 'Private scheduled run logs', {}, undefined, { margin: '0', 'font-size': '16px', 'font-weight': '600' }),
   text('description', 'Publish scheduled run status and completion posts as a dedicated Character, shared with your private audience group.'),
   text('summary', '{reporting.summary}'),
   when('loading', 'loading', [element('progress', 'progress', undefined, { 'aria-label': 'Loading platform reporting settings' }, undefined, { height: '3px', width: '120px', 'max-width': '100%', 'accent-color': 'var(--tt-accent, #805ad5)' })]),

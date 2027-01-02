@@ -385,39 +385,26 @@ export const navigationEntries: DesignSystemEntry[] = [
 		title: 'Segmented tabs',
 		status: 'Adopted',
 		summary:
-			'The admin segmented-control idiom: Chakra Tabs with variant="unstyled" for behaviour, skinned as a pill rail — TabList on --tt-surface-alt with 3px padding and radius-pill, each Tab a mono 12px pill that lifts onto --tt-card with --tt-shadow-card when selected. Selection reads as a physical segment raised out of an inset rail, in any theme, with zero custom interaction code.',
+			'The Admin tab bar: stock Chakra Tabs (variant="unstyled") wearing the Quiet segmented recipes. The bar is a wash track with 8px corners and each tab a 6px segment; the chosen tab is a card-colour fill in ink. It wraps to extra rows on a narrow screen and stays a tidy block.',
 		notes:
-			'Shipped as ADMIN_TAB_STYLES in AdminDashboard.tsx (lines 182–197), driving the seven admin sections (Users · Apps · Moderation · Tiers · CI Control · External integrations · System) with isLazy + lazyBehavior="keepMounted" so heavy panels mount once and stay mounted. The recipe is deliberately a module-local style object, not a component: adopters copy the two style objects onto stock Chakra parts, so behaviour can never fork from Chakra’s tested Tabs.',
+			'Used by AdminDashboard.tsx for the tabs listed in adminRoutesCore.ts, with isLazy + lazyBehavior="keepMounted" so heavy panels mount once. Do not give a wrapping bar a pill radius: across several rows it draws a blob. The recipes live in theme/quiet.ts, so nothing here is a local style.',
 		anatomy: [
-			'Rail — TabList: background --tt-surface-alt, radius-pill, padding 3px, gap 2px; width fit-content with maxWidth 100% and flexWrap so a crowded rail wraps to extra rows instead of scrolling.',
-			'Segment — Tab: radius-pill, --tt-font-mono 12px weight 600, px 3 / py 1.5, whiteSpace nowrap; --tt-text at rest.',
-			'Hover — text sharpens to --tt-ink; no background change (the rail stays calm until selection).',
-			'Selected — _selected lifts the segment: --tt-card fill + --tt-shadow-card + --tt-ink text. The 3px rail padding is what makes the lifted pill read as sitting inside the groove.',
-			'Behaviour — stock Chakra Tabs (variant="unstyled" size="sm"): roving focus, arrow keys, tablist/tab/tabpanel roles. The admin instance adds isLazy + lazyBehavior="keepMounted".',
-			'Panels — TabPanel px={0}: content aligns with the page column; the rail, not the panel, carries the visual identity.'
+			'Bar — TabList: quietStyle("segmented") plus flex-wrap. Wash track, 2px padding, 2px gap, --tt-radius-sm.',
+			'Tab — quietSx("segment") plus white-space nowrap: 28px tall, 10px side padding, --tt-radius-xs, text colour at weight 500.',
+			'Hover — text sharpens to ink; no background change.',
+			'Chosen — _selected is quietStyle("segmentOn"): card-colour fill and ink text.',
+			'Behaviour — stock Chakra Tabs: roving focus, arrow keys, tablist/tab/tabpanel roles, and the visible focus outline from the recipe.',
+			'Panels — TabPanel px={0}: content lines up with the page column.'
 		],
 		stories: segmentedTabsStories,
 		propTables: [
 			{
-				title: 'ADMIN_TAB_STYLES (per-segment recipe)',
-				source: 'remix/app/components/Admin/AdminDashboard.tsx (lines 182–197)',
+				title: 'Recipes (theme/quiet.ts)',
+				source: 'remix/app/theme/quiet.ts',
 				rows: [
-					{ name: 'borderRadius', type: "'var(--tt-radius-pill, 999px)'", description: 'Full pill per segment (collapses square with the whole scale under Fable’s radiusScale 0).' },
-					{ name: 'color / fontFamily / fontSize / fontWeight', type: 'muted · mono · 12px · 600', description: 'The resting label voice — the same mono eyebrow language the rest of the chrome uses for wayfinding.' },
-					{ name: 'px / py / whiteSpace', type: '3 · 1.5 · nowrap', description: 'Compact hit area; labels never truncate — the RAIL wraps instead.' },
-					{ name: '_hover', type: '{ color: --tt-ink }', description: 'Ink-only hover; deliberately no background so only selection gets the lifted treatment.' },
-					{ name: '_selected', type: 'card bg + shadow-card + ink', description: 'The lift: --tt-card fill, --tt-shadow-card elevation, --tt-ink text. Follows the theme dialect automatically (hard offsets in Fable).' }
-				]
-			},
-			{
-				title: 'The rail + behaviour props',
-				source: 'remix/app/components/Admin/AdminDashboard.tsx (lines 971–988)',
-				rows: [
-					{ name: '<Tabs variant="unstyled" size="sm">', type: 'Chakra Tabs', description: 'unstyled removes Chakra’s visual variants while keeping ALL behaviour — focus management, keyboard, ARIA wiring.' },
-					{ name: 'isLazy + lazyBehavior="keepMounted"', type: 'Chakra props', description: 'Heavy admin panels mount on first visit and stay mounted — switching tabs never refetches or loses scroll/filter state.' },
-					{ name: '<TabList bg=…/>', type: 'rail styles', description: 'bg --tt-surface-alt · radius-pill · padding 3px · gap 2px · flexWrap wrap · width fit-content · maxWidth 100%.' },
-					{ name: '<Tab {...ADMIN_TAB_STYLES}>', type: 'spread', description: 'Each segment spreads the one recipe object — a style tweak lands on every segment at once.' },
-					{ name: '<TabPanel px={0}>', type: 'panel', description: 'Zero horizontal padding so panel content lines up with the PageShell column.' }
+					{ name: 'segmented', type: 'TabList sx', description: 'The wash track. Add flex-wrap so a crowded bar wraps instead of scrolling.' },
+					{ name: 'segment', type: 'Tab sx', description: 'A resting tab, with its hover, focus and disabled states.' },
+					{ name: 'segmentOn', type: 'Tab _selected', description: 'The chosen tab: card-colour fill in ink.' }
 				]
 			}
 		],
@@ -462,9 +449,8 @@ export const navigationEntries: DesignSystemEntry[] = [
 			{ token: '--tt-font-mono', usedFor: 'Segment labels (12px, 600)', preview: 'font' }
 		],
 		adoption: [
-			'Done — the admin dashboard runs its seven sections on this idiom (ADMIN_TAB_STYLES + the pill TabList) with keepMounted lazy panels.',
-			'Done — the recipe is intentionally copy-not-import: two style objects over stock Chakra parts, so no behaviour fork exists to maintain.',
-			'Next — a second adopter should promote the recipe into a shared module (e.g. ~/theme/segmentedTabs) rather than a third copy; the stories on this page already isolate the two objects.'
+			'Done — the Admin dashboard runs its tabs on the shared Quiet recipes with keepMounted lazy panels.',
+			'Next — another tab bar uses the same three recipes; it does not copy a local style object.'
 		]
 	}
 ];

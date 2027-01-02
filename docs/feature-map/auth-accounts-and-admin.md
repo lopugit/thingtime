@@ -10,8 +10,7 @@ policy. Private account metadata stores partial boolean patches; absent fields
 are enabled. The connector rereads effective rules when applying, while all
 normal authentication, authorization and revision checks remain in force.
 
-MongoDB connection inventory: `/admin/mongodb-connections` and Settings → Admin
-share `Admin/MongoConnectionInventory.tsx` and individually editable
+MongoDB connection inventory: `/admin/databases` uses `Admin/MongoConnectionInventory.tsx` and individually editable
 `mongoConnectionInventoryBlocks.ts` through `SettingsDocumentHost`.
 `GET /api/v1/admin/mongodb/connections` requires the current administrator,
 returns a private allowlisted projection, and negotiates
@@ -142,7 +141,7 @@ tries the exact username first (`resolveLoginAccount` in `loginUser.ts`).
 - Server: `api/utils/domains/{dnsRecords,domains}.ts`, one protected
   `user-domain` Thing per account (`storageClass: 'control'`), records in
   Cloudflare. The API token is the integration vault secret
-  `domains-cloudflare-dns`, never an AI platform credential: CI can fetch those.
+  `domains-cloudflare-dns` (Admin → Environments → Secrets), never an AI key: CI can fetch those.
 - Plan quota: `dnsRecords` in `api/utils/subscriptions/tierCatalog.ts`.
 - UI: `components/Settings/DomainSettings.tsx` over the editable block document
   `domainBlocks.ts`; display state is `domainScope.ts`.
@@ -929,3 +928,22 @@ folder sync, then calls the signed Node's local XPC method
 loopback addresses. The service publishes the routes and feature versions
 from its own listener, as described in the
 [Node runbook](../../macos/ThingtimeNode/README.md#local-ai-endpoints).
+
+## Admin page layout
+
+`remix/app/components/Admin/adminRoutesCore.ts` lists the twelve tabs and the
+older addresses that redirect. `AdminDashboard.tsx` maps each tab to its panel
+in one typed record, so a tab without a panel does not compile. Every section
+is on one tab only:
+
+- **Environments**: `EnvironmentSecrets.tsx` (the admin vault's secrets, with
+  the provider-file import) and `SystemEnvironment.tsx` (deployment variables).
+  `adminSecretUses.ts` says what uses each known secret name; add a line there
+  when server code reads a new name with `readAdminAutomationSecret`.
+- **Integrations**: `IntegrationManager.tsx` (allowed endpoints, recent calls).
+  Both tabs read through `useAdminIntegrations.ts`.
+- **AI**, **Access**: `AdminAiSettings` and `AdminAccessSettings` in
+  `AdminPanel.tsx`.
+- Settings → Admin is `AdminLink.tsx`, a link to `/admin`.
+
+Tests: `npm --prefix remix run test:admin-integrations`.

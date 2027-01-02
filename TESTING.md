@@ -8599,12 +8599,31 @@ Badge slot and controls (`components/Badges/`):
       layout** selects nested blocks (the title opens as an h2) without
       crashing. `/admin/apps/<anything>` falls back to `/admin/apps`.
 
+- [ ] Admin has twelve tabs and each section is on one tab only (2 January
+      2027). Older addresses open the tab, and the section, their content
+      moved to: `/admin/platform` → Environments, `/admin/external-integrations`
+      → Integrations, `/admin/ai-providers` and `/admin/system` → AI,
+      `/admin/lopu` → AI with Lopu accounts open, `/admin/tiers` → Plans,
+      `/admin/ci-control` → Deploys, `/admin/preview-retention` and
+      `/admin/deployment-profiles` → Deploys with that section open,
+      `/admin/mongodb-connections` → Databases. Settings → Admin shows one
+      **Open Admin** button and no second copy of any control.
+- [ ] Admin → Environments → Secrets: add a secret with a name and a value;
+      the row appears and the form clears. A name that is already saved turns
+      **Add secret** off and says to use Replace. A known name says what uses
+      it. Replace keeps the row and changes its date. A `connections-*-oauth`
+      or `google-mail-oauth` row has no typed Replace (use Import a file).
+      Delete asks first and names what stops working. The same names appear in
+      Integrations → Allowed endpoints without a reload. No value is shown
+      without password or passkey verification.
+- [ ] The Admin tab bar is a wash track with 8px corners. At 360px it wraps to
+      several rows with no pill-shaped blob, and arrow keys move between tabs.
 - [ ] `/admin` renders the 🔐 gate card for anonymous/non-admin visitors and
-      the dashboard for admins; `/admin/users`, `/admin/apps`,
-      `/admin/moderation`, `/admin/tiers`, `/admin/ci-control`,
-      `/admin/external-integrations`, `/admin/ai-providers`, `/admin/lopu`,
-      `/admin/platform`, and `/admin/access` each open the exact
-      matching tab, remain correct through refresh/back/forward, and an unknown
+      the dashboard for admins; `/admin/users`, `/admin/moderation`,
+      `/admin/apps`, `/admin/plans`, `/admin/access`, `/admin/marketing`,
+      `/admin/ai`, `/admin/environments`, `/admin/integrations`,
+      `/admin/deploys`, `/admin/databases` and `/admin/automation` each open
+      the exact matching tab, remain correct through refresh/back/forward, and an unknown
       admin section safely returns to `/admin`. The drawer's Account section
       shows the 🛠️ Admin item only for admins.
 - [ ] Users tab: free-text query searches every safe projected field; typed

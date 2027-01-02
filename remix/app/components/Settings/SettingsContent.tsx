@@ -36,7 +36,7 @@ import { RainbowButton, SectionOpen, SettingRow, SettingRows, SettingRowsSection
 import { settingRowByKey, settingRowFields, toggleSettingRow, type SettingRowModel, type SettingsRowsSection } from './settingsRows';
 import { SecureVault } from './SecureVault';
 import { AccountSwitcher } from '~/components/Account/AccountSwitcher';
-import { AdminPanel } from '~/components/Admin/AdminPanel';
+import { AdminLink } from '~/components/Admin/AdminLink';
 import { ConnectedAppsSection } from '~/components/Apps/ConnectedAppsSection';
 import { LopuCreditsPanel } from '~/components/Lopu/LopuCreditsPanel';
 import { LopuPositionSelect } from '~/components/Lopu/LopuPositionSelect';
@@ -969,7 +969,7 @@ export const SettingsContent = ({
 			has: true,
 			body: user && !user.temporary ? <SavedAiWaterfallsSettings key={user.id} userId={user.id} /> : <Text>Sign in to save and manage AI waterfalls.</Text>
 		},
-		admin: { has: !!user?.isAdmin, body: user && <AdminPanel key={user.id} /> },
+		admin: { has: !!user?.isAdmin, body: <AdminLink /> },
 		email: { has: true, body: <EmailSettings /> }
 	};
 	const signIn = (!user || (tab === 'passwords' && user.temporary)) && SETTINGS_SIGN_IN_TABS.has(tab);

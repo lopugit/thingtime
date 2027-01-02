@@ -35,8 +35,6 @@ const feedback = (id: string) => [
 // Each field, label, button and metadata line is a separate Builder block.
 // The only authored bindings are transient operation names and safe metadata.
 export const credentialImportBlocks = [stack('credential-import-form', [
-	heading('credential-import-heading', 'Import provider credentials'),
-	line('credential-import-intro', 'Choose a provider export or token and review its destination before storing it in the encrypted integration vault.'),
 	line('credential-import-authority', '{result.origin} · {result.environment}'),
 	show('credential-import-unavailable', 'unavailable', [line('credential-import-unavailable-text', '{result.unavailableMessage}')]),
 	show('credential-import-entry', 'editingEntry', [
@@ -61,12 +59,12 @@ export const credentialImportBlocks = [stack('credential-import-form', [
 		show('import-file', 'fileMode', [
 			input('credential-file', 'Choose credential file', { type: 'file', accept: '{result.accept}', ...action('import.file') }),
 			show('import-file-picked', 'hasFile', [line('import-file-size', 'File selected · {result.fileSize} bytes', { role: 'status' })]),
-			button('import-switch-paste', 'Paste a value instead', 'import.paste-mode')
+			row('import-switch-paste-row', [button('import-switch-paste', 'Paste a value instead', 'import.paste-mode')])
 		]),
 		show('import-paste', 'pasteMode', [
 			input('credential-paste', 'Paste credential value', { type: 'password', autoComplete: 'new-password' }),
 			line('credential-paste-help', 'Use a file when a text credential contains line breaks.'),
-			button('import-switch-file', 'Choose a file instead', 'import.file-mode')
+			row('import-switch-file-row', [button('import-switch-file', 'Choose a file instead', 'import.file-mode')])
 		]),
 		row('import-review-controls', [button('import-review', 'Review import', 'import.review', true), progress('import-reading')])
 	]),

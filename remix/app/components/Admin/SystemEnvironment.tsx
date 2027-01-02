@@ -1,6 +1,6 @@
 import { SettingsSection } from '~/components/Settings/SettingsSection';
 import React from 'react';
-import { Box, Button, Flex, Input, Select, Text } from '@chakra-ui/react';
+import { Box, Button, Flex, FormControl, FormLabel, Input, Select, Text } from '@chakra-ui/react';
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
 import { VaultReveal } from '~/components/Settings/VaultReveal';
 import type { EnvironmentEntry } from '~/api/utils/admin/systemEnvironment';
@@ -60,40 +60,47 @@ export const SystemEnvironment = () => {
 	};
 	return (
 		<SettingsSection
-			eyebrow="Deployment environment"
-			description="Manage deployment variables. Changes apply on the next deployment; sensitive values can be replaced but not shown."
-			summary={snapshot ? (snapshot.configured ? `${snapshot.entries.length} variables` : 'Vercel not configured') : 'Metadata not yet loaded'}
+			eyebrow="Deployment variables"
+			description="Settings the server reads when it starts. A change works after the next deploy. Sensitive values can be replaced but not shown."
+			summary={snapshot ? (snapshot.configured ? `${snapshot.entries.length} variables` : 'Vercel not connected') : undefined}
 		>
 			{snapshot?.configured === false ? (
-				<Text mt={3}>Connect Vercel in the AI Providers tab and configure this server’s Vercel project to manage its variables here.</Text>
+				<Text fontSize="sm">Save a Vercel key under AI keys and set this server’s Vercel project to manage its variables here.</Text>
 			) : null}
 			{error ? (
-				<Text role="alert" color="red.600" mt={3}>
+				<Text role="alert" fontSize="sm">
 					{error}
 				</Text>
 			) : null}
 			{message ? (
-				<Text role="status" mt={3}>
+				<Text role="status" fontSize="sm">
 					{message}
 				</Text>
 			) : null}
-			<Button
-				size="sm"
-				variant="ghost"
-				mt={2}
-				isDisabled={busy}
-				onClick={async () => {
-					try {
-						setSnapshot(await request());
-						setError('');
-					} catch {
-						setError('Could not refresh environment metadata.');
-					}
-				}}
-			>
-				Refresh variables
-			</Button>
-			<Flex direction="column" gap={2} mt={3}>
+			{snapshot?.configured ? (
+				<Flex direction={{ base: 'column', md: 'row' }} gap={3} align={{ base: 'stretch', md: 'flex-end' }}>
+					<FormControl flex="1">
+						<FormLabel fontSize="xs">Name</FormLabel>
+						<Input value={key} spellCheck={false} placeholder="SERVICE_TOKEN" onChange={(event) => setKey(event.target.value)} />
+					</FormControl>
+					<FormControl flex="1">
+						<FormLabel fontSize="xs">Value</FormLabel>
+						<Input type="password" autoComplete="new-password" value={value} onChange={(event) => setValue(event.target.value)} />
+					</FormControl>
+					<FormControl flex={{ base: '0 0 auto', md: '0 1 180px' }}>
+						<FormLabel fontSize="xs">Environment</FormLabel>
+						<Select value={target} onChange={(event) => setTarget(event.target.value)}>
+							<option value="preview">Preview</option>
+							<option value="production">Production</option>
+							<option value="development">Development</option>
+						</Select>
+					</FormControl>
+					<Button flexShrink={0} my="2px" isDisabled={!key.trim() || busy} onClick={() => void mutate({ action: 'create', key: key.trim(), value, target })}>
+						Add variable
+					</Button>
+				</Flex>
+			) : null}
+			<Box>
 				{(snapshot?.entries || []).map((entry, index) => (
 					<Box key={entry.id} py={3} borderTop={index > 0 ? '1px solid var(--tt-border-light, #f0f0f2)' : undefined}>
 						<Flex gap={2} align="center" wrap="wrap">
@@ -106,7 +113,7 @@ export const SystemEnvironment = () => {
 									{entry.gitBranch ? ` · ${entry.gitBranch}` : ''} · {entry.type}
 								</Text>
 							</Box>
-							<Flex gap={1} wrap="wrap">
+							<Flex gap={1} wrap="wrap" ml={{ base: entry.revealable ? -3 : 0, md: 0 }}>
 								{entry.revealable ? (
 									<VaultReveal vault="deployment" id={entry.id} label={entry.key} />
 								) : (
@@ -155,37 +162,30 @@ export const SystemEnvironment = () => {
 									value={replacement}
 									onChange={(event) => setReplacement(event.target.value)}
 								/>
-								<Button isDisabled={busy} onClick={() => void mutate({ action: 'rotate', id: entry.id, value: replacement })}>
+								<Button variant="outline" isDisabled={busy} onClick={() => void mutate({ action: 'rotate', id: entry.id, value: replacement })}>
 									Save replacement
 								</Button>
 							</Flex>
 						) : null}
 					</Box>
 				))}
-			</Flex>
-			<Flex direction={{ base: 'column', md: 'row' }} gap={2} mt={4}>
-				<Input aria-label="Environment key" placeholder="SERVICE_TOKEN" value={key} onChange={(event) => setKey(event.target.value)} />
-				<Input
-					aria-label="Environment value"
-					type="password"
-					autoComplete="new-password"
-					placeholder="Value"
-					value={value}
-					onChange={(event) => setValue(event.target.value)}
-				/>
-				<Select aria-label="Deployment environment" value={target} onChange={(event) => setTarget(event.target.value)}>
-					<option value="preview">Preview</option>
-					<option value="production">Production</option>
-					<option value="development">Development</option>
-				</Select>
-				<Button
-					flexShrink={0}
-					isDisabled={!snapshot?.configured || !key.trim() || busy}
-					onClick={() => void mutate({ action: 'create', key: key.trim(), value, target })}
-				>
-					Add variable
-				</Button>
-			</Flex>
+			</Box>
+			<Button
+				variant="ghost"
+				alignSelf="flex-start"
+				ml={-3}
+				isDisabled={busy}
+				onClick={async () => {
+					try {
+						setSnapshot(await request());
+						setError('');
+					} catch {
+						setError('Could not refresh environment metadata.');
+					}
+				}}
+			>
+				Refresh
+			</Button>
 		</SettingsSection>
 	);
 };

@@ -8,14 +8,12 @@ function element(id: string, tag: string, text?: string, props: Props = {}, chil
     : tag === 'button' ? { ...(id === 'save' ? QUIET.buttonPrimary : QUIET.buttonQuiet), 'justify-self': 'start' } : {};
   if (tag === 'label') Object.assign(css, { display: 'flex', 'flex-wrap': 'wrap', 'align-items': 'center', gap: '8px' });
   if (tag === 'input' && props.type === 'checkbox') Object.assign(css, { width: '20px', height: '20px', 'accent-color': 'var(--tt-accent, #805ad5)' });
-  if (tag === 'h2') Object.assign(css, { 'font-size': '18px', 'font-weight': '600' });
   return { css, id: 'job-schedule-' + id, type: 'element', tag, ...(text === undefined ? {} : { text }), props, ...(children ? { children } : {}) };
 }
 const action = (operation: string) => ({ 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation } });
 const label = (id: string, text: string, control: WebpageBlock) => element(id + '-field', 'label', undefined, {}, [element(id + '-label', 'span', text), control]);
 export const JOB_SCHEDULE_BLOCKS: WebpageBlock[] = [{
   ...element('section', 'section', undefined, { 'aria-label': 'Scheduled jobs', 'aria-busy': '{jobs.busy}' }, [
-    element('heading', 'h2', 'Scheduled jobs'),
     label('job', 'Job', element('job', 'select', undefined, { 'aria-label': 'Job', value: '{jobs.id}', disabled: '{jobs.selectDisabled}', ...action('job') },
       SCHEDULED_HTTP_JOBS.map(job => element(job.id, 'option', job.name, { value: job.id })))),
     element('frequency', 'p', '{jobs.description}'),
