@@ -1,4 +1,4 @@
-import { chmod, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -829,3 +829,69 @@ createInterface({ input: process.stdin }).on('line', (line) => {
 });
 `;
 }
+
+it('finds app menu items sent by the native host, chooses them, and never saves them to the search cache', async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), 'commander-menus-test-'));
+  vi.stubEnv('COMMANDER_DATA_DIR', path.join(temporary, 'data'));
+  vi.stubEnv('COMMANDER_CACHE_DIR', path.join(temporary, 'cache'));
+  let server: CommanderServer | undefined;
+  try {
+    server = await createCommanderServer({
+      host: '127.0.0.1',
+      port: 0,
+      uiPath: temporary,
+      platform: 'linux',
+    });
+    const { url, token, nativeToken } = server;
+    const call = async (method: string, route: string, body?: unknown, header = 'x-commander-session') =>
+      fetch(`${url}${route}`, {
+        method,
+        headers: {
+          'content-type': 'application/json',
+          [header]: header === 'x-commander-native' ? nativeToken : token,
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    const route = '/api/native/application-menus';
+    const notes = {
+      pid: 4242,
+      name: 'Notes',
+      bundlePath: '/System/Applications/Notes.app',
+      menus: [['File', 'Zebra Folder']],
+    };
+    expect((await call('PUT', route, notes)).status).toBe(401);
+    expect((await call('PUT', route, { ...notes, menus: ['File'] }, 'x-commander-native')).status).toBe(400);
+    expect((await call('PUT', route, notes, 'x-commander-native')).status).toBe(200);
+
+    const find = async () => {
+      const response = await call('GET', '/api/search?q=zebra%20folder');
+      return ((await response.json()) as { hits: { id: string; title: string }[] }).hits;
+    };
+    const [hit] = await find();
+    expect(hit).toMatchObject({ title: 'Zebra Folder', subtitle: 'Notes › File' });
+    const choice = { itemId: hit!.id, actionId: 'run', query: 'zebra' };
+    expect(await (await call('POST', '/api/execute', choice)).json()).toEqual({
+      ok: true,
+      nativeRequest: {
+        method: 'application.chooseMenuItem',
+        params: { pid: 4242, bundlePath: notes.bundlePath, menuPath: ['File', 'Zebra Folder'] },
+      },
+    });
+    await call('GET', '/api/search/cache/status');
+    for (const file of await readdir(path.join(temporary, 'cache'), { recursive: true, withFileTypes: true }))
+      if (file.isFile())
+        expect(await readFile(path.join(file.parentPath, file.name), 'utf8')).not.toContain('Zebra Folder');
+
+    const { settings } = (await (await call('GET', '/api/bootstrap')).json()) as { settings: object };
+    await call('PUT', '/api/settings', { ...settings, searchApplicationMenus: false });
+    expect(await (await call('GET', route, undefined, 'x-commander-native')).json()).toEqual({
+      enabled: false,
+    });
+    await call('PUT', route, notes, 'x-commander-native');
+    expect((await find()).map(({ title }) => title)).not.toContain('Zebra Folder');
+    expect((await call('POST', '/api/execute', choice)).status).toBe(409);
+  } finally {
+    await server?.close();
+    await rm(temporary, { recursive: true, force: true });
+  }
+}, 30_000);

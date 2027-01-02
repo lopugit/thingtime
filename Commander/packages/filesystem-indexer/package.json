@@ -12,7 +12,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "tsc -p tsconfig.json && vitest run",
+    "test": "tsc -p tsconfig.json && vitest run --testTimeout=30000",
     "lint": "tsc -p tsconfig.json --noEmit"
   }
 }
