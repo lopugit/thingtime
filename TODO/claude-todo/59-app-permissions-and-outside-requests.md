@@ -4,16 +4,17 @@ Status: proposed, 2 January 2027. Nothing is built. [Plan](../../PLAN/app-permis
 
 ## Before any code
 
-- [ ] Both Lead Engineer chats have read the plan.
+- [x] Lead Engineer 2 has read the plan (2 January 2027); its nine changes are in.
+- [ ] Lead Engineer 1 has read the plan.
 - [ ] The owner has seen the seven questions in section K. Their defaults are built if there is no answer.
 
 ## M1 — Grants, the prompt, and the request step on the server
 
-- [ ] Shared transport function; `lopuNetworkRequest` moved onto it with no change in behaviour.
+- [ ] One transport for outbound requests; `lopuNetworkRequest` and the other outbound helpers moved onto it.
 - [ ] `app-grant` family and `/api/v1/things/app-permissions`.
 - [ ] Rows `app.request.server` and `app.key.use` in the permissions table, with the table tests.
 - [ ] The prompt on first open and "What this app can do" in the app's menu.
-- [ ] `http.request` with `url` on the server, key slots, `each.intervalMs`, the `actions.request` rate limit.
+- [ ] `web.request` on the server, key slots, `each.intervalMs`, the `actions.request` rate limit.
 - [ ] Security review, merge and deployment.
 
 ## M2 — The solver takes a table
