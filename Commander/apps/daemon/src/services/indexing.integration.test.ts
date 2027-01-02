@@ -110,7 +110,7 @@ describe('background filesystem inventory', () => {
             'background-folder',
           );
         },
-        { timeout: 10_000 },
+        { timeout: 30_000 },
       );
       await rename(path.join(root, 'background-old.txt'), path.join(root, 'background-new.txt'));
       await vi.waitFor(
@@ -122,7 +122,7 @@ describe('background filesystem inventory', () => {
             (await service.queryItems('background-new')).some((item) => item.title === 'background-new.txt'),
           ).toBe(true);
         },
-        { timeout: 10_000 },
+        { timeout: 30_000 },
       );
       await rm(path.join(root, 'background-new.txt'));
       await rm(path.join(root, 'Background.app'), { recursive: true });
@@ -134,13 +134,13 @@ describe('background filesystem inventory', () => {
           const status = await service.status();
           expect(status.searchableRecords).toBe(8); // root directory + seven commands
         },
-        { timeout: 10_000 },
+        { timeout: 30_000 },
       );
     } finally {
       await service.close();
       await rm(temporary, { recursive: true, force: true });
     }
-  }, 35_000);
+  }, 120_000);
 
   it.skipIf(process.platform !== 'darwin')(
     'forwards an authorized Mac watcher event into a private Rust inventory generation',
@@ -163,7 +163,7 @@ describe('background filesystem inventory', () => {
             binaryPath,
             ['inventory', '--database', databasePath],
             {
-              timeout: 10_000,
+              timeout: 30_000,
               maxBuffer: 65_536,
             },
             (error, stdout) => (error ? reject(error) : resolve(stdout)),
@@ -190,7 +190,7 @@ describe('background filesystem inventory', () => {
             const status = JSON.parse(await inventory('status', { generation: 'before-watcher' }));
             expect(status.coverage).toBe('invalidated');
           },
-          { timeout: 7_000, interval: 100 },
+          { timeout: 30_000, interval: 100 },
         );
 
         await inventory('scan', { ...scan, generation: 'active-watcher' });
@@ -198,7 +198,7 @@ describe('background filesystem inventory', () => {
         expect((await status()).coverage).toBe('prepared');
         await writeFile(path.join(root, 'changed.txt'), 'watched');
         await vi.waitFor(async () => expect((await status()).coverage).toBe('invalidated'), {
-          timeout: 7_000,
+          timeout: 30_000,
           interval: 100,
         });
       } finally {
@@ -206,7 +206,7 @@ describe('background filesystem inventory', () => {
         await rm(temporary, { recursive: true, force: true });
       }
     },
-    30_000,
+    120_000,
   );
 
   it.skipIf(process.platform === 'win32')(
@@ -259,7 +259,7 @@ describe('background filesystem inventory', () => {
         await service.initialize();
         await service.start('all');
         await vi.waitFor(async () => expect((await service.status()).running).toEqual([]), {
-          timeout: 10_000,
+          timeout: 30_000,
         });
         const snapshot = await service.status();
         expect(snapshot.countsCurrent).toBe(true);

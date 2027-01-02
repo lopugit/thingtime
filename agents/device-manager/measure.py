@@ -56,6 +56,24 @@ def suspects(rows):
     return found
 
 
+def busy_services(before, after, span):
+    """Find macOS services that are stuck on a core or hold a lot of memory."""
+    found = []
+    for pid, (cpu, kilobytes, command) in after.items():
+        name = command.rsplit("/", 1)[-1]
+        if not re.match(r"/System/|/usr/libexec/", command) or name == "WindowServer" or pid not in before:
+            continue
+        share = (seconds(cpu) - seconds(before[pid][0])) / span
+        if share > 0.8 or int(kilobytes) > 4 * 2**20:
+            found.append(f"busy service? {pid} cpu {share:.0%} memory {int(kilobytes) / 2**20:.1f} GB {name}")
+    return found
+
+
+def sample():
+    rows = [line.split(None, 3) for line in run("ps", "-Awwo", "pid=,time=,rss=,comm=").splitlines()]
+    return {row[0]: row[1:] for row in rows if len(row) == 4}
+
+
 def main():
     disk = os.statvfs("/System/Volumes/Data")
     load = os.getloadavg()
@@ -90,7 +108,10 @@ def main():
         before = min(old, key=lambda row: abs(int(row[0]) - target))
         print(f"{(int(now[0]) - int(before[0])) / 3600:4.1f} h ago", dict(zip(FIELDS[1:], before[1:])))
     rows = [line.split(None, 4) for line in run("ps", "-Awwo", "pid=,ppid=,etime=,time=,command=").splitlines()]
-    print("\n".join(suspects([row for row in rows if len(row) == 5])) or "no suspects")
+    first, start = sample(), time.time()
+    time.sleep(10)
+    services = busy_services(first, sample(), time.time() - start)
+    print("\n".join(suspects([row for row in rows if len(row) == 5]) + services) or "no suspects")
 
 
 if __name__ == "__main__":
@@ -100,4 +121,9 @@ if __name__ == "__main__":
     server = ["1", "1", "45:00", "0:03.00", "node /repo/remix/.output/server/index.mjs"]
     slot = ["1", "2", "33:08", "0:00.04", "/Applications/Xcode.app/Python /repo/heavy_queue.py build npm run build:x -- --watch"]
     assert len(suspects([loop, idle, server, slot])) == 3
+    # fseventsd on 2 January 2027: a full core and 13.5 GB. An idle service must not show.
+    event = "/System/Library/FSEvents.framework/Support/fseventsd"
+    early = {"109": ["2135:53.73", "13817392", event], "7": ["0:01.00", "9000", "/usr/libexec/trustd"]}
+    late = {"109": ["2136:04.03", "13817392", event], "7": ["0:01.10", "9000", "/usr/libexec/trustd"]}
+    assert len(busy_services(early, late, 10)) == 1
     main()
