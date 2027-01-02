@@ -51,8 +51,10 @@ export const llmsText = (origin: string): string =>
 		'- Guard destructive Actions: a required id input and a first step { op: "fail", when: { ttExpr: ["isEmpty", "$input.id"] }, message }; fail when nothing matches; show {last.result.message} and {last.error}.',
 		'- Refresh: every Action run refreshes every automatically refreshing source on the page, in every Component; manual and live sources need $refresh, and copied page or $ui state never refreshes. Keep controls and the display of the same Thing in one Component with one source.',
 		'- persist: put it on filter steps only, never on pg/lim (a remembered key stays in step with every later change). Apply presets by patching every filter key ("" for keys an older preset lacks) and resetting pg; the URL wins key by key and unmentioned remembered keys still apply; show "Showing {list.from}–{list.to} of {list.total}" and a Reset.',
-		'- Lists: one keyed ttEach with keyField, max, maxArg "query.lim" and pageArg "query.pg"; a before pager with { op: "query", scope: "page", merge: true, params: { pg } }; an after pager with a $ui batch of that query and { op: "scroll", target: "<heading id>" }; text inputs in their own Component.',
+		'- Lists: one keyed ttEach with keyField, max, maxArg "query.lim" and pageArg "query.pg"; a before pager with { op: "query", scope: "page", merge: true, params: { pg } }; an after pager with a $ui batch of that query and { op: "scroll", target: "<heading id>" }; text inputs in their own Component. data-tt-keep-scroll: "<name>" on a scrolling template node or element block puts its scroll position back when it is drawn again (webpages-resolve 1.49.0).',
 		'- Builder edit mode: autoFocus, autoPlay, disabled, inert and draggable stay saved but are off while you edit in the Builder; check them in View or on the live page.',
+		'- Effects: tt-effect on focus, blur and scroll (webpages-resolve 1.32.0) is automatic, so it skips gesture-only $ui steps (copy, download, toast, navigation). scroll threshold is a fraction of the range (0–1).',
+		'- Sheets and drawers: ttSnap on an element fixed to one side of its parent lets a visitor drag it between named sizes (webpages-resolve 1.45.0). It follows the pointer, settles to the nearest stop (or one further after a quick flick), and runs once at rest when the stop changes. Keep a button that changes the same key (no keyboard control). Live pages only; inert in previews and while editing. Put ttReorder and data-tt-reveal on a child.',
 		`- Full section with copy-paste examples: ${origin}/docs/builder/pitfalls.md`,
 		'',
 		'## Building fast pages (summary)',
@@ -97,7 +99,7 @@ export const agentDoc = (pathname: string, origin: string): AgentDoc | null => {
 
 // ── Readable HTML for /docs/builder pages ───────────────────────────────────
 
-const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!);
+const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (character) => ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": '&#39;' })[character]!);
 
 /**
  * The text of a /docs/builder page as plain HTML, for clients that do not run
