@@ -17,7 +17,8 @@ export const BUILDER_FAST_PAGES_NOTE =
 /** Common Builder pitfalls for agents (/docs/builder/pitfalls; select and
  * row-scope runtime fixes in webpages-resolve 1.25.0, defaultValue and
  * Chakra-style row scope in 1.26.0, defaultChecked in 1.27.0, Builder edit
- * mode in 1.28.0). */
+ * mode in 1.28.0, focus/blur/scroll effects in 1.32.0, ttSnap in 1.45.0,
+ * data-tt-keep-scroll in 1.49.0). */
 export const BUILDER_PITFALLS_NOTE =
   'Common pitfalls & best practices for agents (/docs/builder/pitfalls; read before authoring): ' +
   'make a filter select\'s All/Any option first with value "" (or add defaultValue: "best" beside value: "{query.sort}") so a missing key, "" and Reset show a readable default; ' +
@@ -27,7 +28,7 @@ export const BUILDER_PITFALLS_NOTE =
   'put persist on filter steps only, never pg/lim, apply presets by patching every filter key and resetting pg, and show "Showing {list.from}–{list.to} of {list.total}" with a Reset; ' +
   'choose the Action of a control from fixed keys, never from the page address or from rows that other people can write; ' +
   'page one keyed ttEach with maxArg/pageArg, a before pager using query merge and an after pager using a $ui batch of query merge and scroll to the list heading; ' +
-  'autoFocus, autoPlay, disabled, inert and draggable stay saved but are off while you edit in the Builder, so check them in View or on the live page.';
+  'autoFocus, autoPlay, disabled, inert and draggable stay saved but are off while you edit in the Builder, so check them in View or on the live page. data-tt-keep-scroll on a scrolling list restores its position when the view is shown again (1.49.0); put the filter in the name if each filter should start at the top. ttSnap lets a sheet or drawer drag between named stops (1.45.0).';
 
 /** Builder list, scrolling and state additions (webpages-resolve 1.22.0,
  * things 1.73.0, things-update 1.33.0). */
