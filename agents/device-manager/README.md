@@ -145,6 +145,18 @@ nobody can use. This role may do these alone:
 - Stop a stuck script: it has used most of a CPU core for more than an hour,
   and its output, its parent process and its chat show that nothing waits for
   it.
+- Restart a stuck macOS service that runs as the owner, such as `contactsd`.
+  Owner, 2 January 2027: "You're meant to auto kill/restart stuck processes and
+  manage this device please that's your job ! So it always runs smoothly!"
+  Conditions: two measurements some minutes apart show it busy on most of a
+  core, or `measure.py` prints `busy service?` in two passes in a row; macOS
+  starts it again by itself; a plain `kill` is enough. Measure again five
+  minutes later, because a loop can come back. Do not repeat a restart that did
+  not help. Never stop `WindowServer`, `loginwindow`, the Dock, Finder or a
+  service that is writing a backup.
+- A stuck service that runs as `root`, such as `fseventsd`, needs the owner's
+  password. Give the owner the one command, or advise a restart of the Mac.
+  Never ask for the password.
 - Stop an orphan server or test database: its parent process is gone, and it
   either listens on no port or belongs to a removed worktree.
 - Stop a PM2 development stack that nobody is connected to and whose worktree
@@ -163,7 +175,8 @@ Before stopping a process:
 1. Read its command, start time, parent, working folder and ports. Check the
    start time again right before the stop, because numbers are reused.
 2. Do not stop a process of a live chat, a running build or test, an installed
-   app or a macOS service. A chat's long test is work, not a stuck script.
+   app or a macOS service, except a stuck service as described above. A chat's
+   long test is work, not a stuck script.
 3. Send a plain `kill` first and wait 8 seconds. Use `kill -9` only when that
    is ignored and the process holds no data that it still has to save. Never
    use it on a database. Stop processes by number, never by a name pattern.
@@ -210,7 +223,8 @@ the exact words to reply with.
   no longer registered worktrees. The two exceptions are in "Own judgement".
 - Changing a privacy, security or power setting.
 - Anything that stops, restarts or reconfigures one of the owner's installed
-  apps, a macOS service, or a PM2 app that is not a Thingtime development stack.
+  apps, a macOS service (except a stuck one, see "Own judgement"), or a PM2 app
+  that is not a Thingtime development stack.
 
 "Own judgement" covers work that can be undone or that nobody can use. It does
 not cover deleting data for good: name the item, its size and that it cannot be
