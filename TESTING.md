@@ -3531,7 +3531,7 @@ is fixed, and cite the checklist you ran in the PR description.
 ## Your domain and sites people run under u.thingtime.com
 
 - [ ] Settings → Account → Your domain. On Free it names the domain and links to
-      the plans. Without the `Cloudflare DNS` credential it says domains are not
+      the plans. Without the `domains-cloudflare-dns` secret it says domains are not
       set up. Check both at 360px.
 - [ ] On a plan with records, add an A, a CNAME, an SRV and a TXT record. Each
       row shows the full name and value. An invalid value keeps the form open

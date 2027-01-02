@@ -1,6 +1,6 @@
 # App permissions and outside requests
 
-Status: proposed, 2 January 2027. Nothing is built. Lead Engineer 2 read it on 2 January 2027; its nine changes are in. Lead Engineer 1 read it at `4751585125` on 2 January 2027; its sixteen findings are in. Evidence and the owner's words: [note](../NOTES/app-permissions-and-outside-requests-2027-01-02.md). Checklist: [59](../TODO/claude-todo/59-app-permissions-and-outside-requests.md).
+Status: proposed, 2 January 2027. Nothing is built. Lead Engineer 2 read it on 2 January 2027; its nine changes are in. Lead Engineer 1 read it at `4751585125` on 2 January 2027; its sixteen findings are in. The owner approved the plan on 2 January 2027, with the default answers of section K. Evidence and the owner's words: [note](../NOTES/app-permissions-and-outside-requests-2027-01-02.md). Checklist: [59](../TODO/claude-todo/59-app-permissions-and-outside-requests.md).
 It builds on [Run grants, per-item sharing and roles](run-grants-and-item-sharing.md) and changes nothing in it.
 Line numbers were read at `89aca78b5e`; check them again before building. Paths are under `remix/app/`, and these short names are used:
 `registry` = `schemas/registry.ts`, `execute` = `api/utils/actions/execute.ts`, `consent` = `api/utils/things/appConsent.ts`, `table` = `api/utils/auth/permissions.ts`, `net` = `api/utils/lopu/network.server.ts`.
@@ -169,7 +169,7 @@ Every pull request also updates `docs/apiDocs.ts`, the pinned versions in `docs/
 For the Action's owner, in their own app.
 
 - Pull request A: the shared transport function, with `lopuNetworkRequest` moved onto it.
-- Pull requests A2 and later: the other outbound helpers, one each, so that there is one transport for outbound requests. The deployment links and the model provider client come first.
+- Pull requests A2 and later: the other outbound helpers, one each, so that there is one transport for outbound requests.
 - Pull request B: the `app-grant` family, `/api/v1/things/app-permissions`, the rows `app.request.server` and `app.key.use`, the prompt, `web.request` on the server, key slots, `each.intervalMs`, the rate limit.
 
 **Versions:** new `api.things-app-permissions` 1.0.0; MINOR for `api.actions-run` and `api.webpages-resolve`.

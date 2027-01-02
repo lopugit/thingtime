@@ -6,7 +6,7 @@ Status: proposed, 2 January 2027. Nothing is built. [Plan](../../PLAN/app-permis
 
 - [x] Lead Engineer 2 has read the plan (2 January 2027); its nine changes are in.
 - [x] Lead Engineer 1 has read the plan at `4751585125` (2 January 2027); its sixteen findings are in.
-- [ ] The owner has seen the seven questions in section K. Their defaults are built if there is no answer.
+- [x] The owner approved the plan (2 January 2027). The defaults of section K are built unless the owner changes them.
 
 ## M1 — Grants, the prompt, and the request step on the server
 
