@@ -7712,6 +7712,11 @@ halves.
       Accessibility pane without changing any permission. Repeat with Screen
       Recording, Full Disk Access, Login Items, and Displays; non-macOS
       bootstrap catalogs must omit these platform-only entries.
+- [ ] Search `timemachine`, `time machine` and `backup`; verify Time Machine
+      Settings appears under `System` beside the Time Machine app and Return
+      opens System Settings → General → Time Machine. After a macOS upgrade,
+      compare the other panes in System Settings with the list in
+      `macosSystem.ts`: it is written by hand, so a new pane needs an entry.
 - [ ] Drag an application result into a disposable Terminal prompt and verify
       the exact `.app` path is inserted through a native file-URL drag without
       opening it. Clear the prompt without executing it; single and double click

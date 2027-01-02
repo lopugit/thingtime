@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { availableExtensions, extensionItems } from './catalog.js';
+import { fallbackSearch } from './search.js';
 import { macosSystemExtensionId, macosSystemShortcuts, macosSystemShortcutURL } from './macosSystem.js';
 
 describe('macOS System shortcut catalog', () => {
@@ -9,7 +10,7 @@ describe('macOS System shortcut catalog', () => {
     const items = extensionItems(extensions).filter((item) => item.extensionId === macosSystemExtensionId);
 
     expect(systemExtension).toBeDefined();
-    expect(macosSystemShortcuts).toHaveLength(39);
+    expect(macosSystemShortcuts).toHaveLength(53);
     expect(items).toHaveLength(macosSystemShortcuts.length);
     expect(new Set(items.map((item) => item.id)).size).toBe(items.length);
     expect(items.every((item) => item.kind === 'system')).toBe(true);
@@ -23,6 +24,14 @@ describe('macOS System shortcut catalog', () => {
       subtitle: 'macOS System',
       keywords: expect.arrayContaining(['display', 'monitor', 'resolution', 'system settings']),
     });
+  });
+
+  it.each(['timemachine', 'time machine', 'backup'])('finds Time Machine Settings for "%s"', (query) => {
+    const items = extensionItems(availableExtensions([], 'macos'));
+    expect(fallbackSearch(query, items, 10)[0]?.commandName).toBe('open-time-machine-settings');
+    expect(macosSystemShortcutURL('open-time-machine-settings')).toBe(
+      'x-apple.systempreferences:com.apple.Time-Machine-Settings.extension',
+    );
   });
 
   it('resolves only declared x-apple System Settings URLs', () => {
