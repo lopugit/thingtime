@@ -10,7 +10,7 @@ Where else this lives:
 | --- | --- |
 | Authors in Thingtime | `/docs/builder/fast-lists`, `/docs/builder/scrolling`, `/docs/builder/state-and-transitions` (also in docs search and Lopu's prompt) |
 | Agents, plain HTTP GET | `/llms.txt`, `/docs/builder.md`, `/docs/builder/<section>.md`, `/docs/template-schema.json` (JSON Schema) |
-| API clients | `/api/docs` preamble and the `api.webpages-resolve` 1.22.0, `api.things` 1.73.0, `api.things-update` 1.33.0 notes |
+| API clients | `/api/docs` preamble and the `api.webpages-resolve` 1.22.0 (keyed/windowed), 1.38.0 (selection), 1.49.0 (keep-scroll), `api.things` 1.73.0, `api.things-update` 1.33.0 notes |
 | Agents in this repo | `AI_ALL.md` → *Fast Builder pages* |
 | Performance rules | [builder-performance.md](builder-performance.md) |
 | Child templates, expressions, effects, element controls, remembered state | `/docs/builder/composition`, `/docs/builder/expressions`, `/docs/builder/effects`, `/docs/builder/element-controls`, `/docs/builder/persisted-state`, `/docs/builder/react-equivalents` |
