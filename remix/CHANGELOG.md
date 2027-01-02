@@ -13,6 +13,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2027-01-02: **Commander finds places inside apps by itself.** It reads every
+  System Settings page and sub-page from macOS, and the menu items of every open
+  app through Accessibility. Choosing a result opens the page or chooses the
+  menu item. Search Settings → App Menus turns the menus off. — Claude (AI)
 - 2027-01-02: **Commander finds Time Machine settings.** Its list of System
   Settings pages had no Time Machine entry. It and 13 other missing pages
   (such as Software Update, Storage, Sharing and VPN) now appear in search.

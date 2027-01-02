@@ -43,7 +43,13 @@ import {
 } from './services/catalog.js';
 import { IndexingService } from './services/indexing.js';
 import { PersistentStore, type AccountEnvironmentUpdate } from './services/persistence.js';
-import { macosSystemExtension, macosSystemShortcutURL } from './services/macosSystem.js';
+import { AppNavigationCatalog, isMenuItem, type ApplicationMenus } from './services/appNavigation.js';
+import {
+  macosSystemExtension,
+  macosSystemShortcuts,
+  macosSystemShortcutURL,
+} from './services/macosSystem.js';
+import { discoverSystemSettings } from './services/systemSettings.js';
 import { preferenceValuesForCommand, RaycastLocalService } from './services/raycastLocal.js';
 import { SearchService } from './services/search.js';
 import { SearchResultCache } from './services/searchCache.js';
@@ -95,6 +101,7 @@ export async function createCommanderServer(options: RuntimeOptions): Promise<Co
   let pendingCredential: { accountId: string; token: string; createdAt: number } | null = null;
   let applications: SearchItem[] = [];
   let searchRevision = 0;
+  const navigation = new AppNavigationCatalog();
 
   const refreshCatalog = () => {
     const state = store.snapshot();
@@ -121,13 +128,26 @@ export async function createCommanderServer(options: RuntimeOptions): Promise<Co
       },
       commands() {
         refreshCatalog();
-        return new Set(search.items().filter((item) => item.kind !== 'application').map((item) => item.id)).size;
+        return new Set(
+          search
+            .items()
+            .filter((item) => item.kind !== 'application')
+            .map((item) => item.id),
+        ).size;
       },
     },
   });
   applications = await indexing.initialize();
   refreshCatalog();
   await searchCacheWarm;
+  if (platform === 'macos')
+    void discoverSystemSettings(new Set(macosSystemShortcuts.map((shortcut) => shortcut.url))).then(
+      (destinations) => {
+        navigation.setSystemSettings(destinations);
+        searchRevision += 1;
+      },
+      () => undefined, // The hand-written pages still work.
+    );
   if (indexingSettingsMigrated) void indexing.start('all').catch(() => undefined);
 
   const server = http.createServer(async (request, response) => {
@@ -201,6 +221,7 @@ export async function createCommanderServer(options: RuntimeOptions): Promise<Co
     const indexedItemsPromise = indexing.queryItems(query);
     const cached = await searchCache.lookup({ key, contextKey, query: normalizedQuery });
     const preferenceScores = store.preferenceScores(query);
+    const navigationItems = navigation.search(query, preferenceScores);
     let emittedCachedResults = false;
     if (calculation) {
       onUpdate?.({
@@ -226,7 +247,7 @@ export async function createCommanderServer(options: RuntimeOptions): Promise<Co
         query,
         catalog,
         30,
-        cached.indexedItems,
+        [...navigationItems, ...cached.indexedItems],
         preferenceScores,
         snapshot.settings.resultCategoryOrder,
       );
@@ -249,7 +270,7 @@ export async function createCommanderServer(options: RuntimeOptions): Promise<Co
         query,
         catalog,
         30,
-        [],
+        navigationItems,
         preferenceScores,
         snapshot.settings.resultCategoryOrder,
       );
@@ -268,7 +289,7 @@ export async function createCommanderServer(options: RuntimeOptions): Promise<Co
       query,
       catalog,
       30,
-      indexedItems,
+      [...navigationItems, ...indexedItems],
       preferenceScores,
       snapshot.settings.resultCategoryOrder,
     );
@@ -285,7 +306,13 @@ export async function createCommanderServer(options: RuntimeOptions): Promise<Co
     // live catalog update. Its response is still valid for its caller.
     if (catalogRevision === searchRevision) {
       void searchCache
-        .put({ key, contextKey, query: normalizedQuery, hits, indexedItems })
+        .put({
+          key,
+          contextKey,
+          query: normalizedQuery,
+          hits: hits.filter((hit) => !isMenuItem(hit)),
+          indexedItems,
+        })
         .catch(() => undefined);
     }
     return presentedHits;
@@ -381,6 +408,7 @@ export async function createCommanderServer(options: RuntimeOptions): Promise<Co
       const settings = await store.setSettings(await readBody<CommanderSettings>(request));
       indexing.updateSettings(settings);
       searchCache.updateSettings(settings.searchCache);
+      if (!settings.searchApplicationMenus) navigation.clearApplicationMenus();
       searchRevision += 1;
       return json(response, 200, { settings });
     }
@@ -511,11 +539,30 @@ export async function createCommanderServer(options: RuntimeOptions): Promise<Co
           dismissLauncher: true,
         });
       }
+      const destination = navigation.find(itemId);
       const item =
-        search.items().find((candidate) => candidate.id === itemId) ?? (await indexing.resolveItem(itemId));
-      if (!item) return json(response, 404, { error: 'Search item not found' });
+        destination?.item ??
+        search.items().find((candidate) => candidate.id === itemId) ??
+        (await indexing.resolveItem(itemId));
+      if (!item)
+        return isMenuItem({ id: itemId })
+          ? json(response, 409, { error: 'Open this app first, then choose the menu item again.' })
+          : json(response, 404, { error: 'Search item not found' });
       await store.recordSearchSelection(executionQuery, itemId, actionId);
       searchRevision += 1;
+      if (destination) {
+        const { target } = destination;
+        return json(response, 200, {
+          ok: true,
+          nativeRequest:
+            target.type === 'url'
+              ? { method: 'application.open', params: { path: target.url } }
+              : {
+                  method: 'application.chooseMenuItem',
+                  params: { pid: target.pid, bundlePath: target.bundlePath, menuPath: target.menuPath },
+                },
+        });
+      }
       if (actionId === 'open-settings')
         return json(response, 200, {
           ok: true,
@@ -726,6 +773,14 @@ export async function createCommanderServer(options: RuntimeOptions): Promise<Co
       credentials.set(input.accountId, input.token);
       return json(response, 200, { ok: true });
     }
+    if (routeId === 'native-application-menus-status')
+      return json(response, 200, { enabled: store.snapshot().settings.searchApplicationMenus });
+    if (routeId === 'native-application-menus') {
+      const input = await readBody<Partial<ApplicationMenus>>(request);
+      if (!isApplicationMenus(input)) return json(response, 400, { error: 'Invalid application menus' });
+      if (store.snapshot().settings.searchApplicationMenus) navigation.setApplicationMenus(input);
+      return json(response, 200, { ok: true });
+    }
     return json(response, 404, { error: 'Not found' });
   }
 
@@ -818,6 +873,17 @@ function compactFavourites(hits: SearchHit[], query: string, settings: Commander
     : hits;
 }
 
+function isApplicationMenus(input: Partial<ApplicationMenus>): input is ApplicationMenus {
+  return (
+    Number.isSafeInteger(input.pid) &&
+    typeof input.name === 'string' &&
+    typeof input.bundlePath === 'string' &&
+    Array.isArray(input.menus) &&
+    input.menus.every(
+      (menu) => Array.isArray(menu) && menu.length > 1 && menu.every((title) => typeof title === 'string'),
+    )
+  );
+}
 async function readBody<T>(request: IncomingMessage): Promise<T> {
   const chunks: Buffer[] = [];
   let length = 0;

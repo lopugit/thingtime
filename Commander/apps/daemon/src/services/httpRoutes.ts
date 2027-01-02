@@ -115,6 +115,20 @@ export const COMMANDER_HTTP_ROUTES = [
     match: 'exact',
     version: '1.0.0',
   },
+  {
+    id: 'native-application-menus-status',
+    method: 'GET',
+    path: '/api/native/application-menus',
+    match: 'exact',
+    version: '1.0.0',
+  },
+  {
+    id: 'native-application-menus',
+    method: 'PUT',
+    path: '/api/native/application-menus',
+    match: 'exact',
+    version: '1.0.0',
+  },
   { id: 'accounts-remove', method: 'DELETE', path: '/api/accounts/*', match: 'prefix', version: '1.0.0' },
   { id: 'oauth-callback', method: '*', path: '/oauth/callback', match: 'exact', version: '1.0.1' },
   {
